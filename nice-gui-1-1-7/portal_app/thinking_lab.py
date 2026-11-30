@@ -6,7 +6,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from nicegui import ui
+from fastapi.responses import HTMLResponse
+from nicegui import app, ui
 
 from .thinking_parent import render_parent_guide
 
@@ -393,6 +394,18 @@ def mission_tile(mission: dict[str, Any], state: dict[str, Any], prefix: str = "
     ).style("white-space: pre-line; overflow-wrap: anywhere; min-height: 88px; line-height: 1.5;")
 
 
+WORKSHOP_URL = "/portal/thinking-workshop"
+WORKSHOP_FILE = Path(__file__).resolve().parent / "static_games" / "eduni_thinking_lab_v2.html"
+
+
+@app.get(WORKSHOP_URL, response_class=HTMLResponse)
+def thinking_workshop() -> HTMLResponse:
+    """Serve the self-contained workshop without changing saved mission progress."""
+    if not WORKSHOP_FILE.is_file():
+        return HTMLResponse("체험실 파일을 찾을 수 없어요.", status_code=404)
+    return HTMLResponse(WORKSHOP_FILE.read_text(encoding="utf-8"))
+
+
 @ui.page("/portal/thinking")
 def thinking_home(category: str = "") -> None:
     missions = load_thinking_missions()
@@ -414,7 +427,14 @@ def thinking_home(category: str = "") -> None:
                     mission_tile(mission, states[mission["id"]])
             return
         ui.label("🔎 생각탐험 연구소").classes("text-h4 text-weight-bold")
-        ui.label("오늘은 어떤 탐험을 해볼까?").classes("text-h6")
+        ui.label("오늘은 어떤 탐험을 해볼까요?").classes("text-h6")
+        with ui.card().classes("w-full bg-teal-1 gap-2"):
+            ui.label("직접 해보는 생각 탐험 체험실").classes("text-h6 text-weight-bold text-teal-10")
+            ui.label("물건을 나누고 길을 만들고 단서를 찾아보세요. 심화 탐험에서는 시간표와 운송망을 설계하고, 카드의 규칙을 찾아 시소의 균형도 맞춰 볼 수 있어요.").classes("text-body1")
+            ui.link("체험실 시작하기 →", WORKSHOP_URL).classes(
+                "block w-full bg-teal-8 text-white text-center p-3 rounded-xl no-underline text-weight-bold"
+            )
+            ui.label("기존 체험 27개 + 심화 미션 15개(조건 45가지) · 체험 기록은 저장하지 않아요.").classes("text-caption text-teal-9")
         if resume:
             ui.label("이어서 탐험하기").classes("text-h6 text-teal-9")
             mission_tile(missions[resume], states[resume])

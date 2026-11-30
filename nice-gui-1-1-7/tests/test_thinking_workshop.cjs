@@ -3,20 +3,20 @@ const fs = require("node:fs");
 const path = require("node:path");
 function verify(html){
  const scripts=[...html.matchAll(/<script(?: id="rules")?>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
- const rules=new Function(scripts[0]+"\nreturn {DATA,foodResult,runRoute,detectiveResult,bridgeResult,scienceResult,planResult,systemResult,inventResult,differentDesign,storyResult,ADVANCED,advancedRoute,scheduleResult,networkResult,advancedScenario};")();
- const {DATA,foodResult,runRoute,detectiveResult,bridgeResult,scienceResult,planResult,systemResult,inventResult,differentDesign,storyResult,ADVANCED,advancedRoute,scheduleResult,networkResult,advancedScenario}=rules;
+ const rules=new Function(scripts[0]+"\nreturn {DATA,foodResult,runRoute,detectiveResult,bridgeResult,scienceResult,planResult,systemResult,inventResult,differentDesign,storyResult,ADVANCED,advancedRoute,scheduleResult,networkResult,advancedScenario,ruleAccept,ruleResult,balanceResult};")();
+ const {DATA,foodResult,runRoute,detectiveResult,bridgeResult,scienceResult,planResult,systemResult,inventResult,differentDesign,storyResult,ADVANCED,advancedRoute,scheduleResult,networkResult,advancedScenario,ruleAccept,ruleResult,balanceResult}=rules;
  let checks=0, sessions=0;
  function assert(x,m){if(!x)throw Error(m);checks++;}
  class El{
   constructor(tag){this.tagName=tag;this.children=[];this.attrs={};this.style={};this.events={};this.className="";this.disabled=false;this.checked=false;this._text="";this.classList={add:c=>{this.className+=" "+c;}}}
   set textContent(v){this._text=String(v);this.children=[];}get textContent(){return this._text+this.children.map(x=>x.textContent).join("");}
   append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs;this._text="";}
-  setAttribute(k,v){this.attrs[k]=v}addEventListener(k,fn){this.events[k]=fn;}
+  setAttribute(k,v){this.attrs[k]=v}getAttribute(k){return this.attrs[k]}focus(){doc.activeElement=this}addEventListener(k,fn){this.events[k]=fn;}
   click(){if(this.disabled)throw Error("disabled: "+this.textContent);this.events.click?.();}
  }
  const menu=new El("nav"),game=new El("section");
- const doc={getElementById:id=>id==="menu"?menu:game,createElement:t=>new El(t),createTextNode:t=>{let e=new El("#text");e.textContent=t;return e;}};
- const ui=new Function("document",scripts.join("\n")+"\nreturn {start,render,startAdvanced,getState:()=>state};")(doc);
+ const doc={activeElement:null,querySelectorAll:()=>{const walk=e=>[...(e.attrs["data-workshop-focus"]?[e]:[]),...e.children.flatMap(walk)];return [...walk(menu),...walk(game)];},getElementById:id=>id==="menu"?menu:game,createElement:t=>new El(t),createTextNode:t=>{let e=new El("#text");e.textContent=t;return e;}};
+ const ui=new Function("document",scripts.join("\n")+"\nreturn {start,render,startAdvanced,getState:()=>state,completed:()=>sessionDone.size};")(doc);
  const all=(root,tag)=>root.children.flatMap(x=>[...(x.tagName===tag?[x]:[]),...all(x,tag)]);
  const press=(label,root=game)=>{const e=all(root,"button").find(x=>x.textContent===label);if(!e)throw Error("missing button: "+label);e.click();};
  const pressAria=(label)=>{const e=all(game,"button").find(x=>x.attrs["aria-label"]===label);if(!e)throw Error("missing aria label: "+label);e.click();};
@@ -110,7 +110,7 @@ function verify(html){
   if(a.length===n)return pred(a)?a:null;
   for(let i=0;i<=max;i++){const r=find(n,max,pred,[...a,i]);if(r)return r;}return null;
  }
- for(const [kind,levels] of Object.entries(ADVANCED)){
+ for(const [kind,levels] of Object.entries(ADVANCED).filter(([k])=>["route","schedule","network"].includes(k))){
   assert(levels.length===3,kind+" levels");
   for(let l=0;l<levels.length;l++){
    const s=levels[l];assert(s.cases.length===3,"three conditions");
@@ -160,8 +160,81 @@ function verify(html){
  ui.start("advanced",0);assert(ui.getState().kind==="route"&&ui.getState().variant===0,"advanced menu entry");
  press("시간 계획");press("심화 · 9~11세 권장");assert(ui.getState().kind==="schedule"&&ui.getState().slots.length===5,"difficulty navigation");
  ui.start("food",0);assert(ui.getState().a.every(x=>x===0),"old workshop navigation");
- assert(advancedSessions===27&&variants===27,"advanced coverage");
- assert(sessions===27,"expected sessions");assert(!/\b(fetch|XMLHttpRequest|localStorage|sessionStorage)\s*[.(]/.test(scripts.join("\n")),"external communication or persistence");return {checks,sessions,advancedSessions,variants};
+
+ // New rule discovery cases: compare competing rules using evidence, then transfer to unseen cards.
+ const names=i=>(i&4?"빨간 ":"파란 ")+(i&2?"네모":"동그라미")+(i&1?", 점 있음":", 점 없음");
+ let newSessions=0;
+ for(let l=0;l<ADVANCED.rule.length;l++){
+  const s=ADVANCED.rule[l];ui.startAdvanced("rule",l,0);
+  for(let v=0;v<s.cases.length;v++){
+   const c=advancedScenario("rule",l,v),available=Array.from({length:8},(_,i)=>i).filter(i=>!c.holdout.includes(i));
+   const expected=c.holdout.map(i=>ruleAccept(c.answer,i));
+   assert(expected.includes(true)&&expected.includes(false),"holdout both outcomes");
+   assert(!ruleResult(c,[],c.answer,expected).ok,"guess without evidence");
+   assert(!ruleResult(c,[...available,c.holdout[0]],c.answer,expected).valid,"holdout evidence leakage");
+   assert(!ruleResult(c,[available[0],available[0]],c.answer,expected).valid,"duplicate evidence");
+   assert(ruleResult(c,available,c.answer,expected).ok,"valid rule");
+   const wrong=c.rules.find(x=>x.id!==c.answer);
+   assert(!ruleResult(c,available,wrong.id,expected).ok,"wrong hypothesis");
+   assert(!ruleResult(c,available,c.answer,expected.map(x=>!x)).ok,"wrong transfer");
+   assert(!ruleResult(c,available,c.answer,[null,true]).ok,"missing transfer");
+   assert(ui.getState().ruleSeen.length===0&&ui.getState().ruleChoice===null,"reset evidence");
+   pressAria(names(available[0])+" 시험하기");
+   assert(!all(game,"button").some(x=>x.textContent==="내 규칙 확인하기"),"one sample bypass");
+   available.slice(1).forEach(i=>pressAria(names(i)+" 시험하기"));
+   press(wrong.text);
+   c.holdout.forEach((i,j)=>pressAria(names(i)+(expected[j]?" 통과 예상":" 통과하지 못할 것으로 예상")));
+   press("내 규칙 확인하기");assert(!advDone(),"wrong rule UI completed");
+   press(c.rules.find(x=>x.id===c.answer).text);
+   assert(all(game,"button").find(x=>x.textContent==="내 규칙 확인하기").disabled,"stale predictions");
+   c.holdout.forEach((i,j)=>pressAria(names(i)+(!expected[j]?" 통과 예상":" 통과하지 못할 것으로 예상")));
+   press("내 규칙 확인하기");assert(!advDone(),"wrong transfer UI completed");
+   c.holdout.forEach((i,j)=>pressAria(names(i)+(expected[j]?" 통과 예상":" 통과하지 못할 것으로 예상")));
+   press("내 규칙 확인하기");assert(advDone(),"rule completion");
+   newSessions++;variants++;press("다음 조건으로 도전");assert(ui.getState().variant===(v+1)%s.cases.length,"rule cycle");
+  }
+ }
+ // Balance: independent integer enumeration, missing/blocked/overspent constraints, actual UI retry.
+ for(let l=0;l<ADVANCED.balance.length;l++){
+  const s=ADVANCED.balance[l];ui.startAdvanced("balance",l,0);
+  for(let v=0;v<s.cases.length;v++){
+   const c=advancedScenario("balance",l,v),target=c.left.reduce((a,n,i)=>a+n*(i+1),0);
+   const solution=find(c.left.length,c.stock,a=>a.reduce((x,n)=>x+n,0)<=c.stock&&(!c.exact||a.reduce((x,n)=>x+n,0)===c.stock)&&c.blocked.every(i=>a[i]===0)&&a.reduce((x,n,i)=>x+n*(i+1),0)===target);
+   assert(solution&&balanceResult(c,solution).ok,"balance solvability");
+   assert(!balanceResult(c,c.left.map(()=>0)).ok,"empty balance");
+   assert(!balanceResult(c,c.left.map(()=>c.stock+1)).ok,"overspent balance");
+   if(c.exact){const smaller=find(c.left.length,c.stock,a=>a.reduce((x,n)=>x+n,0)<c.stock&&c.blocked.every(i=>a[i]===0)&&a.reduce((x,n,i)=>x+n*(i+1),0)===target);if(smaller)assert(!balanceResult(c,smaller).ok,"all weights required");}
+   if(c.blocked.length){const bad=solution.slice();bad[c.blocked[0]]=1;assert(!balanceResult(c,bad).ok,"blocked balance");}
+   assert(ui.getState().weights.every(n=>n===0),"old weights retained");
+   press("수평이 될 것 같아요");press("균형 시험하기");assert(!advDone(),"empty balance UI completed");
+   solution.forEach((n,i)=>{for(let j=0;j<n;j++)pressAria("오른쪽 "+(i+1)+"칸 추 하나 추가")});
+   assert(all(game,"button").find(x=>x.textContent==="균형 시험하기").disabled,"prediction must refresh");
+   press("왼쪽이 내려갈 것 같아요");press("균형 시험하기");assert(advDone(),"valid balance not completed despite incorrect prediction");
+   newSessions++;variants++;press("다음 조건으로 도전");assert(ui.getState().variant===(v+1)%s.cases.length,"balance cycle");
+  }
+ }
+ // Adversarial checks for the defects identified during review.
+ const fakeDesign={budget:6,needs:["이동","관찰"],parts:[["기본","",2,[0,1]],["추가 바퀴","",1,[0]],["추가 카메라","",1,[1]]]};
+ assert(inventResult(fakeDesign,[0,1]).ok&&inventResult(fakeDesign,[0,2]).ok,"fixture");
+ assert(!differentDesign(fakeDesign,[0,1],[0,2]),"redundant components counted as invention");
+ ui.start("story",0);const story=DATA.story[0];story.people.forEach(p=>press(p[1]+" "+p[0]+"의 이야기 듣기"));press(story.actions[0][0]);press(story.actions[1][0]);press(story.priorities[0]);all(game,"button").filter(x=>x.textContent===story.actions[0][0]).at(-1).click();
+ const field=all(game,"textarea")[0];field.value="이유";field.events.input();press("내 생각 정리하기");
+ all(game,"button").filter(x=>x.textContent===story.actions[1][0]).at(-1).click();
+ assert(ui.getState().reason===""&&!ui.getState().spoken,"previous reason retained after choice changed");
+ assert(all(game,"button").find(x=>x.textContent==="내 생각 정리하기").disabled,"stale reflection completed");
+ ui.start("food",0);const name=DATA.food[0].names[0],plus=()=>all(game,"button").find(x=>x.attrs["aria-label"]===name+"에게 사과 한 개 주기");
+ const first=plus();first.focus();first.click();assert(ui.getState().a[0]===1,"food click");assert(doc.activeElement===plus(),"keyboard focus lost after rerender");
+ first.events.click();assert(ui.getState().a[0]===1,"stale button callback applied");
+ press("🍎 사과 나누기",menu);assert(ui.getState().a[0]===1,"active menu reset");
+ press("1단계");assert(ui.getState().a[0]===1,"active level reset");
+ press("처음부터 다시");assert(ui.getState().a[0]===0,"explicit restart");
+ const prior=ui.completed();const s=DATA.food[0];s.names.forEach((n,k)=>{for(let j=0;j<s.need[k];j++)pressAria(n+"에게 사과 한 개 주기")});press("나눈 결과 확인하기");assert(ui.completed()===prior,"duplicate session count");
+ ui.startAdvanced("balance",0,0);pressAria("오른쪽 1칸 추 하나 추가");press("균형 실험");press("기초 · 6~7세 권장");assert(ui.getState().weights[0]===1,"active advanced menu reset");
+ press("처음부터 다시");assert(ui.getState().weights.every(n=>!n),"advanced explicit restart");
+ assert(advancedSessions===27&&newSessions===18&&variants===45,"advanced coverage");
+ assert(ui.completed()===72,"session completion deduplication");
+
+ assert(sessions===27,"expected sessions");assert(!/\b(fetch|XMLHttpRequest|localStorage|sessionStorage)\s*[.(]/.test(scripts.join("\n")),"external communication or persistence");return {checks,sessions,advancedSessions,newSessions,variants,uniqueCompleted:ui.completed()};
 }
 const html = fs.readFileSync(path.join(__dirname,"../portal_app/static_games/eduni_thinking_lab_v2.html"),"utf8");
 console.log(verify(html));

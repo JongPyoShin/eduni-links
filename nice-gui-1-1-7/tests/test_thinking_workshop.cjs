@@ -3,8 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 function verify(html){
  const scripts=[...html.matchAll(/<script(?: id="rules")?>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
- const rules=new Function(scripts[0]+"\nreturn {DATA,foodResult,runRoute,detectiveResult,bridgeResult,scienceResult,planResult,systemResult,inventResult,differentDesign,storyResult};")();
- const {DATA,foodResult,runRoute,detectiveResult,bridgeResult,scienceResult,planResult,systemResult,inventResult,differentDesign,storyResult}=rules;
+ const rules=new Function(scripts[0]+"\nreturn {DATA,foodResult,runRoute,detectiveResult,bridgeResult,scienceResult,planResult,systemResult,inventResult,differentDesign,storyResult,ADVANCED,advancedRoute,scheduleResult,networkResult,advancedScenario};")();
+ const {DATA,foodResult,runRoute,detectiveResult,bridgeResult,scienceResult,planResult,systemResult,inventResult,differentDesign,storyResult,ADVANCED,advancedRoute,scheduleResult,networkResult,advancedScenario}=rules;
  let checks=0, sessions=0;
  function assert(x,m){if(!x)throw Error(m);checks++;}
  class El{
@@ -16,7 +16,7 @@ function verify(html){
  }
  const menu=new El("nav"),game=new El("section");
  const doc={getElementById:id=>id==="menu"?menu:game,createElement:t=>new El(t),createTextNode:t=>{let e=new El("#text");e.textContent=t;return e;}};
- const ui=new Function("document",scripts.join("\n")+"\nreturn {start,render,getState:()=>state};")(doc);
+ const ui=new Function("document",scripts.join("\n")+"\nreturn {start,render,startAdvanced,getState:()=>state};")(doc);
  const all=(root,tag)=>root.children.flatMap(x=>[...(x.tagName===tag?[x]:[]),...all(x,tag)]);
  const press=(label,root=game)=>{const e=all(root,"button").find(x=>x.textContent===label);if(!e)throw Error("missing button: "+label);e.click();};
  const pressAria=(label)=>{const e=all(game,"button").find(x=>x.attrs["aria-label"]===label);if(!e)throw Error("missing aria label: "+label);e.click();};
@@ -91,7 +91,77 @@ function verify(html){
   press("내 생각 정리하기");assert(done(),s.title+" UI");sessions++;
   ui.start("story",i);assert(ui.getState().reason===""&&!ui.getState().spoken,"reflection retained on restart");
  }
- assert(sessions===27,"expected sessions");assert(!/\b(fetch|XMLHttpRequest|localStorage|sessionStorage)\s*[.(]/.test(scripts.join("\n")),"external communication or persistence");return {checks,sessions};
+
+ let advancedSessions=0, variants=0;
+ function advDone(){return all(game,"button").some(x=>x.textContent==="다음 조건으로 도전");}
+ function shortest(c,stopAtVia=true){
+  const q=[{x:c.start[0],y:c.start[1],v:0,cmd:[]}],seen=new Set();
+  for(let i=0;i<q.length;i++){
+   const p=q[i],key=p.x+","+p.y+"|"+p.v;if(seen.has(key))continue;seen.add(key);
+   if(p.x===c.goal[0]&&p.y===c.goal[1]&&(!stopAtVia||p.v===c.via.length))return p.cmd;
+   for(const [d,dx,dy] of [["U",0,-1],["R",1,0],["D",0,1],["L",-1,0]]){
+    const x=p.x+dx,y=p.y+dy;if(x<0||y<0||x>=c.w||y>=c.h||c.walls.some(w=>w[0]===x&&w[1]===y))continue;
+    const next=p.v<c.via.length&&c.via[p.v][0]===x&&c.via[p.v][1]===y?p.v+1:p.v;
+    q.push({x,y,v:next,cmd:[...p.cmd,d]});
+   }
+  }return null;
+ }
+ function find(n,max,pred,a=[]){
+  if(a.length===n)return pred(a)?a:null;
+  for(let i=0;i<=max;i++){const r=find(n,max,pred,[...a,i]);if(r)return r;}return null;
+ }
+ for(const [kind,levels] of Object.entries(ADVANCED)){
+  assert(levels.length===3,kind+" levels");
+  for(let l=0;l<levels.length;l++){
+   const s=levels[l];assert(s.cases.length===3,"three conditions");
+   ui.startAdvanced(kind,l,0);
+   for(let v=0;v<s.cases.length;v++){
+    const c=advancedScenario(kind,l,v);assert(c===s.cases[v],"scenario mismatch");
+    assert(ui.getState().variant===v&&ui.getState().prediction===null,"variant not reset");
+    assert(!advDone(),"completion leaked");
+    if(kind==="route"){
+     const solution=shortest(c);assert(solution&&solution.length<=c.limit,s.title+" route solvability");
+     assert(advancedRoute(c,solution).ok,"shortest route rejected");assert(!advancedRoute(c,[]).ok,"empty route");assert(!advancedRoute(c,["__proto__"]).ok,"invalid direction");
+     assert(!advancedRoute(c,Array(c.limit+1).fill("U")).ok,"over battery");
+     const direct=shortest(c,false);if(direct&&!advancedRoute(c,direct).ok)assert(advancedRoute(c,direct).next<c.via.length,"checkpoint bypass");
+     assert(ui.getState().cmds.length===0,"old route retained");
+     assert(all(game,"button").find(x=>x.textContent==="계획한 길 시험하기").disabled,"no prediction");
+     press("남을 것 같아요");press("↓");press("계획한 길 시험하기");assert(!advDone(),"blocked route passed");
+     press("모두 지우기");solution.forEach(d=>press({U:"↑",D:"↓",L:"←",R:"→"}[d]));press("계획한 길 시험하기");assert(advDone(),"route UI completion");
+    }else if(kind==="schedule"){
+     const solution=find(s.tasks.length,c.caps.length-1,a=>{
+      const cap=c.caps.every((n,i)=>a.filter(x=>x===i).length<=n);
+      return cap&&c.deps.every(([p,q])=>a[p]<a[q])&&a.every((x,i)=>x>=c.windows[i][0]&&x<=c.windows[i][1]);
+     });assert(solution&&scheduleResult(s,c,solution).ok,"schedule solvability");
+     assert(!scheduleResult(s,c,s.tasks.map(()=>-1)).ok,"missing tasks");
+     assert(!scheduleResult(s,c,s.tasks.map(()=>0)).ok,"capacity or order violation");
+     const [p,q]=c.deps[0],bad=solution.slice();bad[q]=bad[p];assert(!scheduleResult(s,c,bad).ok,"simultaneous prerequisite");
+     assert(ui.getState().slots.every(x=>x===-1),"old schedule retained");
+     press("먼저 해야 할 일부터 정하기");press("시간표 확인하기");assert(!advDone(),"empty schedule UI");
+     solution.forEach((slot,i)=>pressAria(s.tasks[i]+" "+(slot+1)+"번째 시간"));press("시간표 확인하기");assert(advDone(),"schedule UI completion");
+    }else{
+     const total=c.needs.reduce((a,b)=>a+b,0),solution=find(s.paths.length,total,a=>{
+      return c.caps.every((cap,i)=>s.paths.reduce((sum,p,j)=>sum+(p[1].includes(i)?a[j]:0),0)<=cap)&&c.needs.every((need,i)=>s.paths.reduce((sum,p,j)=>sum+(p[2]===i?a[j]:0),0)===need);
+     });assert(solution&&networkResult(s,c,solution).ok,"network solvability");
+     assert(!networkResult(s,c,s.paths.map(()=>0)).ok,"empty network");
+     assert(!networkResult(s,c,s.paths.map(()=>total)).ok,"over capacity");
+     const bad=solution.slice();bad[0]++;assert(!networkResult(s,c,bad).ok,"overdelivery");
+     c.caps.forEach((cap,k)=>{if(cap===0)assert(s.paths.every((p,j)=>!p[1].includes(k)||solution[j]===0),"closed segment used");});
+     assert(ui.getState().amounts.every(x=>x===0),"old delivery retained");
+     press("각 목적지에 필요한 상자 수");press("배송 계획 시험하기");assert(!advDone(),"empty delivery UI");
+     solution.forEach((n,i)=>{for(let k=0;k<n;k++)pressAria(s.paths[i][0]+" 상자 한 개 추가")});press("배송 계획 시험하기");assert(advDone(),"network UI completion");
+    }
+    advancedSessions++;variants++;
+    press("다음 조건으로 도전");assert(ui.getState().variant===(v+1)%s.cases.length,"cycle variant");assert(typeof ui.getState().previous==="string"&&ui.getState().previous.length>0,"previous comparison summary missing");
+   }
+  }
+ }
+ // Navigation and repeat safety: same case replay keeps previous-condition summary, not prior answers.
+ ui.start("advanced",0);assert(ui.getState().kind==="route"&&ui.getState().variant===0,"advanced menu entry");
+ press("시간 계획");press("심화 · 9~11세 권장");assert(ui.getState().kind==="schedule"&&ui.getState().slots.length===5,"difficulty navigation");
+ ui.start("food",0);assert(ui.getState().a.every(x=>x===0),"old workshop navigation");
+ assert(advancedSessions===27&&variants===27,"advanced coverage");
+ assert(sessions===27,"expected sessions");assert(!/\b(fetch|XMLHttpRequest|localStorage|sessionStorage)\s*[.(]/.test(scripts.join("\n")),"external communication or persistence");return {checks,sessions,advancedSessions,variants};
 }
 const html = fs.readFileSync(path.join(__dirname,"../portal_app/static_games/eduni_thinking_lab_v2.html"),"utf8");
 console.log(verify(html));

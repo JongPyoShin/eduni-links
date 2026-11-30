@@ -134,14 +134,17 @@ jobs:
               context = browser.new_context(viewport={"width":390,"height":844}, has_touch=True, is_mobile=True)
               page = context.new_page()
               errors, external = [], []
+              in_workshop = [False]
               page.on("pageerror", lambda err: errors.append(str(err)))
-              page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base+"/") else (external.append(route.request.url.split("?",1)[0]), route.abort())[1])
+              page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base+"/") else (external.append(route.request.url.split("?",1)[0]) if in_workshop[0] else None, route.abort())[1])
               page.goto(base + "/portal/thinking", wait_until="domcontentloaded")
               expect(page.get_by_text("기존 체험 27개 + 심화 미션 15개", exact=False)).to_be_visible(timeout=15000)
               page.get_by_role("link", name="체험실 시작하기 →").tap()
               expect(page.get_by_role("heading", name="숲속 친구들의 점심")).to_be_visible(timeout=15000)
               assert page.url.endswith("/portal/thinking-workshop")
+              in_workshop[0] = True
               before = snapshot()
+              storage_before = page.evaluate("JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()])")
               for name, count in (("토끼",2),("곰",6),("원숭이",4)):
                   for _ in range(count):
                       page.get_by_role("button", name=name+"에게 사과 한 개 주기").tap()
@@ -169,9 +172,10 @@ jobs:
               expect(page.get_by_role("button", name="다음 조건으로 도전")).to_be_visible()
               assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "mobile overflow"
               assert before == snapshot(), "workshop mutated saved progress"
-              assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0"), "workshop persisted data"
+              assert storage_before == page.evaluate("JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()])"), "workshop persisted data"
               assert not errors, errors
-              # NiceGUI page may request a non-local font; no external request is permitted in the workshop.
+              assert not external, external
+              in_workshop[0] = False
               print("BROWSER_PASS: portal link, food, detective keyboard, advanced balance, unchanged DB")
               page.get_by_role("link", name="← 생각 탐험 연구소로 돌아가기").tap()
               expect(page.get_by_text("기존 체험 27개 + 심화 미션 15개", exact=False)).to_be_visible(timeout=15000)

@@ -1,0 +1,184 @@
+name: EDUNI current portal integration
+on:
+  pull_request:
+    branches:
+      - feature/reading-blog-draft-link-110
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: eduni-thinking-integration-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  integration:
+    if: github.head_ref == 'integration/eduni-thinking-lab-current-20261201'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_SHA: bdcf0ce0ab7991039ddb3d6a9754f09e486cadcc
+      LAB_SHA: 64649438a52aefb91c18807e2fd28e9ea1b059e7
+      RELAY_SHA: fe8ed6b065dd0e7aec1d005f5f6e1e4609d095a1
+      EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      EDUNI_AI_COMPANION_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reject rollback, drift and unrelated changes
+        run: |
+          set -euo pipefail
+          test "$EVENT_BASE_SHA" = "$BASE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          git diff --check "$BASE_SHA" HEAD
+          python - <<'PY'
+          import os, subprocess
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True)
+          base, lab, relay = (os.environ[k] for k in ("BASE_SHA", "LAB_SHA", "RELAY_SHA"))
+          paths = {
+              "nice-gui-1-1-7/portal_app/thinking_lab.py",
+              "nice-gui-1-1-7/portal_app/thinking_expanded.py",
+              "nice-gui-1-1-7/portal_app/thinking_parent.py",
+              "nice-gui-1-1-7/portal_app/static_games/eduni_thinking_lab_v2.html",
+              "nice-gui-1-1-7/tests/test_thinking_lab.py",
+              "nice-gui-1-1-7/tests/test_thinking_workshop.cjs",
+          }
+          allowed = paths | {".github/workflows/eduni-thinking-integration-20261201.yml",
+                             "docs/plans/CODEX_THINKING_CURRENT_RELEASE_20261201.md"}
+          changed = set(git("diff", "--name-only", base, "HEAD").splitlines())
+          assert paths <= changed <= allowed, changed
+          for path in sorted(paths):
+              assert git("rev-parse", f"HEAD:{path}") == git("rev-parse", f"{lab}:{path}"), path
+          bridge = "nice-gui-1-1-7/scripts/eduni_chatgpt_bridge.py"
+          test = "nice-gui-1-1-7/tests/test_blog_notes_bridge.py"
+          def nonblank(s):
+              return [line for line in s.splitlines() if line.strip()]
+          assert nonblank(git("show", f"HEAD:{bridge}")) == nonblank(git("show", f"{relay}:{bridge}"))
+          assert git("rev-parse", f"HEAD:{test}") == git("rev-parse", f"{relay}:{test}")
+          assert 'BLOG_MODEL = "gpt-6.2-astra"' in git("show", f"HEAD:{bridge}")
+          print("SOURCE_PASS: exact verified thinking blobs, current portal ancestry, no unrelated file changes, relay contract retained")
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install existing pinned portal requirements
+        run: python -m pip install -r nice-gui-1-1-7/requirements.lock.txt
+      - name: Content and relevant rules
+        working-directory: nice-gui-1-1-7
+        run: |
+          python scripts/validate_content.py
+          node tests/test_thinking_workshop.cjs
+          python -m compileall -q portal_app/thinking_lab.py portal_app/thinking_expanded.py portal_app/thinking_parent.py tests/test_thinking_lab.py
+      - name: Full repository Python validation once
+        working-directory: nice-gui-1-1-7
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests 2>&1 | tee "$RUNNER_TEMP/eduni-unittest.log"
+      - name: Install isolated browser dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Retained routes and actual mobile browser integration
+        if: ${{ !cancelled() }}
+        working-directory: nice-gui-1-1-7
+        run: |
+          set -euo pipefail
+          export EDUNI_HOST=127.0.0.1 PORT=18089
+          export EDUNI_PORTAL_DB="$RUNNER_TEMP/integration.sqlite3"
+          export EDUNI_READING_DATA_DIR="$RUNNER_TEMP/reading"
+          export EDUNI_HANJA_DIR="$RUNNER_TEMP/hanja"
+          export EDUNI_HANJA_SOURCE_DIR="$PWD/hanja-data"
+          export EDUNI_HANJA_OUTPUT_DIR="$RUNNER_TEMP/hanja-output"
+          mkdir -p "$EDUNI_READING_DATA_DIR" "$EDUNI_HANJA_DIR" "$EDUNI_HANJA_OUTPUT_DIR"
+          unset EDUNI_READING_DATABASE_URL EDUNI_READING_DB_HOST EDUNI_AI_COMPANION_ORIGIN
+          python app.py > "$RUNNER_TEMP/integration-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 2 http://127.0.0.1:18089/portal >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS --max-time 5 http://127.0.0.1:18089/portal >/dev/null || { tail -80 "$RUNNER_TEMP/integration-server.log"; exit 1; }
+          python - <<'PY'
+          import httpx, json, sqlite3, os
+          from playwright.sync_api import sync_playwright, expect
+          base = "http://127.0.0.1:18089"
+          routes = [
+              "/portal", "/portal/games", "/reading", "/reading/blog-writing-guide",
+              "/jungle", "/jungle-3d", "/survival", "/link", "/omok", "/sudoku",
+              "/portal/english/phonics", "/portal/math/playfactory", "/blockpuzzle",
+              "/bubble", "/bubble-shooter", "/baduk", "/space", "/hanja", "/facto",
+              "/games/eduni-jungle", "/games/eduni-link", "/games/eduni-omok",
+              "/games/eduni-baduk", "/games/eduni-space", "/portal/thinking",
+              "/portal/thinking/leaf_dry", "/portal/thinking-workshop",
+          ]
+          with httpx.Client(base_url=base, follow_redirects=False, timeout=15) as client:
+              root = client.get("/")
+              assert root.status_code == 307 and root.headers["location"].endswith("/portal"), root.status_code
+              for path in routes:
+                  r = client.get(path)
+                  assert r.status_code == 200, (path, r.status_code)
+                  assert len(r.content) > 50, path
+              assert "잎 표면의 물방울" in open("portal_app/thinking_expanded.py", encoding="utf-8").read()
+              assert "균형 실험" in client.get("/portal/thinking-workshop").text
+              assert "detect-proof-" in client.get("/portal/thinking-workshop").text
+          print("RETAINED_ROUTE_PASS:", len(routes) + 1)
+          def snapshot():
+              with sqlite3.connect(os.environ["EDUNI_PORTAL_DB"]) as con:
+                  return [list(con.execute("SELECT * FROM "+table+" ORDER BY rowid")) for table in ("child_profile", "thinking_mission_progress")]
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              context = browser.new_context(viewport={"width":390,"height":844}, has_touch=True, is_mobile=True)
+              page = context.new_page()
+              errors, external = [], []
+              in_workshop = [False]
+              page.on("pageerror", lambda err: errors.append(str(err)))
+              page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base+"/") else (external.append(route.request.url.split("?",1)[0]) if in_workshop[0] else None, route.abort())[1])
+              page.goto(base + "/portal/thinking", wait_until="domcontentloaded")
+              expect(page.get_by_text("기존 체험 27개 + 심화 미션 15개", exact=False)).to_be_visible(timeout=15000)
+              page.get_by_role("link", name="체험실 시작하기 →").tap()
+              expect(page.get_by_role("heading", name="숲속 친구들의 점심")).to_be_visible(timeout=15000)
+              assert page.url.endswith("/portal/thinking-workshop")
+              in_workshop[0] = True
+              before = snapshot()
+              storage_before = page.evaluate("JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()])")
+              for name, count in (("토끼",2),("곰",6),("원숭이",4)):
+                  for _ in range(count):
+                      page.get_by_role("button", name=name+"에게 사과 한 개 주기").tap()
+              page.get_by_role("button", name="나눈 결과 확인하기").tap()
+              expect(page.get_by_role("button", name="다시 해보기")).to_be_visible()
+              expect(page.get_by_text("이번 방문에서 완료한 활동 1개", exact=False)).to_be_visible()
+              page.get_by_role("button", name="🔎 단서 탐정").tap()
+              for clue in ("물병", "창문", "물자국", "걸레"):
+                  page.get_by_role("button", name=clue+" 살펴보기").tap()
+              page.get_by_role("button", name="열린 물병에서 물이 흘렀을 것 같아요.").tap()
+              proof = page.locator('[data-workshop-focus="detect-proof-0"]')
+              proof.focus()
+              page.keyboard.press("Space")
+              expect(proof).to_be_checked()
+              assert proof.evaluate("(el)=>el===document.activeElement"), "detective keyboard focus lost"
+              page.locator('[data-workshop-focus="detect-proof-2"]').check()
+              page.get_by_role("button", name="내 생각 확인하기").tap()
+              expect(page.get_by_role("button", name="다시 해보기")).to_be_visible()
+              page.get_by_role("button", name="🚀 심화 탐험").tap()
+              page.get_by_role("button", name="균형 실험", exact=True).tap()
+              expect(page.get_by_role("heading", name="시소가 수평이 되려면")).to_be_visible()
+              page.get_by_role("button", name="오른쪽 1칸 추 하나 추가").tap()
+              page.get_by_role("button", name="수평이 될 것 같아요").tap()
+              page.get_by_role("button", name="균형 시험하기").tap()
+              expect(page.get_by_role("button", name="다음 조건으로 도전")).to_be_visible()
+              assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "mobile overflow"
+              assert before == snapshot(), "workshop mutated saved progress"
+              assert storage_before == page.evaluate("JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()])"), "workshop persisted data"
+              assert not errors, errors
+              assert not external, external
+              in_workshop[0] = False
+              print("BROWSER_PASS: portal link, food, detective keyboard, advanced balance, unchanged DB")
+              page.get_by_role("link", name="← 생각 탐험 연구소로 돌아가기").tap()
+              expect(page.get_by_text("기존 체험 27개 + 심화 미션 15개", exact=False)).to_be_visible(timeout=15000)
+              context.close()
+              browser.close()
+          PY

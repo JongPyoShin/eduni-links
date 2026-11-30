@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>생각 탐험 연구소 · 체험실</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f7f5;color:#163a35;font:17px/1.65 system-ui,"Malgun Gothic",sans-serif}main{max-width:760px;margin:auto;padding:18px 16px 48px}a{color:#16675e}h1{font-size:clamp(25px,6vw,36px);line-height:1.25;margin:12px 0}h2{font-size:23px;line-height:1.35;margin:0}h3{font-size:18px;margin:0}p{margin:8px 0 16px}.panel{background:white;border:1px solid #d4e5de;border-radius:20px;padding:18px;margin:14px 0}.menu,.controls{display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;font-weight:650;min-height:48px;border:1px solid #8daea4;background:#fff;color:#164d45;padding:9px 14px;border-radius:12px;cursor:pointer;touch-action:manipulation}button:focus-visible,a:focus-visible{outline:3px solid #bf7100;outline-offset:3px}button[aria-pressed=true],button.primary{background:#17685d;color:white;border-color:#17685d}button:disabled{opacity:.45;cursor:default}.animal{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;border-bottom:1px solid #e0ebe6;padding:12px 0}.animal strong{font-size:19px}.apples{overflow-wrap:anywhere}.small{font-size:14px;color:#4a665e}.status{background:#e9f4ee;padding:12px;border-radius:12px;margin:12px 0;min-height:50px}.grid{display:grid;gap:4px;max-width:420px;margin:12px auto}.cell{aspect-ratio:1;border-radius:9px;display:grid;place-items:center;background:#e2efe5;font-size:clamp(15px,5vw,27px);border:1px solid #a8cabb}.wall{background:#bac3c1}.trail{background:#fbdc9c}.clue{padding:12px;border:1px solid #d6e5dd;border-radius:12px;margin:10px 0}.clue button,.choice{width:100%;text-align:left}.seq{min-height:48px;overflow-wrap:anywhere;padding:10px;background:#f1f5f3;border-radius:10px}label{display:block;margin:10px 0}input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:8px}details{margin-top:16px}summary{cursor:pointer;font-weight:650}.tag{font-size:14px;color:#4b6860} .level{margin:8px 0} @media(max-width:380px){.panel{padding:12px}button{padding:8px 10px}}
-.bridge-river{background:#bde2f2;border-radius:14px;padding:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.bridge-cell{flex:1;min-width:52px;text-align:center;background:#e5f6ff;border-radius:8px;padding:5px}.piece{font-size:28px}.result-bar{background:#228373;height:16px;border-radius:8px;margin:4px 0 10px}.choice{margin:4px 0}.clue h3{margin-bottom:8px}.status{white-space:normal;overflow-wrap:anywhere}.flow-stage{background:#f1f6f3;padding:12px;border-radius:12px;margin:10px 0}.flow-arrow{text-align:center;color:#49796a;font-size:24px}.compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.compare-grid>div{background:#edf5f0;border-radius:12px;padding:10px}textarea{font:inherit;width:100%;min-height:84px;border:1px solid #8daea4;border-radius:12px;padding:10px;color:inherit;background:#fff;resize:vertical}textarea:focus-visible{outline:3px solid #bf7100}.workshop-note{border-left:4px solid #228373;padding-left:12px;margin:10px 0}.choice[aria-pressed=true]{background:#17685d;color:white}</style></head><body><main><a href="/portal/thinking">← 생각 탐험 연구소로 돌아가기</a><h1>생각 탐험 체험실</h1><p>단서를 찾고, 방법을 생각하고, 직접 시험해 보세요. 잘 안되면 방법을 바꿔 다시 도전할 수 있어요.</p><nav class="menu" id="menu" aria-label="탐험 고르기"></nav><section class="panel" id="game"></section><p class="small">이 체험실의 진행 기록과 직접 적은 내용은 저장되지 않아요. 다른 탐험을 고르거나 화면을 닫으면 사라져요. 기존 탐험 기록은 그대로 남아 있어요.</p></main>
+.bridge-river{background:#bde2f2;border-radius:14px;padding:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.bridge-cell{flex:1;min-width:52px;text-align:center;background:#e5f6ff;border-radius:8px;padding:5px}.piece{font-size:28px}.result-bar{background:#228373;height:16px;border-radius:8px;margin:4px 0 10px}.choice{margin:4px 0}.clue h3{margin-bottom:8px}.status{white-space:normal;overflow-wrap:anywhere}.flow-stage{background:#f1f6f3;padding:12px;border-radius:12px;margin:10px 0}.flow-arrow{text-align:center;color:#49796a;font-size:24px}.compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.compare-grid>div{background:#edf5f0;border-radius:12px;padding:10px}textarea{font:inherit;width:100%;min-height:84px;border:1px solid #8daea4;border-radius:12px;padding:10px;color:inherit;background:#fff;resize:vertical}textarea:focus-visible{outline:3px solid #bf7100}.workshop-note{border-left:4px solid #228373;padding-left:12px;margin:10px 0}.choice[aria-pressed=true]{background:#17685d;color:white}.advanced-header{border-left:4px solid #228373;padding-left:12px;margin:12px 0}.advanced-header p{margin:6px 0}.slot-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.slot-board>div,.adv-summary{background:#edf5f0;border-radius:10px;padding:10px}.over{background:#fff0d8!important;border:1px solid #aa700d}.waypoint{background:#e5dff6}.adv-summary{margin:8px 0}.adv-cell{font-size:clamp(15px,5vw,24px);line-height:1.1;display:flex;flex-direction:column;justify-content:center;align-items:center}.adv-cell small{font-size:11px}.adv-predict{margin:12px 0}</style></head><body><main><a href="/portal/thinking">← 생각 탐험 연구소로 돌아가기</a><h1>생각 탐험 체험실</h1><p>단서를 찾고, 방법을 생각하고, 직접 시험해 보세요. 잘 안되면 방법을 바꿔 다시 도전할 수 있어요.</p><nav class="menu" id="menu" aria-label="탐험 고르기"></nav><section class="panel" id="game"></section><p class="small">이 체험실의 진행 기록과 직접 적은 내용은 저장되지 않아요. 다른 탐험을 고르거나 화면을 닫으면 사라져요. 기존 탐험 기록은 그대로 남아 있어요.</p></main>
 <script id="rules">
 const DATA={
   "food": [
@@ -1043,17 +1043,989 @@ function storyResult(s,seen,tried,choice,priority,reason,spoken=false){
  const ready=validList(seen,s.people.length)&&seen.length===s.people.length&&validList(tried,s.actions.length)&&tried.length>=2&&tried.includes(choice)&&Number.isInteger(priority)&&priority>=0&&priority<s.priorities.length&&typeof reason==="string"&&reason.length<=500&&(reason.trim().length>0||spoken===true);
  return {ready,ok:ready}; // No moral correctness score.
 }
+
+const ADVANCED={
+  "route": [
+    {
+      "title": "도서관 심부름",
+      "intro": "책을 반납한 다음 독서실로 가는 로봇의 길을 만들어 보세요.",
+      "cases": [
+        {
+          "note": "반납함이 가운데 통로에 있어요.",
+          "w": 3,
+          "h": 3,
+          "start": [
+            0,
+            2
+          ],
+          "goal": [
+            2,
+            0
+          ],
+          "via": [
+            [
+              1,
+              1
+            ]
+          ],
+          "walls": [],
+          "limit": 6
+        },
+        {
+          "note": "가운데 통로가 막혔어요. 반납함은 왼쪽 위에 있어요.",
+          "w": 3,
+          "h": 3,
+          "start": [
+            0,
+            2
+          ],
+          "goal": [
+            2,
+            0
+          ],
+          "via": [
+            [
+              0,
+              0
+            ]
+          ],
+          "walls": [
+            [
+              1,
+              1
+            ]
+          ],
+          "limit": 4
+        },
+        {
+          "note": "반납함이 오른쪽 아래에 있어요.",
+          "w": 3,
+          "h": 3,
+          "start": [
+            0,
+            2
+          ],
+          "goal": [
+            2,
+            0
+          ],
+          "via": [
+            [
+              2,
+              2
+            ]
+          ],
+          "walls": [
+            [
+              1,
+              1
+            ]
+          ],
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "title": "숲속 배달 로봇",
+      "intro": "물통을 싣고 씨앗을 실은 뒤 정원으로 가요. 1번 물통과 2번 씨앗을 순서대로 들러 주세요.",
+      "cases": [
+        {
+          "note": "가운데에 돌이 있어요.",
+          "w": 4,
+          "h": 4,
+          "start": [
+            0,
+            3
+          ],
+          "goal": [
+            3,
+            0
+          ],
+          "via": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "walls": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "limit": 8
+        },
+        {
+          "note": "물통과 씨앗이 오른쪽으로 옮겨졌어요.",
+          "w": 4,
+          "h": 4,
+          "start": [
+            0,
+            3
+          ],
+          "goal": [
+            3,
+            0
+          ],
+          "via": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "walls": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "limit": 6
+        },
+        {
+          "note": "씨앗이 왼쪽 위에 있어요. 방향을 바꿔야 할 수도 있어요.",
+          "w": 4,
+          "h": 4,
+          "start": [
+            0,
+            3
+          ],
+          "goal": [
+            3,
+            0
+          ],
+          "via": [
+            [
+              2,
+              3
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "walls": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "limit": 12
+        }
+      ]
+    },
+    {
+      "title": "달 기지의 긴급 탐사",
+      "intro": "탐사 로봇은 두 관측 지점을 순서대로 들러 기지에 도착해야 해요. 배터리가 허용하는 이동 횟수 안에서 길을 찾아보세요.",
+      "cases": [
+        {
+          "note": "중앙에 바위 지대가 있어요.",
+          "w": 5,
+          "h": 5,
+          "start": [
+            0,
+            4
+          ],
+          "goal": [
+            4,
+            0
+          ],
+          "via": [
+            [
+              0,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "walls": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              4,
+              3
+            ]
+          ],
+          "limit": 10
+        },
+        {
+          "note": "첫 관측 지점이 오른쪽 아래로 옮겨졌어요.",
+          "w": 5,
+          "h": 5,
+          "start": [
+            0,
+            4
+          ],
+          "goal": [
+            4,
+            0
+          ],
+          "via": [
+            [
+              3,
+              4
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "walls": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "limit": 14
+        },
+        {
+          "note": "이번에는 오른쪽 관측 지점을 먼저 들러야 해요.",
+          "w": 5,
+          "h": 5,
+          "start": [
+            0,
+            4
+          ],
+          "goal": [
+            4,
+            0
+          ],
+          "via": [
+            [
+              4,
+              3
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "walls": [
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "limit": 18
+        }
+      ]
+    }
+  ],
+  "schedule": [
+    {
+      "title": "소풍 도시락 준비",
+      "intro": "도시락 준비 시간을 정해요. 각 일은 시간 칸 하나에 끝나요.",
+      "tasks": [
+        "과일 씻기",
+        "과일 담기",
+        "물병 챙기기"
+      ],
+      "cases": [
+        {
+          "note": "과일을 씻고 나서 담아야 해요.",
+          "caps": [
+            1,
+            1,
+            1
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "note": "첫 시간에는 물병을 꼭 챙겨야 해요.",
+          "caps": [
+            1,
+            1,
+            1
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "note": "둘이 함께 준비해서 첫 시간에 두 가지 일을 할 수 있어요. 시간 칸은 두 개뿐이에요.",
+          "caps": [
+            2,
+            1
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "교실 전시회 준비",
+      "intro": "친구들과 그림 전시회를 준비해요. 먼저 끝내야 하는 일과 함께 할 수 있는 일을 구분해 보세요.",
+      "tasks": [
+        "그림 고르기",
+        "제목 카드 쓰기",
+        "전시판 준비",
+        "그림 붙이기"
+      ],
+      "cases": [
+        {
+          "note": "그림을 고른 뒤 제목을 쓰고, 그림과 전시판이 준비되면 그림을 붙여요.",
+          "caps": [
+            2,
+            1,
+            1
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "note": "전시판은 두 번째 시간부터 쓸 수 있어요. 제목 카드도 먼저 완성해야 해요.",
+          "caps": [
+            1,
+            2,
+            1
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "note": "마지막 시간에 친구가 더 와요. 전시판은 첫 시간에 준비해야 해요.",
+          "caps": [
+            1,
+            1,
+            2
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "과학 축제의 준비 팀",
+      "intro": "모형 실험을 준비하고 발표할 차례예요. 작업마다 순서와 가능한 시간이 달라요.",
+      "tasks": [
+        "재료 확인",
+        "모형 만들기",
+        "모형 시험",
+        "발표 카드 쓰기",
+        "발표 준비"
+      ],
+      "cases": [
+        {
+          "note": "시험과 발표 카드가 끝난 다음 발표를 준비해요.",
+          "caps": [
+            2,
+            1,
+            1,
+            1
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "note": "발표 카드는 시험 결과를 보고 써야 해요. 재료는 첫 시간에 확인해요.",
+          "caps": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              4,
+              4
+            ]
+          ]
+        },
+        {
+          "note": "두 번째 시간에는 작업대를 쓸 수 없어요. 마지막 시간 전에 시험을 끝내세요.",
+          "caps": [
+            2,
+            0,
+            1,
+            1,
+            1
+          ],
+          "deps": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "windows": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              4,
+              4
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "network": [
+    {
+      "title": "두 길로 간식 보내기",
+      "intro": "창고에서 놀이터로 간식 상자를 보내요. 길마다 한 번에 보낼 수 있는 상자 수가 정해져 있어요.",
+      "segments": [
+        "나무다리",
+        "돌다리"
+      ],
+      "paths": [
+        [
+          "나무다리 길",
+          [
+            0
+          ],
+          0
+        ],
+        [
+          "돌다리 길",
+          [
+            1
+          ],
+          0
+        ]
+      ],
+      "dest": [
+        "놀이터"
+      ],
+      "cases": [
+        {
+          "note": "두 다리를 모두 이용할 수 있어요.",
+          "caps": [
+            2,
+            3
+          ],
+          "needs": [
+            4
+          ]
+        },
+        {
+          "note": "나무다리가 닫혔어요. 돌다리만 이용해 보세요.",
+          "caps": [
+            0,
+            4
+          ],
+          "needs": [
+            4
+          ]
+        },
+        {
+          "note": "돌다리에서 공사를 하고 있어요. 나무다리를 더 많이 이용해야 해요.",
+          "caps": [
+            3,
+            1
+          ],
+          "needs": [
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "title": "마을의 두 배송 길",
+      "intro": "학교와 도서관에 간식 상자를 보내요. 여러 경로가 같은 길을 지나면 그 길의 상자 수를 합쳐야 해요.",
+      "segments": [
+        "큰길",
+        "학교 길",
+        "도서관 길",
+        "학교 샛길"
+      ],
+      "paths": [
+        [
+          "큰길 → 학교",
+          [
+            0,
+            1
+          ],
+          0
+        ],
+        [
+          "큰길 → 도서관",
+          [
+            0,
+            2
+          ],
+          1
+        ],
+        [
+          "샛길 → 학교",
+          [
+            3
+          ],
+          0
+        ]
+      ],
+      "dest": [
+        "학교",
+        "도서관"
+      ],
+      "cases": [
+        {
+          "note": "두 경로가 큰길을 함께 써요.",
+          "caps": [
+            3,
+            3,
+            2,
+            2
+          ],
+          "needs": [
+            3,
+            2
+          ]
+        },
+        {
+          "note": "학교 샛길을 이용할 수 없지만 큰길은 상자를 더 많이 보낼 수 있어요.",
+          "caps": [
+            5,
+            3,
+            2,
+            0
+          ],
+          "needs": [
+            3,
+            2
+          ]
+        },
+        {
+          "note": "큰길로 보낼 수 있는 상자 수가 줄고 학교에 필요한 수가 늘었어요.",
+          "caps": [
+            2,
+            3,
+            2,
+            4
+          ],
+          "needs": [
+            4,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "title": "섬의 구호 물품 운송",
+      "intro": "동쪽과 서쪽 마을에 물품을 보내요. 여러 경로가 다리나 배를 함께 사용해요.",
+      "segments": [
+        "북쪽 다리",
+        "남쪽 다리",
+        "공용 배",
+        "동쪽 길",
+        "서쪽 길"
+      ],
+      "paths": [
+        [
+          "북쪽 다리 → 동쪽",
+          [
+            0,
+            3
+          ],
+          0
+        ],
+        [
+          "남쪽 다리 → 동쪽",
+          [
+            1,
+            3
+          ],
+          0
+        ],
+        [
+          "북쪽 다리 → 배 → 서쪽",
+          [
+            0,
+            2,
+            4
+          ],
+          1
+        ],
+        [
+          "남쪽 다리 → 배 → 서쪽",
+          [
+            1,
+            2,
+            4
+          ],
+          1
+        ]
+      ],
+      "dest": [
+        "동쪽 마을",
+        "서쪽 마을"
+      ],
+      "cases": [
+        {
+          "note": "두 다리를 나누어 써요. 서쪽에 가려면 배를 타야 해요.",
+          "caps": [
+            3,
+            4,
+            3,
+            4,
+            3
+          ],
+          "needs": [
+            4,
+            3
+          ]
+        },
+        {
+          "note": "북쪽 다리는 닫혔고 남쪽 다리의 통행 가능 수는 늘었어요.",
+          "caps": [
+            0,
+            7,
+            3,
+            4,
+            3
+          ],
+          "needs": [
+            4,
+            3
+          ]
+        },
+        {
+          "note": "배에 실을 수 있는 상자가 줄었어요. 동쪽 마을에 더 많은 물품이 필요해요.",
+          "caps": [
+            4,
+            4,
+            2,
+            6,
+            3
+          ],
+          "needs": [
+            5,
+            2
+          ]
+        }
+      ]
+    }
+  ]
+};
+function advancedRoute(c,cmds){
+ const dirs={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]},same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+ let pos=c.start.slice(),path=[pos],next=0;
+ if(!Array.isArray(cmds)||cmds.length>c.limit)return {ok:false,path,next,reason:"limit"};
+ for(let i=0;i<cmds.length;i++){
+  if(!Object.hasOwn(dirs,cmds[i]))return {ok:false,path,next,reason:"command",at:i};
+  const d=dirs[cmds[i]],p=[pos[0]+d[0],pos[1]+d[1]];
+  if(p[0]<0||p[1]<0||p[0]>=c.w||p[1]>=c.h||c.walls.some(w=>same(w,p)))return {ok:false,path,next,reason:"wall",at:i};
+  pos=p;path.push(p);if(next<c.via.length&&same(p,c.via[next]))next++;
+ }
+ return {ok:next===c.via.length&&same(pos,c.goal),path,next,reason:next<c.via.length?"via":"goal"};
+}
+function scheduleResult(s,c,slots){
+ if(!Array.isArray(slots)||slots.length!==s.tasks.length||slots.some(n=>!Number.isInteger(n)||n< -1||n>=c.caps.length))return {ok:false,valid:false};
+ const occupancy=c.caps.map((_,i)=>slots.filter(n=>n===i).length);
+ const missing=slots.map((n,i)=>n<0?i:-1).filter(i=>i>=0),full=occupancy.map((n,i)=>n>c.caps[i]?i:-1).filter(i=>i>=0);
+ const timing=slots.map((n,i)=>n>=0&&(n<c.windows[i][0]||n>c.windows[i][1])?i:-1).filter(i=>i>=0);
+ const order=c.deps.filter(([a,b])=>slots[a]>=0&&slots[b]>=0&&slots[a]>=slots[b]);
+ return {valid:true,ok:!missing.length&&!full.length&&!timing.length&&!order.length,occupancy,missing,full,timing,order};
+}
+function networkResult(s,c,amounts){
+ if(!Array.isArray(amounts)||amounts.length!==s.paths.length||amounts.some(n=>!Number.isInteger(n)||n<0||n>c.needs.reduce((a,b)=>a+b,0)))return {ok:false,valid:false};
+ const usage=c.caps.map((_,i)=>s.paths.reduce((sum,p,j)=>sum+(p[1].includes(i)?amounts[j]:0),0));
+ const delivered=c.needs.map((_,i)=>s.paths.reduce((sum,p,j)=>sum+(p[2]===i?amounts[j]:0),0));
+ return {valid:true,ok:usage.every((n,i)=>n<=c.caps[i])&&delivered.every((n,i)=>n===c.needs[i]),usage,delivered};
+}
+function advancedScenario(kind,l,v){
+ if(!Object.hasOwn(ADVANCED,kind)||!Number.isInteger(l)||!Number.isInteger(v)||!ADVANCED[kind][l]||!ADVANCED[kind][l].cases[v])throw Error("invalid advanced scenario");
+ return ADVANCED[kind][l].cases[v];
+}
 </script>
 <script>
 "use strict";
 const menu=document.getElementById("menu"), game=document.getElementById("game");
-const labels={food:"🍎 사과 나누기",route:"🤖 로봇 길 만들기",detect:"🔎 단서 탐정",bridge:"🌉 다리 설계",science:"🔬 공정한 실험",plan:"🎒 준비물 계획",system:"🏘️ 연결된 일",invent:"💡 나만의 발명",story:"💬 이야기 회의"};
+const labels={food:"🍎 사과 나누기",route:"🤖 로봇 길 만들기",detect:"🔎 단서 탐정",bridge:"🌉 다리 설계",science:"🔬 공정한 실험",plan:"🎒 준비물 계획",system:"🏘️ 연결된 일",invent:"💡 나만의 발명",story:"💬 이야기 회의",advanced:"🚀 심화 탐험"};
 const dirs={U:"↑",D:"↓",L:"←",R:"→"}, dirNames={U:"위",D:"아래",L:"왼쪽",R:"오른쪽"};
 let mode="food",level=0,state;
 function node(tag,value,cls){const el=document.createElement(tag);if(value!==undefined)el.textContent=value;if(cls)el.className=cls;return el;}
 function button(parent,label,fn,opts={}){const b=node("button",label,opts.primary?"primary":"");b.type="button";if(opts.pressed!==undefined)b.setAttribute("aria-pressed",String(opts.pressed));if(opts.label)b.setAttribute("aria-label",opts.label);b.disabled=!!opts.disabled;b.addEventListener("click",fn);parent.append(b);return b;}
-function start(m,l){mode=m;level=l;state={a:[0,0,0],cmds:[],seen:[],proof:[],idea:null,result:null,attempted:false,parts:[],selected:[],prediction:null,counts:[0,0,0,0],round:0,allocation:[0,0,0],baseline:null,design:[],firstDesign:null,tried:[],reason:"",spoken:false,priority:null,choice:null};if(m==="bridge")state.parts=DATA[m][l].loads.map(()=>-1);render();}
-function render(){menu.replaceChildren();for(const key of Object.keys(labels))button(menu,labels[key],()=>start(key,0),{pressed:key===mode});game.replaceChildren();const s=DATA[mode][level];game.append(node("div","탐험 "+(level+1)+" / "+DATA[mode].length,"tag"),node("h2",s.title),node("p",s.intro));const levels=node("div",undefined,"controls level");for(let i=0;i<DATA[mode].length;i++)button(levels,(i+1)+"단계",()=>start(mode,i),{pressed:i===level});game.append(levels);if(mode==="food")food(s);if(mode==="route")route(s);if(mode==="detect")detect(s);if(mode==="bridge")bridge(s);if(mode==="science")science(s);if(mode==="plan")plan(s);if(mode==="system")systemWorkshop(s);if(mode==="invent")invent(s);if(mode==="story")story(s);}
+function start(m,l){if(m==="advanced"){startAdvanced("route",0,0);return;}mode=m;level=l;state={a:[0,0,0],cmds:[],seen:[],proof:[],idea:null,result:null,attempted:false,parts:[],selected:[],prediction:null,counts:[0,0,0,0],round:0,allocation:[0,0,0],baseline:null,design:[],firstDesign:null,tried:[],reason:"",spoken:false,priority:null,choice:null};if(m==="bridge")state.parts=DATA[m][l].loads.map(()=>-1);render();}
+function render(){menu.replaceChildren();for(const key of Object.keys(labels))button(menu,labels[key],()=>start(key,0),{pressed:key===mode});game.replaceChildren();if(mode==="advanced"){renderAdvanced();return;}const s=DATA[mode][level];game.append(node("div","탐험 "+(level+1)+" / "+DATA[mode].length,"tag"),node("h2",s.title),node("p",s.intro));const levels=node("div",undefined,"controls level");for(let i=0;i<DATA[mode].length;i++)button(levels,(i+1)+"단계",()=>start(mode,i),{pressed:i===level});game.append(levels);if(mode==="food")food(s);if(mode==="route")route(s);if(mode==="detect")detect(s);if(mode==="bridge")bridge(s);if(mode==="science")science(s);if(mode==="plan")plan(s);if(mode==="system")systemWorkshop(s);if(mode==="invent")invent(s);if(mode==="story")story(s);}
 function status(t){const e=node("div",t,"status");e.setAttribute("role","status");game.append(e);}
 function guide(t){const e=node("details");e.append(node("summary","부모님과 이야기해요"),node("p",t));game.append(e);}
 function complete(){const box=node("div",undefined,"controls");if(level+1<DATA[mode].length)button(box,"다음 탐험",()=>start(mode,level+1),{primary:true});button(box,"다시 해보기",()=>start(mode,level));game.append(box);}
@@ -1142,6 +2114,78 @@ function story(s){
  if(state.attempted&&storyResult(s,state.seen,state.tried,state.choice,state.priority,state.reason,state.spoken).ok){status("두 친구의 마음을 듣고 여러 방법을 비교했어요. 네가 중요하게 생각한 이유도 정리했네요. "+s.question);note.disabled=true;complete();}
  else status("정해진 정답은 없어요. 다른 친구의 마음도 생각하며 네 의견을 정리해 보세요.");
  guide("아이의 선택을 정답이나 오답으로 평가하지 마세요. 그 방법이 누구에게 도움이 되고 어떤 어려움이 남는지 질문해 주세요. 아이가 글을 쓰기 어렵다면 말로 설명한 뒤 확인 버튼을 눌러도 됩니다. 입력 내용은 저장하거나 전송하지 않습니다.");
+}
+
+
+const ADV_LABELS={route:"순서대로 들르는 길",schedule:"시간 계획",network:"물품 운송망"};
+const ADV_AGES=["기초 · 6~7세 권장","발전 · 7~9세 권장","심화 · 9~11세 권장"];
+function startAdvanced(kind,l,v,previous=null){
+ advancedScenario(kind,l,v);mode="advanced";level=l;const s=ADVANCED[kind][l];
+ state={kind,variant:v,cmds:[],slots:s.tasks?s.tasks.map(()=>-1):[],amounts:s.paths?s.paths.map(()=>0):[],prediction:null,attempted:false,previous};render();
+}
+function advChange(fn){fn();state.attempted=false;render();}
+function renderAdvanced(){
+ const kind=state.kind,s=ADVANCED[kind][level],c=advancedScenario(kind,level,state.variant);
+ game.append(node("h2","🚀 심화 탐험"),node("p","먼저 생각하고, 직접 계획한 뒤 결과를 확인해요. 나이는 참고만 하고 자신에게 맞는 단계를 골라 보세요.","small"));
+ const types=node("div",undefined,"controls");Object.keys(ADV_LABELS).forEach(k=>button(types,ADV_LABELS[k],()=>startAdvanced(k,level,0),{pressed:k===kind}));game.append(types);
+ const levels=node("div",undefined,"controls level");ADV_AGES.forEach((t,i)=>button(levels,t,()=>startAdvanced(kind,i,0),{pressed:i===level}));game.append(levels);
+ const box=node("div",undefined,"advanced-header");box.append(node("div","조건 "+(state.variant+1)+" / "+s.cases.length,"tag"),node("h2",s.title),node("p",s.intro),node("p",c.note));game.append(box);
+ if(state.previous)game.append(node("p","지난 조건에서는 "+state.previous+" 이번 조건에서는 어떤 계획이 필요할까요?","small"));
+ if(kind==="route")advancedRouteUI(c);if(kind==="schedule")advancedScheduleUI(s,c);if(kind==="network")advancedNetworkUI(s,c);
+}
+function predict(question,options){
+ const box=node("div",undefined,"adv-predict");box.append(node("h3","먼저 생각해 보기"),node("p",question));const controls=node("div",undefined,"controls");
+ options.forEach((o,i)=>button(controls,o,()=>advChange(()=>{state.prediction=i}),{pressed:state.prediction===i}));box.append(controls);game.append(box);
+}
+function advancedComplete(summary,question){
+ game.append(node("p",question));const c=node("div",undefined,"controls");
+ button(c,"다음 조건으로 도전",()=>startAdvanced(state.kind,level,(state.variant+1)%ADVANCED[state.kind][level].cases.length,summary),{primary:true});
+ button(c,"다시 해보기",()=>startAdvanced(state.kind,level,state.variant,state.previous));
+ if(level<2)button(c,"한 단계 더 도전",()=>startAdvanced(state.kind,level+1,0));game.append(c);
+}
+function advancedRouteUI(c){
+ predict("목표를 이루면 이동 횟수가 제한에 딱 맞을까요, 아니면 남을까요?",["딱 맞을 것 같아요","남을 것 같아요"]);
+ const r=advancedRoute(c,state.cmds),same=(p,x,y)=>p[0]===x&&p[1]===y;
+ game.append(node("p","숫자가 붙은 장소를 1번부터 순서대로 들른 뒤 도착해요. 화살표 하나는 한 칸 이동이에요. 바위와 지도 밖은 지나갈 수 없어요."));
+ const grid=node("div",undefined,"grid");grid.style.gridTemplateColumns="repeat("+c.w+",1fr)";
+ for(let y=0;y<c.h;y++)for(let x=0;x<c.w;x++){
+ const wall=c.walls.some(p=>same(p,x,y)),v=c.via.findIndex(p=>same(p,x,y)),goal=same(c.goal,x,y),start=same(c.start,x,y),last=state.attempted?same(r.path.at(-1),x,y):start,trail=state.attempted&&r.path.some(p=>same(p,x,y));
+ const cell=node("div",undefined,"cell adv-cell"+(wall?" wall":v>=0?" waypoint":trail?" trail":""));cell.append(node("span",wall?"🪨":last?"🤖":goal?"🏁":v>=0?String(v+1):trail?"•":""));
+ if(v>=0)cell.append(node("small",String(v+1)+"번"));else if(goal)cell.append(node("small","도착"));else if(start)cell.append(node("small","출발"));
+ cell.setAttribute("aria-label",(y+1)+"행 "+(x+1)+"열 "+(wall?"바위":v>=0?(v+1)+"번 장소":goal?"도착":start?"출발":"빈 칸"));grid.append(cell);
+ }game.append(grid,node("h3","이동 명령: "+state.cmds.length+" / "+c.limit+"개"),node("div",state.cmds.map(d=>dirs[d]).join(" ")||"화살표를 눌러 계획해 보세요.","seq"));
+ const controls=node("div",undefined,"controls");["U","L","D","R"].forEach(d=>button(controls,dirs[d],()=>advChange(()=>state.cmds.push(d)),{disabled:state.cmds.length>=c.limit,label:"심화 "+dirNames[d]+" 한 칸"}));
+ button(controls,"마지막 지우기",()=>advChange(()=>state.cmds.pop()),{disabled:!state.cmds.length});button(controls,"모두 지우기",()=>advChange(()=>state.cmds=[]),{disabled:!state.cmds.length});game.append(controls);
+ button(game,"계획한 길 시험하기",()=>{state.attempted=true;render()},{primary:true,disabled:state.prediction===null||!state.cmds.length});
+ if(state.attempted){
+ if(r.ok){const spare=c.limit-state.cmds.length,matched=state.prediction===(spare?1:0);status("모든 장소를 순서대로 들르고 도착했어요. 이동 "+state.cmds.length+"번, 남은 횟수 "+spare+"번이에요. "+(matched?"예상과 같았네요.":"예상과 달랐네요. 결과를 보고 다시 생각해 봐요."));advancedComplete("이동을 "+state.cmds.length+"번 했어요.","어떤 지점을 먼저 들러야 했나요? 더 짧은 길도 있을까요?");}
+ else status(r.reason==="wall"?(r.at+1)+"번째 이동에서 길이 막혔어요. 로봇이 멈춘 위치를 확인해 보세요.":r.reason==="via"?(r.next+1)+"번 장소를 아직 순서대로 들르지 못했어요.":"모든 장소를 들렀지만 도착점에 닿지 않았어요. 이동 명령을 다시 살펴보세요.");
+ }else status("먼저 이동 횟수를 예상하고 화살표를 차례로 골라 보세요.");
+ guide("예상과 결과가 달라도 괜찮아요. 지도에서 순서와 장애물을 함께 확인하고, 더 짧은 길을 찾은 이유를 물어보세요.");
+}
+function advancedScheduleUI(s,c){
+ predict("어떤 방법으로 시간표를 만들고 싶나요?",["먼저 해야 할 일부터 정하기","같이 할 수 있는 일부터 찾기"]);
+ game.append(node("p","각 일은 시간 칸 하나를 차지해요. 먼저 끝나야 하는 일과 각 시간에 할 수 있는 일의 수를 지켜 주세요."));
+ const r=scheduleResult(s,c,state.slots),board=node("div",undefined,"slot-board");
+ c.caps.forEach((cap,i)=>{const box=node("div",undefined,r.occupancy[i]>cap?"over":"");box.append(node("strong",(i+1)+"번째 시간"),node("div","가능한 일 "+cap+"개"),node("div",s.tasks.filter((_,j)=>state.slots[j]===i).join(", ")||"아직 없음","small"));board.append(box)});game.append(board);
+ s.tasks.forEach((task,i)=>{const row=node("div",undefined,"clue");row.append(node("h3",task));const prereq=c.deps.filter(p=>p[1]===i).map(p=>s.tasks[p[0]]);if(prereq.length)row.append(node("p","먼저 끝낼 일: "+prereq.join(", "),"small"));const [a,b]=c.windows[i];row.append(node("p",a===b?(a+1)+"번째 시간에만 가능":(a+1)+"~"+(b+1)+"번째 시간에 가능","small"));const choices=node("div",undefined,"controls");c.caps.forEach((_,k)=>button(choices,(k+1)+"번째",()=>advChange(()=>state.slots[i]=k),{pressed:state.slots[i]===k,label:task+" "+(k+1)+"번째 시간"}));button(choices,"비우기",()=>advChange(()=>state.slots[i]=-1),{disabled:state.slots[i]<0,label:task+" 비우기"});row.append(choices);game.append(row)});
+ button(game,"시간표 확인하기",()=>{state.attempted=true;render()},{primary:true,disabled:state.prediction===null});
+ if(state.attempted){if(r.ok){status("모든 일을 순서와 시간 조건에 맞게 배치했어요!");advancedComplete("모든 일을 "+(Math.max(...state.slots)+1)+"번째 시간까지 마치도록 계획했어요.","동시에 할 수 있는 일과 다른 일이 끝날 때까지 기다려야 하는 일은 무엇이었나요?");}
+ else{const notes=[];if(r.missing.length)notes.push("시간을 아직 정하지 않은 일: "+r.missing.map(i=>s.tasks[i]).join(", ")+".");if(r.full.length)notes.push("일이 너무 많은 시간: "+r.full.map(i=>(i+1)+"번째").join(", ")+".");if(r.timing.length)notes.push("가능한 시간을 다시 확인할 일: "+r.timing.map(i=>s.tasks[i]).join(", ")+".");if(r.order.length)notes.push("순서를 바꿔야 해요: "+r.order.map(([a,b])=>s.tasks[a]+" → "+s.tasks[b]).join(", ")+".");status(notes.join(" ")+" 계획을 고쳐 보세요.");}}
+ else status("먼저 해야 하는 일과 함께 할 수 있는 일을 살펴보세요.");
+ guide("모든 작업이 한 시간 칸에 끝난다는 단순한 모형이에요. 실제 준비 시간은 일마다 달라질 수 있어요.");
+}
+function advancedNetworkUI(s,c){
+ predict("상자를 보내기 전에 무엇부터 살펴볼까요?",["길마다 보낼 수 있는 상자 수","각 목적지에 필요한 상자 수"]);
+ game.append(node("p","경로별로 상자 수를 정해요. 같은 길을 지나는 경로의 상자 수는 합쳐서 계산해요. 각 목적지에 필요한 수만큼 정확히 보내 주세요."));
+ const r=networkResult(s,c,state.amounts),dest=node("div",undefined,"slot-board");s.dest.forEach((d,i)=>{const box=node("div",undefined,r.delivered[i]>c.needs[i]?"over":"");box.append(node("strong",d),node("div","필요 "+c.needs[i]+"개 · 보낼 양 "+r.delivered[i]+"개"));dest.append(box)});game.append(dest);
+ s.paths.forEach((p,i)=>{const row=node("div",undefined,"clue");row.append(node("h3",p[0]),node("p",p[1].map(j=>s.segments[j]).join(" · ")+" / 도착: "+s.dest[p[2]],"small"));const controls=node("div",undefined,"controls");controls.append(node("strong","📦 "+state.amounts[i]+"개"));button(controls,"−",()=>advChange(()=>state.amounts[i]--),{disabled:state.amounts[i]===0,label:p[0]+" 상자 한 개 빼기"});button(controls,"+",()=>advChange(()=>state.amounts[i]++),{disabled:state.amounts[i]>=c.needs.reduce((a,b)=>a+b,0),label:p[0]+" 상자 한 개 추가"});row.append(controls);game.append(row)});
+ game.append(node("h3","길마다 지나는 상자 수"));s.segments.forEach((name,i)=>{const box=node("div",undefined,"adv-summary"+(r.usage[i]>c.caps[i]?" over":""));box.append(node("strong",name+" · "+(c.caps[i]===0?"이용 불가":"최대 "+c.caps[i]+"개")),node("div","계획한 통행량 "+r.usage[i]+"개"));game.append(box)});
+ button(game,"배송 계획 시험하기",()=>{state.attempted=true;render()},{primary:true,disabled:state.prediction===null});
+ if(state.attempted){if(r.ok){status("모든 길의 통행 조건을 지키고, 필요한 상자를 정확히 보냈어요!");advancedComplete("상자 "+r.delivered.reduce((a,b)=>a+b,0)+"개를 보냈어요.","길 하나가 막히면 어떤 경로에 영향을 줄까요?");}
+ else{const notes=[];s.segments.forEach((n,i)=>{if(r.usage[i]>c.caps[i])notes.push(n+"에 상자가 "+(r.usage[i]-c.caps[i])+"개 너무 많아요.");});s.dest.forEach((n,i)=>{if(r.delivered[i]!==c.needs[i])notes.push(n+"에 상자가 "+Math.abs(c.needs[i]-r.delivered[i])+"개 "+(r.delivered[i]<c.needs[i]?"부족해요.":"많아요."));});status(notes.join(" ")+" 상자를 다른 길에 배치해 보세요.");}}
+ else status("어떤 길을 여러 경로가 함께 쓰는지 살펴보고 상자를 나누어 보세요.");
+ guide("이 모형은 한 번의 운송에서 길마다 허용하는 상자 수만 비교해요. 실제 운송 시간이나 안전을 예측하지 않아요. 공유하는 길에서 통행량이 더해지는 이유를 이야기해 보세요.");
 }
 
 start("food",0);

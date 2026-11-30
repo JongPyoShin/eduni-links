@@ -430,11 +430,11 @@ def thinking_home(category: str = "") -> None:
         ui.label("오늘은 어떤 탐험을 해볼까요?").classes("text-h6")
         with ui.card().classes("w-full bg-teal-1 gap-2"):
             ui.label("직접 해보는 생각 탐험 체험실").classes("text-h6 text-weight-bold text-teal-10")
-            ui.label("물건을 나누고, 길을 만들고, 단서를 찾아보세요. 심화 탐험에서는 난이도를 고르고 달라진 조건에 맞춰 계획을 다시 세워 볼 수 있어요.").classes("text-body1")
+            ui.label("물건을 나누고 길을 만들고 단서를 찾아보세요. 심화 탐험에서는 시간표와 운송망을 설계하고, 카드의 규칙을 찾아 시소의 균형도 맞춰 볼 수 있어요.").classes("text-body1")
             ui.link("체험실 시작하기 →", WORKSHOP_URL).classes(
                 "block w-full bg-teal-8 text-white text-center p-3 rounded-xl no-underline text-weight-bold"
             )
-            ui.label("기존 체험 27개 + 심화 미션 9개(조건 27가지) · 체험 기록은 저장하지 않아요.").classes("text-caption text-teal-9")
+            ui.label("기존 체험 27개 + 심화 미션 15개(조건 45가지) · 체험 기록은 저장하지 않아요.").classes("text-caption text-teal-9")
         if resume:
             ui.label("이어서 탐험하기").classes("text-h6 text-teal-9")
             mission_tile(missions[resume], states[resume])

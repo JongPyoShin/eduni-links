@@ -88,7 +88,7 @@ function invalidateAi(reason='state-change'){aiGeneration++;if(aiTimer!==null){c
 function snapshotGame(){return{board:cloneBoard(board),boardSize,levelId,mode,currentPlayer,previousPosition,captures:{...captures},moveCount,consecutivePasses,lastMove:lastMove?{...lastMove}:null,gameOver}}
 function recordUndoSnapshot(kind){undoHistory.push({kind,state:snapshotGame()});if(undoHistory.length>240)undoHistory.shift();updateUndoButton()}
 function updateUndoButton(){const b=document.getElementById('undo');if(b)b.disabled=undoHistory.length===0}
-function saveCurrentGame(){if(window.EDUNIBadukPersistence)window.EDUNIBadukPersistence.save({levelId,boardSize,mode,board,currentPlayer,previousPosition,captures,moveCount,consecutivePasses,lastMove,gameOver,coachEnabled:coachEnabledEl.checked})}
+function saveCurrentGame(){if(window.EDUNIBadukPersistence)window.EDUNIBadukPersistence.save({levelId,boardSize,mode,board,currentPlayer,previousPosition,captures,moveCount,consecutivePasses,lastMove,gameOver,resultText:resultEl.textContent,coachEnabled:coachEnabledEl.checked})}
 function restoreUndoSnapshot(s){if(!s||s.boardSize!==boardSize||s.levelId!==levelId||s.mode!==mode)return false;invalidateAi('undo');board=cloneBoard(s.board);currentPlayer=s.currentPlayer;previousPosition=s.previousPosition;captures={...s.captures};moveCount=s.moveCount;consecutivePasses=s.consecutivePasses;lastMove=s.lastMove?{...s.lastMove}:null;gameOver=!!s.gameOver;resultEl.classList.toggle('active',gameOver);if(!gameOver)resultEl.textContent='';clearCoach();updateHud();render();saveCurrentGame();updateUndoButton();return true}
 function undoMove(){if(!undoHistory.length){setMessage('아직 무를 수가 없어요.');updateUndoButton();return false}const entry=undoHistory.pop();if(!restoreUndoSnapshot(entry.state)){undoHistory=[];updateUndoButton();setMessage('지금 판에서는 무르기를 할 수 없어요.','error');return false}setMessage('한 수 전으로 돌아왔어요. 다시 생각해 볼까요?','ok');return true}
 function showHint(){if(gameOver){setMessage('게임이 끝났어요. 새 게임에서 힌트를 다시 받아 보세요.');return}if(aiThinking){setMessage('AI가 생각 중이에요. AI가 둔 뒤에 힌트를 볼 수 있어요.');return}if(mode==='ai'&&currentPlayer===WHITE){setMessage('지금은 AI 차례예요. AI가 둔 뒤에 힌트를 볼 수 있어요.');scheduleAi();return}const hint=suggestHint(board,currentPlayer,previousPosition);if(!hint){setMessage('지금은 추천할 수 있는 자리를 찾지 못했어요. 한 수 쉬기도 생각해 볼 수 있어요.');return}const a={...hint.analysis,title:`💡 ${hint.title}`,summary:hint.summary,badges:[hint.badge,...(hint.analysis.badges||[]).filter(b=>b!==hint.badge)].slice(0,2)};preview={row:hint.row,col:hint.col,color:currentPlayer,analysis:a,source:cloneBoard(board)};showCoach(preview,'hint');setMessage('노란 표시가 힌트 자리예요. 이유를 보고 직접 생각해 봐요.','ok')}
@@ -118,7 +118,7 @@ _POINTER_BLOCK_WITH_RECOVERY = "canvas.addEventListener('pointerup',e=>{if(gameO
 _UNDO_BUTTON_MARKER = '<button class="btn" id="hint" type="button">도움말</button>'
 _UNDO_BUTTON_HTML = '<button class="btn" id="undo" type="button" disabled>무르기</button><button class="btn" id="hint" type="button">힌트</button><button class="btn" id="rulesHelp" type="button">규칙 보기</button>'
 _NEW_GAME_LISTENER = "document.getElementById('newGame').addEventListener('click',resetGame);"
-_NEW_GAME_AND_UNDO_LISTENER = "document.getElementById('newGame').addEventListener('click',resetGame);document.getElementById('undo')?.addEventListener('click',undoMove);"
+_NEW_GAME_AND_UNDO_LISTENER = "document.getElementById('newGame').addEventListener('click',()=>{if(confirmRestart())resetGame()});document.getElementById('undo')?.addEventListener('click',undoMove);"
 _HINT_LISTENER = "document.getElementById('hint').addEventListener('click',()=>{const text=levelId==='beginner'?'팁: 초록 점은 내 돌이 숨 쉴 수 있는 활로예요. 상대 활로를 하나씩 줄여 보세요.':levelId==='intermediate'?'팁: 내 돌을 연결하면서 상대 돌을 단수로 만드는 자리를 찾아보세요.':'팁: 포획만 보지 말고 연결, 끊기, 활로, 중앙 영향력을 함께 비교해 보세요.';setMessage(text)});"
 _HINT_AND_RULES_LISTENER = "document.getElementById('hint').addEventListener('click',showHint);document.getElementById('rulesHelp')?.addEventListener('click',toggleRulesHelp);"
 _RUNTIME_RESET_MARKER = "function resetGame(){board=createBoard();"
@@ -150,9 +150,10 @@ _PERSISTENCE_RESTORE_BLOCK = (
     "function _eduniRestore(){const P=window.EDUNIBadukPersistence;if(!P)return false;"
     "const s=P.load();if(!s)return false;invalidateAi('restore');undoHistory=[];updateUndoButton();"
     "window._eduniRestoring=true;"
-    "levelId=s.levelId;boardSize=s.boardSize;board=s.board;currentPlayer=s.currentPlayer;"
+    "applyLevel(s.levelId);board=s.board;currentPlayer=s.currentPlayer;"
     "previousPosition=s.previousPosition;captures=s.captures;moveCount=s.moveCount;"
     "consecutivePasses=s.consecutivePasses;lastMove=s.lastMove;gameOver=s.gameOver;"
+    "if(gameOver){resultEl.textContent=s.resultText||'저장된 대국 종료';resultEl.classList.add('active');}"
     "const lv=document.getElementById('level');if(lv)lv.value=levelId;"
     "const md=document.getElementById('mode');if(md)md.value=s.mode;mode=s.mode;"
     "const ce=document.getElementById('coachEnabled');if(ce)ce.checked=!!s.coachEnabled;"

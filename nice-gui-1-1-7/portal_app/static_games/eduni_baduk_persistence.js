@@ -91,6 +91,7 @@
       consecutivePasses: state.consecutivePasses,
       lastMove: state.lastMove ? {...state.lastMove} : null,
       gameOver: !!state.gameOver,
+      resultText: state.gameOver && typeof state.resultText === 'string' ? state.resultText.slice(0, 240) : '',
       coachEnabled: !!state.coachEnabled,
     });
   }

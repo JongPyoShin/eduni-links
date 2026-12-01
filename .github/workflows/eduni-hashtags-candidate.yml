@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - release/reading-hashtags-20261201
+      - fix/baduk-endgame-ui-20261202
     paths:
       - 'nice-gui-1-1-7/Dockerfile'
       - 'nice-gui-1-1-7/requirements.lock.txt'

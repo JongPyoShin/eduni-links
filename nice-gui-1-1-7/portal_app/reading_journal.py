@@ -142,6 +142,14 @@ def save_cover_data_url(data_url: str | None, media_dir: Path = READING_MEDIA_DI
     return filename
 
 
+def _reading_hashtags(value: object) -> str:
+    if not isinstance(value, str) or len(value) > 200:
+        raise ValueError("hashtags must be at most 200 characters")
+    tags = dict.fromkeys(" ".join(part.split()).lower() for part in value.split("#"))
+    words = [tag for tag in tags if tag]
+    return "#" + "#".join(words) + "#" if words else ""
+
+
 def create_reading_record(
     payload: dict[str, Any],
     path: Path | None = None,
@@ -162,6 +170,7 @@ def create_reading_record(
     rating = _validate_rating(payload.get("rating", 4))
     child_comment = _clean_text(payload.get("child_comment"), "child_comment")
     favorite_part = _clean_text(payload.get("favorite_part"), "favorite_part")
+    hashtags = _reading_hashtags(payload["hashtags"]) if "hashtags" in payload else None
     parent_note = _clean_text(payload.get("parent_note"), "parent_note")
     _validate_record_status(payload.get("status"), "draft")
     # Attachments are uploaded after the record is created, so completion is
@@ -176,8 +185,8 @@ def create_reading_record(
             insert_sql = """
                 INSERT INTO reading_record (
                     child_profile_id, title, author, read_date, reading_mode, rating,
-                    child_comment, favorite_part, parent_note, status, cover_filename, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    child_comment, favorite_part, parent_note, status, cover_filename, created_at, hashtags
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
             if reading_uses_postgres(path):
                 insert_sql += " RETURNING id"
@@ -196,6 +205,7 @@ def create_reading_record(
                     status,
                     cover_filename,
                     created_at,
+                    hashtags or '',
                 ),
             )
             if reading_uses_postgres(path):
@@ -233,6 +243,7 @@ def reading_record_from_row(row: tuple[Any, ...]) -> dict[str, Any]:
         "cover_filename": cover_filename,
         "cover_url": f"/reading-media/{cover_filename}" if cover_filename else None,
         "created_at": str(row[11]),
+        "hashtags": str(row[15]).rstrip("#") if len(row) >= 16 else "",
     }
 
 
@@ -248,7 +259,7 @@ def get_reading_record(
         row = conn.execute(
             """
             SELECT id, child_profile_id, title, author, read_date, reading_mode, rating,
-                   child_comment, favorite_part, parent_note, cover_filename, created_at, blog_note, blog_tone, status
+                   child_comment, favorite_part, parent_note, cover_filename, created_at, blog_note, blog_tone, status, hashtags
               FROM reading_record
              WHERE id = ? AND child_profile_id = ?
             """,
@@ -359,7 +370,12 @@ def _reading_search_where(
     parameters: list[Any] = [profile_id]
 
     normalized_query = query.strip()
-    if normalized_query:
+    if normalized_query.startswith("#"):
+        for tag in filter(None, _reading_hashtags(normalized_query).split("#")):
+            tag = tag.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            clauses.append("hashtags LIKE ? ESCAPE '!'")
+            parameters.append(f"%#{tag}#%")
+    elif normalized_query:
         if len(normalized_query) > 200:
             raise ValueError("q is too long")
         like_value = f"%{normalized_query.lower()}%"
@@ -434,7 +450,7 @@ def search_reading_records(
         rows = conn.execute(
             f"""
              SELECT id, child_profile_id, title, author, read_date, reading_mode, rating,
-                    child_comment, favorite_part, parent_note, cover_filename, created_at, status
+                    child_comment, favorite_part, parent_note, cover_filename, created_at, blog_note, blog_tone, status, hashtags
               FROM reading_record
              WHERE {where_sql}
              ORDER BY read_date DESC, id DESC
@@ -480,7 +496,7 @@ def search_reading_book_groups(
         reading_mode=reading_mode,
         rating=rating,
     )
-    columns = "id, child_profile_id, title, author, read_date, reading_mode, rating, child_comment, favorite_part, parent_note, cover_filename, created_at, status"
+    columns = "id, child_profile_id, title, author, read_date, reading_mode, rating, child_comment, favorite_part, parent_note, cover_filename, created_at, blog_note, blog_tone, status, hashtags"
     with reading_database_connection(path) as conn:
         matching_rows = conn.execute(
             f"SELECT {columns} FROM reading_record WHERE {where_sql} ORDER BY read_date DESC, id DESC",
@@ -530,7 +546,7 @@ def reading_book_history(
     with reading_database_connection(path) as conn:
         rows = conn.execute(
              """SELECT id, child_profile_id, title, author, read_date, reading_mode, rating,
-                       child_comment, favorite_part, parent_note, cover_filename, created_at, status
+                       child_comment, favorite_part, parent_note, cover_filename, created_at, blog_note, blog_tone, status, hashtags
                  FROM reading_record WHERE child_profile_id = ? ORDER BY read_date DESC, id DESC""",
             (profile_id,),
         ).fetchall()
@@ -707,6 +723,7 @@ def update_reading_record(
     rating = _validate_rating(payload.get("rating", 4))
     child_comment = _clean_text(payload.get("child_comment"), "child_comment")
     favorite_part = _clean_text(payload.get("favorite_part"), "favorite_part")
+    hashtags = _reading_hashtags(payload["hashtags"]) if "hashtags" in payload else None
     parent_note = _clean_text(payload.get("parent_note"), "parent_note")
 
     cover_action = str(payload.get("cover_action") or "keep").strip()
@@ -756,7 +773,7 @@ def update_reading_record(
                 """
                 UPDATE reading_record
                    SET title = ?, author = ?, read_date = ?, reading_mode = ?, rating = ?,
-                       child_comment = ?, favorite_part = ?, parent_note = ?, status = ?, cover_filename = ?
+                       child_comment = ?, favorite_part = ?, parent_note = ?, status = ?, cover_filename = ?, hashtags = COALESCE(?, hashtags)
                  WHERE id = ? AND child_profile_id = ?
                 """,
                 (
@@ -770,6 +787,7 @@ def update_reading_record(
                     parent_note,
                     final_status,
                     next_cover,
+                    hashtags,
                     record_id,
                     profile_id,
                 ),

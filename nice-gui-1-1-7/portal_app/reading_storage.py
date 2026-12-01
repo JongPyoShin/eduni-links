@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS reading_record (
   favorite_part TEXT NOT NULL DEFAULT '',
   parent_note TEXT NOT NULL DEFAULT '',
   blog_note TEXT NOT NULL DEFAULT '',
+  hashtags TEXT NOT NULL DEFAULT '',
   blog_tone TEXT NOT NULL DEFAULT 'family',
   status TEXT NOT NULL DEFAULT 'draft',
   cover_filename TEXT,
@@ -69,12 +70,14 @@ POSTGRES_READING_SCHEMA_STATEMENTS = (
       favorite_part TEXT NOT NULL DEFAULT '',
       parent_note TEXT NOT NULL DEFAULT '',
       blog_note TEXT NOT NULL DEFAULT '',
+  hashtags TEXT NOT NULL DEFAULT '',
       blog_tone TEXT NOT NULL DEFAULT 'family',
       status TEXT NOT NULL DEFAULT 'draft',
       cover_filename TEXT,
       created_at TEXT NOT NULL
     )
     """,
+    "ALTER TABLE reading_record ADD COLUMN IF NOT EXISTS hashtags TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE reading_record ADD COLUMN IF NOT EXISTS blog_note TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE reading_record ADD COLUMN IF NOT EXISTS blog_tone TEXT NOT NULL DEFAULT 'family'",
     "ALTER TABLE reading_record ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed'",
@@ -186,6 +189,8 @@ def ensure_reading_journal_schema(path: Path | None = None) -> None:
         with database_connection(path) as conn:
             conn.executescript(SQLITE_READING_SCHEMA_SQL)
             columns = {row[1] for row in conn.execute("PRAGMA table_info(reading_record)")}
+            if "hashtags" not in columns:
+                conn.execute("ALTER TABLE reading_record ADD COLUMN hashtags TEXT NOT NULL DEFAULT ''")
             if "blog_note" not in columns:
                 conn.execute("ALTER TABLE reading_record ADD COLUMN blog_note TEXT NOT NULL DEFAULT ''")
             if "blog_tone" not in columns:

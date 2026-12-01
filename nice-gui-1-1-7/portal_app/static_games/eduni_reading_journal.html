@@ -96,17 +96,6 @@
     .source-card h3 { margin:0 0 4px; font-size:13px; color:var(--ink); }
     .source-card p { margin:4px 0; }
     .source-card a { color:#365342; font-weight:800; }
-    .cover-lookup { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end; }
-    .cover-lookup label { grid-column:1/-1; color:#534b45; font-size:13px; font-weight:900; }
-    .cover-lookup input { min-width:0; width:100%; min-height:44px; border:1px solid #dcd1c5; border-radius:13px; padding:0 12px; }
-    .cover-lookup button,.candidate-choice { min-height:42px; border:1px solid var(--leaf); border-radius:12px; padding:7px 12px; background:var(--leaf-soft); color:#365342; font-weight:850; }
-    .lookup-note,.lookup-status { grid-column:1/-1; margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
-    .cover-candidates { display:grid; gap:8px; margin-top:8px; }
-    .cover-candidate { display:grid; gap:4px; padding:10px; border:1px solid var(--line); border-radius:12px; background:#fff; }
-    .cover-candidate strong { color:var(--ink); }
-    .cover-candidate small { color:var(--muted); }
-    .cover-candidate button { justify-self:start; }
-    .lookup-actions { display:flex; gap:8px; align-items:end; }
     .section-title {
       display:flex; align-items:end; justify-content:space-between; gap:12px; margin:28px 2px 12px;
     }
@@ -372,9 +361,6 @@
     body.force-mobile .stat b { font-size:21px; }
     body.force-mobile .insight-grid, body.force-mobile .source-cards { grid-template-columns:1fr; }
     body.force-mobile .monthly-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    body.force-mobile .cover-lookup { grid-template-columns:1fr; }
-    body.force-mobile .cover-lookup label,.lookup-note,.lookup-status { grid-column:1; }
-    body.force-mobile .cover-candidate button { width:100%; }
     @media (max-width:780px) {
       .hero { grid-template-columns:1fr; padding:20px; }
       .hero-mark { display:none; }
@@ -400,9 +386,6 @@
       .view-btn { display:none; }
       .insight-grid,.source-cards { grid-template-columns:1fr; }
       .monthly-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      .cover-lookup { grid-template-columns:1fr; }
-      .cover-lookup label,.lookup-note,.lookup-status { grid-column:1; }
-      .cover-candidate button { width:100%; }
     }
   </style>
 </head>
@@ -470,8 +453,8 @@
         <p>제목부터 아이의 한마디까지 찾아볼 수 있어요.</p>
       </div>
       <div class="toolbar">
-        <input id="searchInput" class="search" type="search" maxlength="200"
-          placeholder="책 제목·글쓴이·아이의 말 검색" aria-label="독서기록 검색">
+        <input id="searchInput" class="search" type="search" maxlength="200" aria-description="#으로 시작하면 해시태그를 검색합니다"
+          placeholder="책 제목·글쓴이·아이의 말·#해시태그 검색" aria-label="독서기록 검색">
         <button id="filterToggle" class="filter-toggle" type="button" aria-expanded="false"
           aria-controls="filterPanel">필터</button>
       </div>
@@ -645,13 +628,10 @@
           </div>
         </div>
 
-        <div class="cover-lookup" aria-labelledby="coverLookupTitle">
-          <label id="coverLookupTitle" for="lookupPublisher">표지 찾기 · 출판사 (검색 전용, 기록에 저장되지 않음)</label>
-          <input id="lookupPublisher" maxlength="120" placeholder="출판사 이름은 선택사항이에요">
-          <button id="findCoverButton" type="button">표지 찾기</button>
-          <p class="lookup-note">버튼을 누르면 책 제목과 선택한 출판사만 Open Library로 전송돼요. 아이 이름·메모·감상·사진은 보내지 않아요. 한국어 책은 검색 결과가 적을 수 있고, 결과 표지는 다른 판본일 수 있어요. NAVER 검색은 아직 연결하지 않았어요.</p>
-          <div id="coverLookupStatus" class="lookup-status" role="status" aria-live="polite"></div>
-          <div id="coverCandidates" class="cover-candidates" aria-live="polite"></div>
+        <div class="field">
+          <label for="readingHashtags">해시태그</label>
+          <input id="readingHashtags" maxlength="200" placeholder="#역사 #역사 공룡">
+          <p>새 태그는 #으로 시작해 주세요. 태그 안에 공백을 넣을 수 있어요.</p>
         </div>
 
         <div class="field">
@@ -711,10 +691,6 @@
     (() => {
       const form = document.getElementById('recordForm');
       const titleInput = document.getElementById('title');
-      const lookupPublisher = document.getElementById('lookupPublisher');
-      const findCoverButton = document.getElementById('findCoverButton');
-      const coverLookupStatus = document.getElementById('coverLookupStatus');
-      const coverCandidates = document.getElementById('coverCandidates');
       const insightStatus = document.getElementById('insightStatus');
       const insightSummary = document.getElementById('insightSummary');
       const insightSuggestion = document.getElementById('insightSuggestion');
@@ -822,7 +798,6 @@
         imageProcessing = value;
         saveDraftButton.disabled = value || momentCompressing || savingRecord;
         completeRecordButton.disabled = value || momentCompressing || savingRecord;
-        findCoverButton.disabled = value || savingRecord;
       }
 
       function setMomentCompression(value) {
@@ -836,11 +811,9 @@
         setMomentCompression(false);
       }
 
-      function invalidateCoverWork({ clearCandidates = true } = {}) {
+      function invalidateCoverWork() {
         imageJobGeneration++;
         if (imageProcessing) setImageProcessing(false);
-        if (clearCandidates) coverCandidates.replaceChildren();
-        coverLookupStatus.textContent = '';
       }
 
       function setSaving(value) {
@@ -1293,7 +1266,6 @@
         if (!file) return;
         const jobGeneration = ++imageJobGeneration;
         setImageProcessing(true);
-        coverCandidates.replaceChildren();
         try {
           setStatus('사진 준비 중…');
           const preparedDataUrl = await imageToDataUrl(file);
@@ -1317,99 +1289,7 @@
         }
       }
 
-      function showCoverCandidates(candidates, generation) {
-        coverCandidates.replaceChildren();
-        for (const candidate of candidates) {
-          if (!Number.isInteger(candidate.cover_id) || candidate.cover_id <= 0 ||
-              typeof candidate.title !== 'string' || !candidate.title.trim()) continue;
-          const card = document.createElement('article');
-          card.className = 'cover-candidate';
-          const title = document.createElement('strong');
-          title.textContent = candidate.title;
-          const details = document.createElement('small');
-          const authors = Array.isArray(candidate.authors) ? candidate.authors.filter(v => typeof v === 'string').join(', ') : '';
-          const publishers = Array.isArray(candidate.publishers) ? candidate.publishers.filter(v => typeof v === 'string').join(', ') : '';
-          details.textContent = [authors, publishers, candidate.first_publish_year, candidate.edition_count ? `${candidate.edition_count}개 판본` : ''].filter(Boolean).join(' · ');
-          const choose = document.createElement('button');
-          choose.type = 'button'; choose.className = 'candidate-choice';
-          choose.textContent = '이 후보 표지를 미리보기로 가져오기';
-          choose.addEventListener('click', () => importCoverCandidate(candidate.cover_id, generation));
-          card.append(title, details, choose);
-          coverCandidates.append(card);
-        }
-      }
 
-      async function findCoverCandidates() {
-        if (savingRecord || imageProcessing) return;
-        const title = titleInput.value.trim();
-        const publisher = lookupPublisher.value.trim();
-        if (!title) {
-          coverLookupStatus.textContent = '먼저 책 제목을 적어주세요.';
-          titleInput.focus();
-          return;
-        }
-        const generation = ++imageJobGeneration;
-        coverCandidates.replaceChildren();
-        setImageProcessing(true);
-        coverLookupStatus.textContent = 'Open Library에서 책 제목과 출판사만 찾아보고 있어요…';
-        try {
-          const response = await fetch('/reading/api/covers/search', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title, publisher }), cache: 'no-store'
-          });
-          const data = await response.json().catch(() => ({}));
-          if (generation !== imageJobGeneration) return;
-          if (!response.ok || !data.ok || !Array.isArray(data.candidates)) throw new Error('표지를 찾을 수 없어요. 카메라나 갤러리를 이용할 수 있어요.');
-          if (!data.candidates.length) {
-            coverLookupStatus.textContent = '표지 후보가 없어요. 카메라나 갤러리를 이용해 주세요.';
-          } else {
-            showCoverCandidates(data.candidates.slice(0, 5), generation);
-            coverLookupStatus.textContent = '후보를 골라 미리보기에 가져와 주세요. 다른 판본의 표지일 수 있어요.';
-          }
-        } catch (error) {
-          if (generation === imageJobGeneration) coverLookupStatus.textContent = error.message || '표지를 찾을 수 없어요.';
-        } finally {
-          if (generation === imageJobGeneration) setImageProcessing(false);
-        }
-      }
-
-      async function importCoverCandidate(coverId, searchGeneration) {
-        if (savingRecord || imageProcessing || searchGeneration !== imageJobGeneration) return;
-        const generation = searchGeneration;
-        setImageProcessing(true);
-        coverLookupStatus.textContent = '선택한 표지를 안전하게 확인하고 미리보기를 준비해요…';
-        coverCandidates.querySelectorAll('button').forEach(button => { button.disabled = true; });
-        try {
-          const response = await fetch('/reading/api/covers/' + encodeURIComponent(String(coverId)), { cache: 'no-store' });
-          if (!response.ok) throw new Error('표지 이미지를 가져오지 못했어요. 다른 후보를 골라주세요.');
-          const blob = await response.blob();
-          if (!blob.size || blob.size > 4 * 1024 * 1024 || !/^image\/(jpeg|png|webp)$/.test(blob.type)) {
-            throw new Error('표지 이미지 형식을 확인할 수 없어요.');
-          }
-          const prepared = await imageToDataUrl(new File([blob], 'open-library-cover', { type: blob.type }));
-          if (generation !== imageJobGeneration) return;
-          coverDataUrl = prepared;
-          if (editingId !== null) coverAction = 'replace';
-          coverPreview.src = coverDataUrl;
-          coverPicker.classList.add('has-image');
-          removePhotoButton.classList.remove('hidden');
-          coverLookupStatus.textContent = '미리보기를 확인한 뒤 기록 저장을 눌러야 반영돼요.';
-        } catch (error) {
-          if (generation === imageJobGeneration) coverLookupStatus.textContent = error.message || '표지를 가져오지 못했어요.';
-        } finally {
-          if (generation === imageJobGeneration) {
-            setImageProcessing(false);
-            coverCandidates.querySelectorAll('button').forEach(button => { button.disabled = false; });
-          }
-        }
-      }
-
-      function invalidateLookupOnTextChange() {
-        if (!savingRecord) invalidateCoverWork();
-      }
-      titleInput.addEventListener('input', invalidateLookupOnTextChange);
-      lookupPublisher.addEventListener('input', invalidateLookupOnTextChange);
-      findCoverButton.addEventListener('click', findCoverCandidates);
 
       cameraPickerButton.addEventListener('click', () => cameraInput.click());
       galleryPickerButton.addEventListener('click', () => galleryInput.click());
@@ -1945,9 +1825,6 @@
         momentGrid.style.setProperty('--moment-columns', momentColumns.value);
         queuedMoments.forEach(item => URL.revokeObjectURL(item.preview));
         queuedMoments = []; existingMoments = []; momentOrder = []; renderMoments();
-        coverCandidates.replaceChildren();
-        coverLookupStatus.textContent = '';
-        lookupPublisher.value = '';
         clearCoverInputs();
         editingId = null;
         coverDataUrl = null;
@@ -1970,9 +1847,6 @@
         imageJobGeneration++;
         setImageProcessing(false);
         clearCoverInputs();
-        coverCandidates.replaceChildren();
-        coverLookupStatus.textContent = '';
-        lookupPublisher.value = '';
         editingId = record.id;
         queuedMoments.forEach(item => URL.revokeObjectURL(item.preview)); queuedMoments = []; existingMoments = []; momentOrder = [];
         renderMoments(); momentStatus.textContent = '첨부를 불러오는 중이에요…';
@@ -1984,6 +1858,7 @@
         readingMode = record.reading_mode || 'together';
         rating = Number(record.rating || 4);
         document.getElementById('childComment').value = record.child_comment || '';
+        document.getElementById('readingHashtags').value = record.hashtags || '';
         document.getElementById('favoritePart').value = record.favorite_part || '';
         document.getElementById('parentNote').value = record.parent_note || '';
         applyChoices();
@@ -2015,8 +1890,6 @@
       removePhotoButton.addEventListener('click', () => {
         imageJobGeneration++;
         setImageProcessing(false);
-        coverCandidates.replaceChildren();
-        coverLookupStatus.textContent = '';
         coverDataUrl = null;
         clearCoverInputs();
         coverPreview.removeAttribute('src');
@@ -2226,6 +2099,7 @@
           reading_mode: readingMode,
           rating,
           child_comment: document.getElementById('childComment').value.trim(),
+          hashtags: document.getElementById('readingHashtags').value.trim(),
           favorite_part: document.getElementById('favoritePart').value.trim(),
           parent_note: document.getElementById('parentNote').value.trim(),
         };

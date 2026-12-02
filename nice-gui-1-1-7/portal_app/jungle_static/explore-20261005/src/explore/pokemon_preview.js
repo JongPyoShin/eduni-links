@@ -1,54 +1,100 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// Horizontal center and bottom edge of the visible pixels in each 96 px frame.
-const species = new Map([
-  ['1', ['bulbasaur', [45.5, 63], [47, 63]]],
-  ['2', ['ivysaur', [48, 74], [47.5, 72]]],
-  ['3', ['venusaur', [47.5, 81], [46.5, 80]]],
-]);
+const heights = { '1': 1.03, '2': 1.48, '3': 1.95 };
+
+function release(model) {
+  const resources = new Set();
+  model.traverse(part => {
+    if (part.geometry) resources.add(part.geometry);
+    if (part.skeleton) resources.add(part.skeleton);
+    for (const material of [].concat(part.material || [])) {
+      resources.add(material);
+      for (const value of Object.values(material)) if (value?.isTexture) resources.add(value);
+    }
+  });
+  for (const resource of resources) resource.dispose();
+}
 
 export function createPokemonPreview(id, scene, actorRoot) {
-  const entry = species.get(id);
-  if (!entry) return null;
-  const [name, frontAnchor, backAnchor] = entry;
-  const loader = new THREE.TextureLoader();
-  let loaded = 0;
-  const loadFrame = direction => {
-    const url = new URL(`../../assets/pokemon/${name}-${direction}.png`, import.meta.url);
-    const texture = loader.load(url.href, () => { loaded++; }, undefined, () => {});
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.magFilter = THREE.NearestFilter;
-    texture.minFilter = THREE.NearestFilter;
-    texture.generateMipmaps = false;
-    return texture;
-  };
-  const front = loadFrame('front');
-  const back = loadFrame('back');
-  const material = new THREE.SpriteMaterial({ map: front, alphaTest: .5, toneMapped: false });
-  const sprite = new THREE.Sprite(material);
-  sprite.name = `pokemon-preview-${name}`;
-  sprite.scale.set(96 / 34, 96 / 34, 1);
-  sprite.visible = false;
-  scene.add(sprite);
+  if (!Object.hasOwn(heights, id)) return null;
+  const holder = new THREE.Group();
+  const clips = {};
+  const joints = [];
+  const rotation = new THREE.Quaternion();
+  let model, mixer, active, disposed = false, phase = 0, reaction = 0;
+  const state = { id, status: 'loading', action: 'idle', yaw: 0 };
+  scene.add(holder);
+  new GLTFLoader().load(new URL('../../assets/pokemon/' + id + '.glb', import.meta.url).href, gltf => {
+    if (disposed) { release(gltf.scene); return; }
+    model = gltf.scene;
+    holder.add(model);
+    mixer = new THREE.AnimationMixer(model);
+    for (const [key, suffix] of Object.entries({ idle: 'idle', walk: 'walk', observe: 'fight_b' })) {
+      const clip = gltf.animations.find(animation => animation.name.endsWith(suffix));
+      if (clip) clips[key] = mixer.clipAction(clip);
+    }
+    if (clips.idle) { active = clips.idle; active.play(); mixer.update(0); }
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model, true);
+    const scale = heights[id] / (bounds.max.y - bounds.min.y);
+    model.scale.multiplyScalar(scale);
+    model.position.y -= bounds.min.y * scale;
+    model.updateMatrixWorld(true);
+    const parts = {};
+    model.traverse(part => {
+      if (part.isMesh) part.castShadow = true;
+      if (part.isBone) parts[part.name.replace(/_\d+$/, '')] = part;
+    });
+    const head = parts.Head, hips = parts.Hips;
+    if (head && hips) {
+      const direction = head.getWorldPosition(new THREE.Vector3()).sub(hips.getWorldPosition(new THREE.Vector3()));
+      model.rotation.y -= Math.atan2(direction.x, direction.z);
+      model.updateMatrixWorld(true);
+    }
+    // The two larger forms have a rig but no locomotion clips.
+    if (!clips.walk) {
+      for (const [name, sign] of Object.entries({ LArm: 1, RArm: -1, LThigh: -1, RThigh: 1, Head: 0 })) {
+        const part = parts[name];
+        if (!part) continue;
+        const inverse = part.getWorldQuaternion(new THREE.Quaternion()).invert();
+        joints.push({ part, sign, rest: part.quaternion.clone(), axis: new THREE.Vector3(1,0,0).applyQuaternion(inverse) });
+      }
+    }
+    state.status = 'ready';
+  }, undefined, () => { if (!disposed) state.status = 'fallback'; });
 
   return {
-    render(camera) {
-      if (loaded !== 2) return;
-      const yaw = actorRoot.rotation.y;
-      const cameraBack = camera.matrixWorld.elements;
-      const facingCamera = Math.sin(yaw) * cameraBack[8] + Math.cos(yaw) * cameraBack[10] >= 0;
-      const [centerX, bottomY] = facingCamera ? frontAnchor : backAnchor;
-      sprite.center.set(centerX / 96, 1 - bottomY / 96);
-      sprite.position.copy(actorRoot.position);
-      material.map = facingCamera ? front : back;
-      sprite.visible = true;
+    state,
+    react() { reaction = .65; },
+    update(dt, walking, reduced) {
+      if (!model) return;
+      reaction = Math.max(0, reaction - dt);
+      state.action = reduced ? 'idle' : reaction > 0 ? 'observe' : walking ? 'walk' : 'idle';
+      const next = clips[state.action] || clips.idle;
+      if (next && next !== active) {
+        next.reset().play();
+        if (active) active.crossFadeTo(next, .12, false);
+        active = next;
+      }
+      mixer.update(reduced ? 0 : dt);
+      phase += dt * (walking ? 9 : 2.4);
+      const gait = !reduced && walking ? Math.sin(phase) : 0;
+      const nod = !reduced && reaction > 0 ? Math.sin(reaction / .65 * Math.PI) : 0;
+      for (const { part, sign, rest, axis } of joints) {
+        const angle = sign ? gait * .26 * sign : nod * .22 + (reduced ? 0 : .03 * Math.sin(phase));
+        part.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, angle));
+      }
+      holder.position.copy(actorRoot.position);
+      if (joints.length) holder.position.y += .045 * Math.abs(gait);
+      holder.rotation.y = state.yaw = actorRoot.rotation.y;
       actorRoot.visible = false;
     },
     dispose() {
-      scene.remove(sprite);
-      material.dispose();
-      front.dispose();
-      back.dispose();
+      disposed = true;
+      scene.remove(holder);
+      mixer?.stopAllAction();
+      if (model) { mixer.uncacheRoot(model); release(model); }
     },
   };
 }

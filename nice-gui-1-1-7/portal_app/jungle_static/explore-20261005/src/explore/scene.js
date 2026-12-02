@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js';
-import { createPokemonPreview } from './pokemon_preview.js';
+import { createPokemonPreview } from './pokemon_preview.js?v=rigged-20261202';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 
@@ -437,7 +437,8 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   return {
     renderer, scene, actor, ground, bird, riverBridge, learningBirds: learningBirds.birds,
-    emitFeedback: feedbackEffects.emit,
+    pokemonState: pokemonPreview?.state,
+    emitFeedback(kind, x, y, z) { pokemonPreview?.react(); feedbackEffects.emit(kind, x, y, z); },
     effectStats: feedbackEffects.stats,
     learningBirdAnimation: learningBirds.animationStats,
     mainBirdAnimation() { return { phase: mainBirdPhase, wingRotation: mainWingRotation }; },
@@ -463,13 +464,13 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
       if (birdHead) birdHead.rotation.z = reducedMotion ? 0 : Math.sin(time * 1.7) * .045;
       for (const wing of birdWings) wing.mesh.rotation.z = wing.rest + wing.side * flap;
       learningBirds.update(time,nearLearningBirdId,reducedMotion);
+      pokemonPreview?.update(dt, actor.animationState === 'walk', reducedMotion);
       feedbackEffects.update(dt);
       halo.visible=near; halo.scale.setScalar(1+Math.sin(time*3)*.09); halo.material.color.setHex(captured?0xb9e49a:0xffeea0);
       if(waterLines) waterLines.position.x=Math.sin(time*.35)*.15;
     },
     resize(w,h) { renderer.setSize(w,h,false); },
     render(camera) {
-      pokemonPreview?.render(camera);
       // Keep shadow and main passes together in each frame's QA render totals.
       renderer.info.reset();
       renderer.render(scene,camera);

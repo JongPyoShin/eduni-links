@@ -35,14 +35,15 @@
       .title-wrap {flex:1}.title-wrap h1 {font-size:20px}.title-wrap p {display:none}
       #mobileMenu {display:block;width:44px;height:44px;font-size:24px;padding:0}
       .game-grid {flex:1;min-height:0;display:flex;align-items:stretch}
-      .board-card {flex:1;min-width:0;padding:0;border:0;background:transparent;box-shadow:none;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto}
+      .board-card {flex:1;min-width:0;padding:0;border:0;background:transparent;box-shadow:none;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto auto}
       .board-card .turn-box {margin:0;padding:4px 10px}.turn-box strong {font-size:16px}.turn-box span {margin:0}
       .board-wrap {container-type:size;width:100%;height:100%;aspect-ratio:auto;background:transparent}
       #board {width:min(100cqw,100cqh);height:min(100cqw,100cqh);border-radius:8px;min-width:0;min-height:0}
       .status-strip {margin:0;gap:4px}.stat {min-height:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:3px}
       .board-card .message,.board-card .result {margin:2px 0 0;padding:4px 8px;font-size:13px}
       .side-card {display:contents}
-      .coach-card.active {position:fixed;bottom:max(4px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96vw,440px);z-index:4;max-height:65dvh;overflow:auto}
+      .board-card .coach-card.active {grid-row:auto;width:min(100%,440px);max-height:42dvh;overflow:auto;justify-self:center;margin-top:4px}
+      .coach-card .coach-summary {font-size:13px}
       .coach-card .mini-wrap {display:none}
       @media(orientation:landscape) {
         .shell {display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,26%);grid-template-rows:auto 1fr;gap:4px}
@@ -52,6 +53,7 @@
         .shell {grid-template-rows:auto auto auto auto auto 1fr}
         .board-wrap {grid-row:1/-1}
         .board-card .turn-box,.status-strip,.board-card .message,.board-card .result {grid-column:2}
+        .board-card .coach-card.active {grid-column:2;width:100%;align-self:start}
       }
     }
   </style>
@@ -122,6 +124,9 @@ mode=modeSelect.value;applyLevel(levelSelect.value);resizeCanvas();resetGame();
 (() => {
   const compact = matchMedia('(max-width:1024px),(pointer:coarse)');
   const sidebar = document.querySelector('.side-card');
+  const coach = document.querySelector('#coachCard');
+  const coachSlot = document.createComment('desktop coach');
+  coach.before(coachSlot);
   const dialog = document.createElement('dialog');
   dialog.id = 'gameTools';
   dialog.setAttribute('aria-label','대국 메뉴');
@@ -137,8 +142,8 @@ mode=modeSelect.value;applyLevel(levelSelect.value);resizeCanvas();resetGame();
   const icons = {newGame:'＋',pass:'↷',resign:'⚑',undo:'↶',hint:'?',rulesHelp:'ⓘ'};
   function layout() {
     if (compact.matches) {
+      document.querySelector('.board-card').append(coach);
       for (const el of [...sidebar.children]) {
-        if (el.id === 'coachCard') continue;
         const slot = document.createComment('game tool');
         el.before(slot); slots.push([slot,el]); dialog.append(el);
       }
@@ -151,6 +156,7 @@ mode=modeSelect.value;applyLevel(levelSelect.value);resizeCanvas();resetGame();
     } else {
       if(dialog.open) dialog.close();
       for(const [slot,el] of slots.splice(0)) slot.replaceWith(el);
+      coachSlot.after(coach);
       dialog.querySelectorAll('.tool-symbol').forEach(el=>el.remove());
       sidebar.querySelectorAll('.tool-symbol').forEach(el=>el.remove());
     }
@@ -159,7 +165,6 @@ mode=modeSelect.value;applyLevel(levelSelect.value);resizeCanvas();resetGame();
     const btn = e.target.closest('.button-grid button');
     if (btn && btn.id !== 'rulesHelp' && dialog.open) dialog.close();
   });
-  const coach=document.querySelector('#coachCard');
   const dismiss=document.createElement('button');dismiss.className='btn';dismiss.textContent='설명 닫기';
   dismiss.onclick=()=>coach.classList.remove('active');coach.append(dismiss);
   layout();compact.addEventListener('change',layout);

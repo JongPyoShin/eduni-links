@@ -5,6 +5,7 @@ on:
     branches:
       - codex/baduk-endgame-dec02
       - codex/baduk-mobile-dec03
+      - fix/baduk-coach-no-overlap
       - release/reading-tag-chips-20261202
       - release/jungle-field-story-20261202
       - release/jungle-bridge-20261202

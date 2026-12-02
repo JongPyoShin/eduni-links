@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
@@ -327,6 +328,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 1, ...extra });
   const ground = createGroundChunks(world, mat(0xffffff, { vertexColors: true }));
   scene.add(ground);
+  const riverBridge = world.region.id === 'river-meadow' ? createRiverBridge(scene, world) : null;
   const { bounds } = world.region;
   let lowestTerrainY = Infinity;
   for (let index = 1; index < world.meshData.positions.length; index += 3) lowestTerrainY = Math.min(lowestTerrainY, world.meshData.positions[index]);
@@ -432,7 +434,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   const environment = createEnvironmentAssets({scene,world,fallbacks:{rock:rockFallback},enabledTypes:['rock']});
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   return {
-    renderer, scene, actor, ground, bird, learningBirds: learningBirds.birds,
+    renderer, scene, actor, ground, bird, riverBridge, learningBirds: learningBirds.birds,
     emitFeedback: feedbackEffects.emit,
     effectStats: feedbackEffects.stats,
     learningBirdAnimation: learningBirds.animationStats,
@@ -442,7 +444,8 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     pick(event,camera) {
       const rect=canvas.getBoundingClientRect(); ndc.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
       raycaster.setFromCamera(ndc,camera);
-      const hit=raycaster.intersectObject(ground,true)[0]; return hit ? {x:hit.point.x,z:hit.point.z} : null;
+      const hit=riverBridge ? raycaster.intersectObjects([ground,...riverBridge.pickables],true)[0] : raycaster.intersectObject(ground,true)[0];
+      return hit ? {x:hit.point.x,z:hit.point.z} : null;
     },
     setDestination(point) { marker.visible=!!point; if(point) marker.position.set(point.x,(world.sampleSurface(point.x,point.z)?.height||0)+.035,point.z); },
     update(dt,time,near,captured,nearLearningBirdId=null) {

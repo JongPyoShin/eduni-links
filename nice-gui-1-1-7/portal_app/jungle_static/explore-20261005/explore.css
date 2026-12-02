@@ -118,3 +118,14 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
 @media (orientation: landscape) and (max-height: 500px) {
   body.eduni-jungle #eduni-companion-launch { right: max(114px, calc(100px + env(safe-area-inset-right))); bottom: max(16px, env(safe-area-inset-bottom)); }
 }
+#bridge-radio[hidden], #bridge-slots[hidden] { display:none; }
+.quick-actions:has(#bridge-radio:not([hidden])) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#bridge-radio { background:#ffecbc; color:#50381b; }
+#bridge-slots:not([hidden]) { display:grid; grid-template-columns:repeat(4,1fr); gap:2px; list-style:none; padding:6px; margin:12px auto; max-width:290px; background:#7abec0; border-radius:10px; }
+#bridge-slots li { min-height:32px; display:grid; place-items:center; border:1px dashed #347579; border-radius:4px; color:#174b51; font-weight:800; }
+#bridge-slots li.laid { color:#442708; border:1px solid #946532; background:repeating-linear-gradient(0deg,#dfaa70 0 6px,#d19a5d 7px 8px); }
+#bridge-slots li.log-start { border-left:4px solid #755028; }
+.bridge-puzzle #panel-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.bridge-puzzle #panel-actions button { min-height:44px; }
+#bridge-slots button { width:100%; min-height:44px; color:inherit; background:transparent; border:0; border-radius:4px; cursor:pointer; font:inherit; }
+#bridge-slots button:focus-visible { outline:3px solid #714900; background:#ffdb8d; }

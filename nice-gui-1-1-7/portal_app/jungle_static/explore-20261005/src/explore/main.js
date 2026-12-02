@@ -1,10 +1,11 @@
 import { MAPS, getMap } from './region.js?v=maps-20261011e';
-import { createWorld } from './world.js?v=maps-20261011f';
+import { createWorld } from './world.js?v=river-bridge-20261202';
+import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=river-bridge-20261202';
 import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=field-story-20261202';
 import { createCamera } from './camera.js?v=progression-20261015';
-import { createScene } from './scene.js?v=jungle-play-20261015';
+import { createScene } from './scene.js?v=river-bridge-20261202';
 import { createUI } from './ui.js?v=progression-20261015';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-play-20261015';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-play-20261015';
@@ -78,6 +79,11 @@ function boot() {
   const requestedQuality = new URLSearchParams(location.search).get('quality') || document.documentElement.dataset.renderQuality || 'standard';
   const renderProfile = requestedQuality === 'tablet' ? 'tablet' : 'standard';
   const presentation = createScene(canvas, world, { quality: renderProfile });
+  const bridge = createBridgeQuest(storage,world,presentation.riverBridge,notify);
+  const radio = document.querySelector('#bridge-radio');
+  radio.hidden = !bridge;
+  const onRadio = () => dispatch({type:'BRIDGE_RADIO'});
+  radio.addEventListener('click',onRadio);
   presentation.actor.setCharacter(loadedAvatar.characterId);
   avatarSelect.value = loadedAvatar.characterId;
   let gpu = null;
@@ -86,6 +92,10 @@ function boot() {
     gpu={renderer:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)};
   }
   const camera = createCamera();
+  let crossingFocus = false;
+  function endCrossingFocus() {
+    if (crossingFocus) { crossingFocus=false; camera.clearFocus(); }
+  }
   let position = { ...REGION.spawn }, velocity = { x: 0, z: 0 };
   const minimap = createMinimap(document.querySelector('#minimap'), REGION, LEARNING_BIRDS_FOR_MAP);
   let groundY = world.sampleSurface(position.x, position.z).height;
@@ -130,13 +140,13 @@ function boot() {
     onInteract: modal => {
       if (companionOpen) return;
       if (modal === true && toolMode === 'camera') { dispatch({ type: 'PHOTO_SHUTTER' }); return; }
-      if (modal === true) document.activeElement?.closest?.('#panel-actions button')?.click();
+      if (modal === true) document.activeElement?.closest?.('#panel-actions button, #bridge-slots button')?.click();
       else dispatch({type:'INTERACT'});
     },
-    onClose: () => { if (!companionOpen && (toolMode || !document.querySelector('#panel').hidden)) dispatch({type:'CLOSE'}); },
+    onClose: () => { if (!companionOpen && (toolMode || !document.querySelector('#panel').hidden)) dispatch({type:bridge?.q.mode === 'build' ? 'BRIDGE_UNDO' : 'CLOSE'}); },
     onNavigate: direction => {
       if (companionOpen) return;
-      const buttons = [...document.querySelectorAll('#panel-actions button:not(:disabled)')];
+      const buttons = [...document.querySelectorAll('#bridge-slots:not([hidden]) button, #panel-actions button:not(:disabled)')];
       if (!buttons.length || document.querySelector('#panel').hidden) return;
       const index = buttons.indexOf(document.activeElement);
       buttons[Math.max(0, Math.min(buttons.length - 1, index < 0 ? (direction > 0 ? 0 : buttons.length - 1) : index + direction))].focus();
@@ -179,7 +189,7 @@ function boot() {
     avatarSelect.value = presentation.actor.selectedCharacterId;
     avatarStatus.textContent = `현재 표시: ${characterLabels[presentation.actor.effectiveCharacterId]}`;
   }
-  const isExploring = () => state.mode === 'exploring' && !guideOpen && !discoveryPanel && !learningPanel && !mapPanel && !equipmentPanel && !storyOpen && !toolMode && !companionOpen;
+  const isExploring = () => state.mode === 'exploring' && !bridge?.q.mode && !guideOpen && !discoveryPanel && !learningPanel && !mapPanel && !equipmentPanel && !storyOpen && !toolMode && !companionOpen;
   const syncAvatarControl = () => { setDisabled(avatarSelect, !isExploring()); setDisabled(mapSelect, !isExploring()); };
   const onAvatarFocus = () => { if (isExploring()) clearAvatarInteraction(); };
   function onAvatarChange() {
@@ -251,7 +261,7 @@ function boot() {
     storyTarget = localCard.earned ? null : REGION.landmarks[localCard.target]
       || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === localCard.target) || REGION.bird;
     setText(storyHeading, `${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length} ›`);
-    setText(storyGoal, !story.next ? '완성! 방송 시작하기' : localCard.earned ? `${localCard.card} ✓ · 다음 소식 보기` : localCard.goal);
+    setText(storyGoal, bridge?.q.active ? '무전 · 강가의 다리를 고쳐요' : !story.next ? '완성! 방송 시작하기' : localCard.earned ? `${localCard.card} ✓ · 다음 소식 보기` : localCard.goal);
     if (previouslyEarned === false && localCard.earned) notify(`방송 카드 획득! ${localCard.card}`);
   }
   function persistToolJournal(next) {
@@ -276,6 +286,7 @@ function boot() {
   const missionById = new Map(DISCOVERY_MISSIONS.map((mission) => [mission.id, mission]));
   function nearestEncounter() {
     return [
+      ...(bridge && !bridge.q.complete ? [BRIDGE_SITE] : []),
       { kind: 'bird', id: REGION.bird.id, name: REGION.bird.name, x: REGION.bird.x, z: REGION.bird.z, radius: REGION.bird.radius, order: 0 },
       ...LEARNING_BIRDS_FOR_MAP.map(bird => ({ kind: 'learning-bird', ...bird })),
       ...DISCOVERY_MISSIONS.map((mission, index) => {
@@ -404,6 +415,7 @@ function boot() {
     return null;
   }
   function activePanelView() {
+    if (bridge?.q.mode) return bridge.view(learningSave.difficulty === 'easy');
     if (storyOpen) {
       if (broadcastPage !== null) {
         const card = story.cards[broadcastPage], last = broadcastPage === story.cards.length - 1;
@@ -591,7 +603,33 @@ function boot() {
   let lastCompanionContextSignature = '';
   function renderPanel() {
     const view = activePanelView();
+    if (bridge && storyOpen && broadcastPage === null && view) {
+      view.actions.push({label:'캠프 무전 듣기',action:{type:'BRIDGE_RADIO'}});
+    }
     ui.render(view);
+    const slots = document.querySelector('#bridge-slots');
+    slots.hidden = bridge?.q.mode !== 'build';
+    if (!slots.hidden) {
+      const items = Array.from({length:4},(_,i) => {
+        const slot = document.createElement('li');
+        const piece = bridge.q.pieces.find(p => i >= p.start && i < p.start+p.length);
+        if (bridge.q.selected === null) slot.textContent = String(i+1);
+        else {
+          const target=document.createElement('button');
+          target.type='button'; target.textContent=String(i+1);
+          target.setAttribute('aria-label',`${i+1}번 칸`);
+          target.addEventListener('click',() => dispatch({type:'BRIDGE_PLACE',value:i}));
+          slot.append(target);
+        }
+        slot.classList.toggle('laid',!!piece);
+        slot.classList.toggle('log-start',piece?.start === i);
+        slot.setAttribute('aria-label',`${i+1}번 칸 · ${piece ? '통나무 있음' : '비어 있음'}`);
+        return slot;
+      });
+      slots.replaceChildren(...items);
+      slots.querySelector('button')?.focus({preventScroll:true});
+    }
+    document.querySelector('#panel').classList.toggle('bridge-puzzle',!slots.hidden);
     storyAlbum.hidden = !storyOpen;
     if (storyOpen) {
       const stamps = story.cards.map((card, index) => {
@@ -637,10 +675,11 @@ function boot() {
     setDisabled(codex, !canExplore);
     setDisabled(worldmapButton, !canExplore);
     setDisabled(storyButton, !canExplore);
+    setDisabled(radio, !canExplore);
     setDisabled(equipmentButton, !canExplore);
     setDisabled(learningDifficulty, !canExplore || !!learningSave.activeSession);
     setDisabled(interact, !canExplore || !nearby);
-    setText(interact, nearby?.kind === 'bird' || nearby?.kind === 'learning-bird' ? '새 관찰' : nearby ? '발견 관찰' : '관찰하기');
+    setText(interact, nearby?.kind === 'bridge' ? '다리 고치기' : nearby?.kind === 'bird' || nearby?.kind === 'learning-bird' ? '새 관찰' : nearby ? '발견 관찰' : '관찰하기');
     syncProgressCount();
     syncLearningCount();
     syncAdventureProgress();
@@ -666,9 +705,21 @@ function boot() {
   }
   function dispatch(action) {
     if (disposed || contextLost || !action) return;
+    if (action.type !== 'SYNC_CAPTURE') endCrossingFocus();
     const now=Date.now();
     const encountered = action.type === 'INTERACT' ? nearestEncounter() : null;
+    if (bridge && ((action.type === 'BRIDGE_RADIO' && (isExploring() || storyOpen)) ||
+        (encountered?.kind === 'bridge' && isExploring()) ||
+        (bridge.q.mode && (action.type.startsWith('BRIDGE_') || action.type === 'CLOSE')))) {
+      storyOpen=false; broadcastPage=null;
+      const wasComplete=bridge.q.complete;
+      bridge.handle(encountered?.kind === 'bridge' ? 'BRIDGE_BUILD' : action.type,action.value);
+      if (!wasComplete && bridge.q.complete) crossingFocus=camera.setFocus({x:0,y:.4,z:-10},1);
+      refreshStory();
+      pause(); syncHud(); renderPanel(); return;
+    }
     if (action.type === 'OPEN_STORY' && isExploring()) {
+      if (bridge) bridge.q.active=false;
       refreshProgression(); storyOpen = true; broadcastPage = null; pause(); syncHud(); renderPanel(); return;
     }
     if (storyOpen && action.type !== 'SYNC_CAPTURE') {
@@ -931,6 +982,7 @@ function boot() {
     canvas.focus({ preventScroll: true });
     const point = presentation.pick(event,camera.camera);
     if (!point || !world.canStand(point.x,point.z,.25)) return;
+    endCrossingFocus();
     destination = point; destinationPointerId = event.pointerId ?? null; presentation.setDestination(point);
   };
   const onDestinationCancel = event => {
@@ -981,6 +1033,7 @@ function boot() {
   const onPageHide = () => { recordBoundary('pagehide'); dispose(); };
   const onPageShow = event => { recordBoundary('pageshow'); if(event.persisted && disposed) location.reload(); };
   const onStorage = event => {
+    if (bridge && event.key === BRIDGE_KEY) { bridge.sync(); renderPanel(); syncHud(); }
     if (event.key === 'eduni.explore.save.v1' || event.key === mapEncounterKey(MAP)) dispatch({type:'SYNC_CAPTURE'});
     if (event.key === DISCOVERY_KEY) {
       const latest = loadDiscoveries(storage, MAP.id);
@@ -1051,7 +1104,7 @@ function boot() {
       for(let step=0;step<framePlan.steps;step++) {
         const canExplore=isExploring();
         const intent=canExplore?input.direction():{x:0,y:0};
-        if(intent.x || intent.y) { destination=null; destinationPointerId=null; presentation.setDestination(null); }
+        if(intent.x || intent.y) { endCrossingFocus(); destination=null; destinationPointerId=null; presentation.setDestination(null); }
         const before=position;
         let stepIntent=intent;
         let options={speed:2.2,radius:.25};
@@ -1073,7 +1126,9 @@ function boot() {
       const simulationEnd=qaEnabled?performance.now():0;
       const near=isNear(), captured=animalCaptured(), nearby=nearestEncounter();
       syncHud();
-      minimap.update(position, timestamp, storyTarget);
+      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : storyTarget);
+      presentation.riverBridge?.update(dt);
+      if (crossingFocus && !presentation.riverBridge.crossing) endCrossingFocus();
       presentation.actor.update(position,groundY,velocity,dt,elapsed);
       camera.update(position,groundY,dt); presentation.update(dt,elapsed,near,captured,nearby?.kind === 'learning-bird' ? nearby.id : null); presentation.render(camera.camera); updateToolView();
       if(qaEnabled) {
@@ -1095,6 +1150,10 @@ function boot() {
             maps: progression.maps.map(({ id, status, stamped, complete }) => ({ id, status, stamped, complete })) }, toolMode,
           photoCandidate: photoCandidate ? { id: photoCandidate.id, distance: photoCandidate.distance, x: photoCandidate.x, y: photoCandidate.y, z: photoCandidate.z } : null,
           photoEligible: !!photoCandidate });
+        if (bridge) {
+          const model=presentation.riverBridge.status();
+          qaState.bridge={...bridge.q,...model,site:BRIDGE_SITE,crossingFocus,squirrelScreen:screenPoint(new Vector3(0,.7,model.squirrelZ))};
+        }
         qa.dataset.state = JSON.stringify(qaState);
       }
     }
@@ -1106,6 +1165,7 @@ function boot() {
   function dispose() {
     if(disposed)return; disposed=true; cancelAnimationFrame(rafId); input.dispose(); ui.dispose();
     storyButton.removeEventListener('click', onStory);
+    radio.removeEventListener('click',onRadio);
     window.removeEventListener('resize',onResize); window.removeEventListener('blur',onBlur); window.removeEventListener('focus',onFocus);
     document.removeEventListener('keydown', onToolKeydown);
     avatarSelect.removeEventListener('focus',onAvatarFocus);

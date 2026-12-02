@@ -1,3 +1,4 @@
+import { onBridgeGround, DECK_Y } from './river_bridge.js?v=river-bridge-20261202';
 const MAX_SLOPE = Math.PI / 6;
 const MAX_STEP_HEIGHT = 0.2;
 
@@ -47,6 +48,8 @@ function colorForSurface(surface, seed, props = 'river-meadow') {
 }
 
 export function createWorld(region) {
+  const river = region.id === 'river-meadow';
+  let bridgeComplete = false;
   const { minX, maxX, minZ, maxZ } = region.bounds;
   const cellSize = region.cellSize;
   if (!(cellSize > 0) || !(maxX > minX) || !(maxZ > minZ)) throw new TypeError("Invalid region bounds or cellSize");
@@ -125,6 +128,7 @@ export function createWorld(region) {
   function sampleSurface(x, z) {
     const point = locate(x, z);
     if (!point) return null;
+    if (river && onBridgeGround(x,z,bridgeComplete)) return {height: DECK_Y, normal:{x:0,y:1,z:0}, surface:'bridge', walkable:true};
     const { row, column, u, v } = point;
     const cell = cells[row * columns + column];
     const h00 = cellHeight(row, column, row, column);
@@ -167,7 +171,8 @@ export function createWorld(region) {
     for (let row = minRow; row <= maxRow; row += 1) {
       for (let column = minColumn; column <= maxColumn; column += 1) {
         const cell = cells[row * columns + column];
-        if (!cell.walkable && circleOverlapsCell(x, z, radius, column, row)) return false;
+        if (!cell.walkable && circleOverlapsCell(x, z, radius, column, row) &&
+            !(river && onBridgeGround(minX+(column+.5)*cellSize,minZ+(row+.5)*cellSize,bridgeComplete))) return false;
       }
     }
 
@@ -239,6 +244,7 @@ export function createWorld(region) {
 
   return {
     region,
+    openRiverBridge() { bridgeComplete = true; },
     meshData: { positions, indices, colors },
     sampleSurface,
     canStand,

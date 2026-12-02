@@ -41,7 +41,7 @@ else {
 root.dataset.pwaWorkerStatus = 'registering';
 root.dataset.pwaWorkerScope = appScope.href;
 if ('serviceWorker' in navigator && isSecureContext) {
-  navigator.serviceWorker.register(new URL('./sw.js?v=field-story-20261202', import.meta.url), { scope: appScope.href })
+  navigator.serviceWorker.register(new URL('./sw.js?v=river-bridge-20261202', import.meta.url), { scope: appScope.href })
     .then(registration => { root.dataset.pwaWorkerStatus = 'registered'; root.dataset.pwaWorkerScope = registration.scope; })
     .catch(() => { root.dataset.pwaWorkerStatus = 'error'; });
 } else root.dataset.pwaWorkerStatus = 'unavailable';

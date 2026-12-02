@@ -1,0 +1,98 @@
+// The river broadcast and bird journals are independent of this construction record.
+export const BRIDGE_KEY = 'eduni.explore.river-bridge.v1';
+export const BRIDGE_SITE = { kind: 'bridge', id: 'riverBridge', name: '끊어진 숲길', x: 0, z: -6.5, radius: 2.3 };
+export const DECK_Y = .15;
+// Cell-aligned deck, island and the existing approach from the eastern bank.
+export const CROSSING = { x0: -1, x1: 1, z0: -12, z1: -8 };
+export const ISLAND = { x0: -2, x1: 7, z0: -15, z1: -12 };
+export const CAUSEWAY = { x0: 5, x1: 7, z0: -12, z1: -8 };
+const inside = (x, z, r) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1;
+export function onBridgeGround(x, z, complete) {
+  return inside(x,z,ISLAND) || inside(x,z,CAUSEWAY) || (complete && inside(x,z,CROSSING));
+}
+export function placeLog(pieces, start, length) {
+  if (!Number.isInteger(start) || ![1,2,3].includes(length) || start < 0 || start + length > 4 ||
+      pieces.some(p => start < p.start + p.length && start + length > p.start)) return null;
+  return [...pieces, { start, length }];
+}
+export const filled = pieces => pieces.reduce((sum, p) => sum + p.length, 0);
+export function readBridge(storage) {
+  try {
+    const raw = storage?.getItem(BRIDGE_KEY);
+    if (raw == null) return { pieces: [], writable: true };
+    const data = JSON.parse(raw);
+    if (data?.version === 1 && Array.isArray(data.pieces) && data.pieces.length <= 4) {
+      let valid = [];
+      for (const piece of data.pieces) {
+        valid = placeLog(valid, piece?.start, piece?.length);
+        if (!valid) break;
+      }
+      if (valid && filled(valid) === 4) return { pieces: valid, writable: true };
+    }
+  } catch { /* Keep unreadable or newer records intact. */ }
+  return { pieces: [], writable: false };
+}
+export function saveBridge(storage, pieces) {
+  const previous = readBridge(storage);
+  if (previous.pieces.length) return previous.pieces;
+  if (!storage || !previous.writable || filled(pieces) !== 4) return null;
+  try { storage.setItem(BRIDGE_KEY, JSON.stringify({ version: 1, pieces })); return pieces; }
+  catch { return null; }
+}
+
+export function bridgePanel(mode, pieces, selected, message, easy) {
+  const action = (label, type, value) => ({ label, action: { type, value } });
+  if (mode === 'radio') return { icon: '📻', kicker: '캠프 무전', title: '끊어진 숲길',
+    body: '“비에 다리가 떠내려갔어! 도토리를 든 다람쥐가 기다리고 있어.”\n강가의 금색 고리로 가 보자.',
+    actions: [action('다리로 출발', 'BRIDGE_GO'), action('나중에 듣기', 'CLOSE')] };
+  if (mode === 'finished') return { icon: '🐿️', kicker: '캠프 무전', title: '강가 숲길이 열렸어!',
+    body: '네 통나무 다리가 여기에 있어. 강 건너 작은 섬으로 걸어가 봐!',
+    actions: [action('탐험으로', 'CLOSE')] };
+  const slots = selected !== null;
+  return { icon: '🪵', kicker: '강가 · 다리 수리', title: slots ? '몇 번 칸에서 시작할까?' : '네 칸을 이어 줘!',
+    body: message || (slots ? `${selected}칸 통나무를 놓을 첫 칸을 골라.` : easy ? `빈칸이 ${4-filled(pieces)}개야. 통나무를 골라 봐.` : '빈칸을 세어 딱 맞는 통나무를 골라 봐.'),
+    actions: [...(slots ? [] :
+      [1,2,3].map(n => action(`${n}칸 통나무`, 'BRIDGE_PICK', n))),
+      ...(slots || pieces.length ? [action('되돌리기', 'BRIDGE_UNDO')] : []), action('잠시 쉬기', 'CLOSE')] };
+}
+
+export function createBridgeQuest(storage, world, model, announce) {
+  if (!model) return null;
+  const q = { active: false, complete: false, mode: null, selected: null, pieces: [], message: '' };
+  function finish(pieces, animate) {
+    q.pieces=pieces; q.complete=true; q.active=false; q.selected=null; q.mode=null;
+    world.openRiverBridge(); model.finish(pieces,animate);
+  }
+  function sync() {
+    const old = readBridge(storage);
+    if (!q.complete && old.pieces.length) finish(old.pieces,false);
+  }
+  sync();
+  function handle(type, value) {
+    if (type === 'BRIDGE_RADIO') { q.mode=q.complete ? 'finished' : 'radio'; return; }
+    if (type === 'BRIDGE_BUILD') { q.active=true; q.mode='build'; q.message=''; return; }
+    if (type === 'CLOSE' || type === 'BRIDGE_GO') {
+      q.active=type === 'BRIDGE_GO';
+      if (type === 'BRIDGE_GO') { q.active=true; announce('금색 고리가 있는 강가에서 다리를 고쳐 줘!'); }
+      q.mode=null; q.selected=null; return;
+    }
+    if (q.mode !== 'build') return;
+    q.message='';
+    if (type === 'BRIDGE_UNDO') {
+      if (q.selected !== null) q.selected=null;
+      else if (q.pieces.length) q.pieces=q.pieces.slice(0,-1);
+      else { q.mode=null; q.active=false; }
+    } else if (type === 'BRIDGE_PICK') q.selected=value;
+    else if (type === 'BRIDGE_PLACE') {
+      const next=placeLog(q.pieces,value,q.selected);
+      if (!next) { q.message='여기에는 안 들어가네. 다른 칸을 고르거나 되돌려 봐.'; return; }
+      q.selected=null; q.pieces=next;
+      if (filled(next) === 4) {
+        const saved=saveBridge(storage,next);
+        finish(saved || next,true);
+        announce(saved ? '다람쥐가 건넌다! 너도 다리를 건너 봐.' : '다리가 열렸어! 저장할 수 없어 이번 탐험에서만 남아.');
+      }
+    }
+  }
+  return { q, sync, handle, view: easy => bridgePanel(q.mode,q.pieces,q.selected,q.message,easy) };
+}

@@ -26,8 +26,7 @@ button:focus-visible { outline: 3px solid #f6c858; outline-offset: 3px; }
 .quick-actions button span { display: block; color: #778552; font-size: 9px; font-weight: 700; }
 .quick-actions button:disabled { opacity: .65; }
 body.hud-detail-open .quick-actions { visibility: hidden; }
-.quick-actions:has(#evolution-button:not([hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.quick-actions:has(#evolution-button:not([hidden])):has(#bridge-radio:not([hidden])) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#evolution-button { grid-column: 1 / -1; justify-self: center; width: min(100%, 12rem); }
 #evolution-button[hidden] { display: none; }
 #evolution-button:not(:disabled) { background: #e9f2b8; border-color: #6d914f; }
 #evolution-help { margin-top: .45rem; }

@@ -221,7 +221,7 @@ function scoreGeneralQuiz(quiz) {
 }
 
 function completeGeneralQuiz(save, quiz, now) {
-  const firstTryScore = scoreGeneralQuiz(quiz), result = { format: GENERAL_FORMAT, sessionId: quiz.sessionId, score: 3, firstTryScore, total: 3, success: true };
+  const firstTryScore = scoreGeneralQuiz(quiz), result = { format: GENERAL_FORMAT, lastExplanation: GENERAL_QUESTIONS.get(quiz.questionIds[2]).explanation, sessionId: quiz.sessionId, score: 3, firstTryScore, total: 3, success: true };
   const captured = recordCapture(save.captured, result, now);
   return { save: { ...save, captured, activeQuiz: null, recentQuestionIds: [...quiz.questionIds],
     recentSubjects: quiz.questionIds.map(id => GENERAL_QUESTIONS.get(id).subject) }, result };
@@ -454,7 +454,7 @@ export function getView(state) {
     if (state.result.format === GENERAL_FORMAT) {
       const captured = !!state.save.captured[BIRD_ID]?.captured;
       return { title: state.result.success ? '배운 내용을 기록했어요!' : '조금 더 알아볼까요?',
-        body: `세 문제를 모두 풀었어요. 처음에 맞힌 문제 ${state.result.firstTryScore} / 3개예요.${state.result.newlyCaptured ? ' 물가새를 도감에 등록했어요!' : captured ? ' 관찰 기록은 안전하게 남아 있어요.' : ''}`,
+        body: `${state.result.lastExplanation}\n\n세 문제를 모두 풀었어요. 처음에 맞힌 문제 ${state.result.firstTryScore} / 3개예요.${state.result.newlyCaptured ? ' 물가새를 도감에 등록했어요!' : captured ? ' 관찰 기록은 안전하게 남아 있어요.' : ''}`,
         icon: state.result.success ? '📗' : '🌱', kicker: '함께 배운 결과',
         actions: [...(!state.result.success ? [{ label: '새 문제로 다시 시작', action: { type: 'RETRY', sessionId: state.result.sessionId }, primary: true }] : []),
           { label: '탐험으로 돌아가기', action: { type: 'CLOSE' }, primary: state.result.success }] };

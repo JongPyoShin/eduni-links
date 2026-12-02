@@ -116,7 +116,7 @@ function completeGeneralQuiz(save, quiz, map, now) {
   const timestamp=Number.isFinite(now)?Math.max(0,now):0;
   const nextSave={...save,captured,bestScore:Math.max(save.bestScore,score),capturedAt:save.capturedAt??(captured?timestamp:null),activeQuiz:null,
     recentQuestionIds:quiz.questionIds, recentSubjects:questions.map(question=>question.subject)};
-  return {mode:'result',save:nextSave,feedback:null,result:{format:GENERAL_FORMAT,score,firstTryScore,total:3,success:true,newlyCaptured:captured&&!save.captured,sessionId:quiz.sessionId}};
+  return {mode:'result',save:nextSave,feedback:null,result:{format:GENERAL_FORMAT,lastExplanation:questions[2].explanation,score,firstTryScore,total:3,success:true,newlyCaptured:captured&&!save.captured,sessionId:quiz.sessionId}};
 }
 
 export function reduceMapEncounter(state, action, now, map) {
@@ -185,7 +185,7 @@ export function mapEncounterView(state,map) {
   }
   if (state.mode==='result' && state.result) {
     const general=state.result.sessionId!==undefined;
-    return {title:state.result.success?(general?'배운 내용을 기록했어요!':'관찰 기록을 남겼어요!'):'조금 더 알아볼까요?',body:`${general?`세 문제를 모두 풀었어요. 처음에 맞힌 문제 ${state.result.firstTryScore} / 3개예요.`:`${state.result.score} / 3개 정답이에요.`}${state.result.newlyCaptured?` ${map.animal.name}를 도감에 등록했어요!`:''}`,icon:state.result.success?'📗':'🌱',kicker:general?'함께 배운 결과':'관찰 결과',actions:[...(!state.result.success?[{label:general?'새 문제로 다시 시작':'다시 관찰',action:{type:'RETRY'},primary:true}]:[]),{label:'탐험으로 돌아가기',action:{type:'CLOSE'},primary:state.result.success}]};
+    return {title:state.result.success?(general?'배운 내용을 기록했어요!':'관찰 기록을 남겼어요!'):'조금 더 알아볼까요?',body:`${general?`${state.result.lastExplanation}\n\n세 문제를 모두 풀었어요. 처음에 맞힌 문제 ${state.result.firstTryScore} / 3개예요.`:`${state.result.score} / 3개 정답이에요.`}${state.result.newlyCaptured?` ${map.animal.name}를 도감에 등록했어요!`:''}`,icon:state.result.success?'📗':'🌱',kicker:general?'함께 배운 결과':'관찰 결과',actions:[...(!state.result.success?[{label:general?'새 문제로 다시 시작':'다시 관찰',action:{type:'RETRY'},primary:true}]:[]),{label:'탐험으로 돌아가기',action:{type:'CLOSE'},primary:state.result.success}]};
   }
   return null;
 }

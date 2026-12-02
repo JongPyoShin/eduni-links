@@ -1,0 +1,83 @@
+/* EDUNI_JUNGLE_MOBILE_VIEW */
+.mobile-hud-button { display: none; }
+#mobile-menu-body { display: contents; }
+
+@media (max-width: 900px), (max-height: 550px), (pointer: coarse) and (max-width: 1366px) {
+  .hud {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .mobile-hud-button, .hud-panel summary {
+    display: inline-flex; justify-content: center; align-items: center; gap: 4px;
+    min-height: 44px; padding: 6px 12px; border: 1px solid #fff9; border-radius: 14px;
+    background: #fffdf0ed; color: #234e39; font: 750 14px/1.2 system-ui, sans-serif;
+    pointer-events: auto; touch-action: manipulation;
+  }
+  .mobile-hud-button[aria-expanded="true"] { background: #234e39; color: white; }
+  #mobile-minimap, #mobile-menu-body { display: none; }
+  #mobile-minimap-button[aria-expanded="true"] ~ #mobile-minimap {
+    display: block; top: 50px; left: 0; right: auto;
+  }
+  #mobile-menu-button[aria-expanded="true"] ~ #mobile-menu-body {
+    display: grid; gap: 6px; position: absolute; top: 50px; left: 0; width: min(260px, 88vw);
+    max-height: calc(100dvh - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain; padding: 8px; border-radius: 16px;
+    background: #fffdf0; box-shadow: 0 6px 18px #183c362e; pointer-events: auto;
+  }
+  .hud:has(#mobile-menu-button[aria-expanded="true"]) { z-index: 2; }
+  #mobile-menu-body summary { width: 100%; justify-content: flex-start; }
+  .hud-place summary::after { content: "탐험 정보"; }
+  .hud-tools summary::after { content: "설정"; }
+  #mobile-menu-body .hud-panel > div {
+    position: static; width: 100%; max-height: none; margin-top: 4px; overflow: visible;
+  }
+  #mobile-menu-body #field-story-button, #mobile-menu-body .quick-actions {
+    position: static; width: 100%; transform: none; visibility: visible;
+  }
+  .hud #mobile-menu-body .quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .controls {
+    left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  #stick { width: 80px; height: 80px; }
+  .stick-thumb { width: 32px; height: 32px; top: calc(50% - 16px); left: calc(50% - 16px); }
+  .stick-ring { inset: 10px; }
+  .stick-label, .hint { display: none; }
+  #interact { width: 64px; height: 64px; font-size: 13px; }
+  body.eduni-jungle #eduni-companion-launch {
+    width: 44px; height: 44px; font-size: 24px;
+    right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); bottom: auto;
+  }
+  #toast { top: max(54px, calc(env(safe-area-inset-top) + 46px)); margin: 0; padding: 5px 10px;
+    width: max-content; max-width: min(86vw, 420px); text-align: center; white-space: normal; }
+  #game:has(#panel:not([hidden])) :is(.hud, .controls, #toast), body.tool-mode .hud { visibility: hidden; }
+  #panel { background: transparent; backdrop-filter: none; padding: 0; align-items: flex-end; }
+  #panel .card, #panel[data-cards="true"] .card {
+    width: min(100%, 640px); max-height: 46dvh; border-radius: 18px 18px 0 0;
+    padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    overscroll-behavior: contain; box-shadow: 0 -3px 12px #102d2833;
+  }
+  #panel .panel-icon { display: none; }
+  #panel-title, #panel[data-question="true"] #panel-title { padding-inline: 36px; margin-block: 6px; }
+  #panel-kicker { margin: 0 36px 2px; }
+  #panel-body { margin-block: 8px; line-height: 1.45; }
+  #panel[data-question="true"] #panel-body { font-size: clamp(18px, 3vw, 22px); line-height: 1.4; }
+  #panel-actions { gap: 6px; margin-top: 8px; }
+  #panel-actions button { min-height: 44px; padding: 8px; }
+  #panel-close { top: 0; right: 2px; }
+}
+
+@media (orientation: landscape) and (max-width: 900px), (orientation: landscape) and (max-height: 550px), (orientation: landscape) and (pointer: coarse) and (max-width: 1366px) {
+  #panel { align-items: center; justify-content: flex-end; }
+  #panel .card, #panel[data-cards="true"] .card {
+    width: min(44vw, 460px); max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    border-radius: 18px 0 0 18px;
+  }
+  body.eduni-jungle:has(#panel:not([hidden])) #eduni-companion-launch {
+    left: max(8px, env(safe-area-inset-left)); right: auto;
+  }
+}

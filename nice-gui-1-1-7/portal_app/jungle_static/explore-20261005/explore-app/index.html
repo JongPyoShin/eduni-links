@@ -9,6 +9,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="../explore.css?v=field-clues-20261202">
   <link rel="stylesheet" href="/sudoku-assets/eduni_companion.css?v=progression-20261015">
+  <link rel="stylesheet" href="../mobile_view.css?v=mobile-view-20261202">
   <style>
     .install-tools { margin-top: 7px; pointer-events: auto; }
     .install-tools button { min-height: 44px; padding: 5px 9px; border: 1px solid #bfcdb3; border-radius: 9px; background: #fffdf0; color: #234e39; font: inherit; font-size: 11px; font-weight: 700; touch-action: manipulation; }
@@ -20,7 +21,10 @@
   <main id="game" aria-label="초록빛 숲 탐험">
     <canvas id="world" tabindex="-1" aria-label="숲과 물가. 방향키나 조이스틱으로 이동하세요"></canvas>
     <header class="hud">
-      <figure class="minimap"><canvas id="minimap" width="128" height="96" role="img" aria-label="탐험 지도"></canvas><figcaption>북 ↑ · 🔵 나 · ◎ 취재 장소</figcaption></figure>
+      <button id="mobile-menu-button" class="mobile-hud-button" type="button" aria-controls="mobile-menu-body" aria-expanded="false">☰ 메뉴</button>
+      <button id="mobile-minimap-button" class="mobile-hud-button" type="button" aria-controls="mobile-minimap" aria-expanded="false">⌖ 미니맵</button>
+      <figure id="mobile-minimap" class="minimap"><canvas id="minimap" width="128" height="96" role="img" aria-label="탐험 지도"></canvas><figcaption>북 ↑ · 🔵 나 · ◎ 취재 장소</figcaption></figure>
+      <div id="mobile-menu-body">
       <details name="explore-hud" class="hud-panel hud-place"><summary aria-label="탐험 정보 열기 또는 닫기">🌿</summary><div class="place"><span class="eyebrow">작은 발견, 커다란 모험</span><h1 id="map-title">숲과 물가</h1><p id="objective">물소리를 따라 숲을 걸어 보자</p>
         <p id="adventure-progress" aria-live="off"><span id="adventure-counts"></span><span id="adventure-target"></span></p>
         <div class="install-tools"><button id="install-app" type="button">설치 방법</button><p id="install-help" role="status" aria-live="polite" hidden></p></div>
@@ -48,6 +52,7 @@
         <button id="bridge-radio" type="button" hidden>📻 무전</button>
         <button id="equipment-button" type="button" aria-label="탐험 장비">🎒 장비</button>
       </nav>
+      </div>
     </header>
     <p id="toast" role="status" aria-live="polite"></p>
     <div class="controls">
@@ -68,6 +73,7 @@
   </main>
   <script defer src="/sudoku-assets/eduni_companion.js?v=progression-20261015"></script>
   <script type="module" src="../src/explore/main.js?v=field-clues-20261202"></script>
+  <script type="module" src="./mobile_view.js?v=mobile-view-20261202"></script>
   <script type="module" src="./pwa.js?v=river-bridge-20261202"></script>
 </body>
 </html>

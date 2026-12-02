@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import random
 
-from fastapi import Body, Query
+from fastapi import Body, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from nicegui import app, ui
 
@@ -26,7 +26,12 @@ from .thinking_lab import recent_thinking_progress
 HANJA_URL = "/hanja"
 EDUNI_LINK_URL = "/link"
 EDUNI_OMOK_URL = "/omok"
-EDUNI_JUNGLE_URL = "/jungle-static/explore-20261005/explore-app/choose.html"
+JUNGLE_APP_PATH = "/jungle-static/explore-20261005/explore-app"
+EDUNI_JUNGLE_URL = f"{JUNGLE_APP_PATH}/choose.html?v=jungle-entry-20261202"
+JUNGLE_REVALIDATE_PATHS = {
+    f"{JUNGLE_APP_PATH}/{entry}"
+    for entry in ("choose.html", "index.html", "manifest.json", "sw.js")
+}
 EDUNI_SPACE_URL = "/space"
 EDUNI_READING_URL = "/reading"
 EDUNI_SURVIVAL_URL = "/survival"
@@ -44,6 +49,14 @@ app.add_static_files("/sudoku-assets", GAME_STATIC_DIR)
 app.add_static_files("/survival-static", SURVIVAL_STATIC_DIR)
 app.add_static_files("/phonics-static", PHONICS_STATIC_DIR)
 app.add_static_files("/playfactory-static", PLAYFACTORY_STATIC_DIR)
+
+
+@app.middleware("http")
+async def revalidate_jungle_entry(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path in JUNGLE_REVALIDATE_PATHS and response.status_code in (200, 304):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 def _game_html_response(filename: str) -> HTMLResponse:

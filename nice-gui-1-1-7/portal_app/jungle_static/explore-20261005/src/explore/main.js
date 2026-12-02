@@ -5,7 +5,7 @@ import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=field-story-20261202';
 import { createCamera } from './camera.js?v=progression-20261015';
-import { createScene } from './scene.js?v=river-bridge-20261202';
+import { createScene } from './scene.js?v=pokemon-preview-20261202';
 import { createUI } from './ui.js?v=progression-20261015';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=field-clues-20261202';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=field-clues-20261202';
@@ -81,7 +81,10 @@ function boot() {
   const world = createWorld(REGION);
   const requestedQuality = new URLSearchParams(location.search).get('quality') || document.documentElement.dataset.renderQuality || 'standard';
   const renderProfile = requestedQuality === 'tablet' ? 'tablet' : 'standard';
-  const presentation = createScene(canvas, world, { quality: renderProfile });
+  const presentation = createScene(canvas, world, {
+    quality: renderProfile,
+    pokemonPreviewId: ROUTE_PARAMS.get('pokemonPreview'),
+  });
   const bridge = createBridgeQuest(storage,world,presentation.riverBridge,notify);
   const radio = document.querySelector('#bridge-radio');
   radio.hidden = !bridge;

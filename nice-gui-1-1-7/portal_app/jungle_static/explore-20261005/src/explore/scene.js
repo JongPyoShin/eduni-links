@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js';
+import { createPokemonPreview } from './pokemon_preview.js';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 
@@ -309,7 +310,7 @@ function createFeedbackEffects(scene, isReducedMotion) {
   return { emit, update, stats() { return { capacity, activeCount, emittedCount, lastBurstCount, ringVisible: ring.visible }; } };
 }
 
-export function createScene(canvas, world, { quality = 'standard' } = {}) {
+export function createScene(canvas, world, { quality = 'standard', pokemonPreviewId } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'tablet' ? 1 : 1.5));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -379,6 +380,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   createMeadowPlants(scene, world, grass);
   if (world.region.id === 'river-meadow') createLandmarkDetails(scene, world); else createMapLandmarks(scene, world);
   const actor = createActor(); scene.add(actor.root);
+  const pokemonPreview = createPokemonPreview(pokemonPreviewId, scene, actor.root);
   const birdData = world.region.bird;
   const perchY = (world.sampleSurface(birdData.x,birdData.z)?.height||0) + 1.45;
   const bird = new THREE.Group(); bird.position.set(birdData.x,perchY,birdData.z); scene.add(bird);
@@ -467,6 +469,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     },
     resize(w,h) { renderer.setSize(w,h,false); },
     render(camera) {
+      pokemonPreview?.render(camera);
       // Keep shadow and main passes together in each frame's QA render totals.
       renderer.info.reset();
       renderer.render(scene,camera);
@@ -474,6 +477,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     dispose() {
       motionPreference?.removeEventListener?.('change', onMotionPreference);
       environment.dispose();
+      pokemonPreview?.dispose();
       actor.dispose();
       disposeSceneResources(scene); sunlight.shadow.dispose(); renderer.dispose();
     },

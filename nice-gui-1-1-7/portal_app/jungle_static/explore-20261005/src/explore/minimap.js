@@ -25,17 +25,19 @@ export function createMinimap(canvas, region, learningBirds = []) {
     map.beginPath(); map.arc(...point(landmark), 3, 0, Math.PI * 2);
     map.fillStyle = '#f7df72'; map.fill();
   }
-  for (const bird of learningBirds) {
-    map.beginPath(); map.arc(...point(bird), 2.6, 0, Math.PI * 2);
-    map.fillStyle = '#d87640'; map.fill();
-    map.strokeStyle = '#fff8df'; map.lineWidth = 1; map.stroke();
-  }
+  let targets = learningBirds;
   let lastUpdate = -Infinity;
   return {
-    update(position, timestamp, storyTarget) {
+    setTargets(items) { targets = items; lastUpdate = -Infinity; },
+    update(position, timestamp, storyTarget, liveTargets = targets) {
       if (timestamp - lastUpdate < 100) return;
       lastUpdate = timestamp;
       context.drawImage(background, 0, 0);
+      for (const target of liveTargets) {
+        context.beginPath(); context.arc(...point(target), 2.6, 0, Math.PI * 2);
+        context.fillStyle = '#d87640'; context.fill();
+        context.strokeStyle = '#fff8df'; context.lineWidth = 1; context.stroke();
+      }
       if (storyTarget) {
         context.beginPath(); context.arc(...point(storyTarget), 6.5, 0, Math.PI * 2);
         context.strokeStyle = '#302448'; context.lineWidth = 3; context.stroke();

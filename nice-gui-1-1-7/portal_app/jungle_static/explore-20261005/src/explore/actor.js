@@ -1,240 +1,186 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-export const CHARACTER_ASSET = new URL('../../assets/vendor/quaternius/platformer/Character.gltf', import.meta.url).href;
-export const AVATAR_SAVE_KEY = 'eduni.explore.avatar.v1';
-
-const CHARACTER_IDS = new Set(['human', 'rabbit']);
-const DEFAULT_CHARACTER_ID = 'rabbit';
-
-function defaultStorage() {
-  try { return globalThis.localStorage; } catch { return null; }
-}
-
-function isCharacterId(characterId) {
-  return CHARACTER_IDS.has(characterId);
-}
-
-export function loadAvatarSelection(storage = defaultStorage()) {
-  try {
-    const raw = storage?.getItem(AVATAR_SAVE_KEY);
-    if (raw === null || raw === undefined) return { characterId: DEFAULT_CHARACTER_ID, warning: '' };
-    const value = JSON.parse(raw);
-    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 ||
-      value.version !== 1 || !isCharacterId(value.characterId)) {
-      return { characterId: DEFAULT_CHARACTER_ID, warning: '탐험가 선택 기록을 읽지 못해 기본 탐험가로 시작해요' };
-    }
-    return { characterId: value.characterId, warning: '' };
-  } catch {
-    return { characterId: DEFAULT_CHARACTER_ID, warning: '탐험가 선택 기록을 읽지 못해 기본 탐험가로 시작해요' };
-  }
-}
-
-export function saveAvatarSelection(characterId, storage = defaultStorage()) {
-  if (!isCharacterId(characterId)) return false;
-  try {
-    if (!storage?.setItem) return false;
-    storage.setItem(AVATAR_SAVE_KEY, JSON.stringify({ version: 1, characterId }));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const MODEL_HEIGHT = 1.45;
-const WALK_SPEED = 2.2;
-const FADE_SECONDS = .18;
-
-function usableClip(clip) {
-  return clip && Number.isFinite(clip.duration) && clip.duration > 0 && clip.tracks.length > 0 && clip.tracks.every(track =>
-    track.name && track.times?.length > 0 && track.values?.length > 0 &&
-    [...track.times, ...track.values].every(Number.isFinite),
-  );
-}
-
-function releaseModel(model, disposed = new WeakSet()) {
-  if (!model) return;
-  const geometries = new Set(), materials = new Set(), textures = new Set(), skeletons = new Set();
-  model.traverse(object => {
-    if (object.geometry) geometries.add(object.geometry);
-    if (object.skeleton) skeletons.add(object.skeleton);
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-      if (!material) continue;
-      materials.add(material);
-      for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
-    }
-  });
-  for (const resource of [...geometries, ...materials, ...textures, ...skeletons]) {
-    if (disposed.has(resource)) continue;
-    disposed.add(resource);
-    resource.dispose?.();
-  }
-}
-
-export function createActor({ loadAsset = true, loader = new GLTFLoader() } = {}) {
+export function createActor() {
   const root = new THREE.Group();
   const fallback = new THREE.Group(); fallback.name = 'procedural-fallback'; root.add(fallback);
+  fallback.scale.setScalar(1.12);
   const materials = new Map();
   const material = color => {
-    if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+    if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: .82 }));
     return materials.get(color);
   };
-  const sphere = new THREE.SphereGeometry(1, 12, 8);
-  const part = (parent, color, scale, pos, name = '') => {
+  const sphere = new THREE.SphereGeometry(1, 24, 16);
+  const part = (parent, color, scale, position, name = '') => {
     const mesh = new THREE.Mesh(sphere, material(color));
-    mesh.name = name;
-    mesh.scale.set(...scale); mesh.position.set(...pos); mesh.castShadow = true;
+    mesh.name = name; mesh.scale.set(...scale); mesh.position.set(...position); mesh.castShadow = true;
     parent.add(mesh); return mesh;
   };
-  const body = new THREE.Group(); fallback.add(body);
-  body.name = 'human-body';
-  part(body, 0xdfb968, [.25, .31, .18], [0, .65, 0]);
-  part(body, 0xedd0a1, [.245, .255, .23], [0, 1.12, 0]);
-  part(body, 0x704b33, [.255, .15, .235], [0, 1.28, -.025], 'hat-crown');
-  part(body, 0x668775, [.27, .10, .25], [0, 1.35, .01], 'hat-band');
-  part(body, 0x779789, [.31, .035, .30], [0, 1.29, .08], 'hat-brim');
-  part(body, 0xc96843, [.25, .065, .20], [0, .86, 0], 'outfit-tunic');
-  part(body, 0x577566, [.23, .22, .11], [0, .64, -.23], 'backpack');
-  for (const x of [-.085, .085]) part(body, 0x35423a, [.025, .034, .02], [x, 1.13, .218]);
-  part(body, 0xc58966, [.044, .044, .055], [0, 1.05, .224]);
+  const block = (parent, color, scale, position, angle, name) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material(color));
+    mesh.name = name; mesh.scale.set(...scale); mesh.position.set(...position);
+    mesh.rotation.z = angle; mesh.castShadow = true; parent.add(mesh); return mesh;
+  };
+  const skin = 0xf6c695, shirt = 0xf2c35f, hair = 0x402c27;
+  const body = new THREE.Group(); body.name = 'human-body'; fallback.add(body);
+  part(body, shirt, [.37, .37, .29], [0, .72, 0], 'round-scout-shirt');
+  part(body, 0x80573b, [.30, .15, .24], [0, .42, 0], 'shorts');
+  part(body, 0xee8740, [.22, .065, .17], [0, 1.01, .12], 'scarf');
+  part(body, 0xf7a74a, [.075, .07, .065], [0, .98, .28], 'scarf-knot');
+  part(body, 0x8a6341, [.31, .39, .25], [0, .76, -.32], 'round-backpack');
+  part(body, 0xb98c5b, [.27, .12, .22], [0, 1.05, -.34], 'backpack-flap');
+  for (const sign of [-1, 1]) part(body, 0x9b734e, [.055, .32, .055], [sign * .23, .76, -.15], 'backpack-strap');
+  block(body, 0x966c43, [.105, .55, .045], [0, .74, .29], -.48, 'badge-sash');
+  for (const [x, y, color] of [[-.13, .94, 0x5b9b72], [-.04, .77, 0xf2d263], [.05, .60, 0x639fc0]]) {
+    part(body, 0xffe2a6, [.053, .053, .023], [x, y, .326], 'badge-rim');
+    part(body, color, [.039, .039, .024], [x, y, .347], 'scout-badge');
+  }
+  const flagpole = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, .58, 6), material(0x715741));
+  flagpole.name = 'flagpole'; flagpole.position.set(-.36, 1.28, -.35); body.add(flagpole);
+  const flagShape = new THREE.Shape();
+  flagShape.moveTo(0, 0); flagShape.lineTo(.25, .08); flagShape.lineTo(0, .16);
+  const flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape),
+    new THREE.MeshStandardMaterial({ color: 0xf37d37, roughness: 1, side: THREE.DoubleSide }));
+  flag.name = 'scout-flag'; flag.position.set(-.36, 1.43, -.35); body.add(flag);
+
+  // The raised face stays readable from the game's high, diagonal camera.
+  const head = new THREE.Group(); head.name = 'upturned-face'; head.position.set(0, 1.22, .045);
+  head.rotation.x = -.65; head.scale.setScalar(1.18); body.add(head);
+  part(head, skin, [.34, .335, .30], [0, 0, 0], 'round-face');
+  for (const sign of [-1, 1]) {
+    part(head, skin, [.075, .10, .065], [sign * .32, -.01, 0], 'ear');
+    part(head, 0xf5a69a, [.095, .063, .035], [sign * .235, -.09, .224], 'soft-cheek');
+  }
+  const eyes = [];
+  for (const sign of [-1, 1]) {
+    const eye = new THREE.Group(); eye.position.set(sign * .125, .065, .272); head.add(eye); eyes.push(eye);
+    part(eye, 0xfffcf4, [.092, .125, .045], [0, 0, .018], 'eye-white');
+    part(eye, 0x3b2a26, [.051, .077, .028], [sign * -.008, -.006, .062], 'eye-pupil');
+    part(eye, 0xffffff, [.021, .026, .012], [-.014, .032, .085], 'eye-highlight');
+    const brow = part(head, hair, [.09, .019, .025], [sign * .125, .205, .247], 'brow');
+    brow.rotation.z = sign * .12;
+  }
+  part(head, 0xe9aa7f, [.06, .055, .058], [0, -.07, .292], 'button-nose');
+  const smile = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-.13, -.15, .265), new THREE.Vector3(-.07, -.19, .284),
+    new THREE.Vector3(0, -.205, .291), new THREE.Vector3(.07, -.19, .284),
+    new THREE.Vector3(.13, -.15, .265),
+  ]);
+  const mouth = new THREE.Mesh(new THREE.TubeGeometry(smile, 16, .014, 6, false), material(0x8c4b42));
+  mouth.name = 'curved-smile'; head.add(mouth);
+  part(head, hair, [.31, .13, .25], [0, .265, -.07], 'soft-hair');
+  part(head, 0xf2d262, [.32, .115, .24], [0, .34, -.075], 'scout-cap');
+  part(head, 0xddaa45, [.27, .025, .105], [0, .265, .14], 'short-cap-brim');
+  part(head, 0xffedb8, [.065, .045, .02], [0, .36, .159], 'cap-patch');
+
   const legs = [], arms = [];
   for (const sign of [-1, 1]) {
-    const leg = new THREE.Group(); leg.name = sign < 0 ? 'fallback-leg-left' : 'fallback-leg-right'; leg.position.set(sign * .125, .43, 0); fallback.add(leg);
-    part(leg, 0x596b56, [.09, .20, .10], [0, -.16, 0]);
-    part(leg, 0x604b39, [.10, .07, .15], [0, -.35, .055]); legs.push(leg);
-    const arm = new THREE.Group(); arm.position.set(sign * .27, .83, 0); body.add(arm);
-    part(arm, 0xdfb968, [.09, .18, .09], [sign * .025, -.14, 0]);
-    part(arm, 0xedd0a1, [.065, .07, .07], [sign * .035, -.31, 0]); arms.push(arm);
+    const leg = new THREE.Group(); leg.name = sign < 0 ? 'scout-leg-left' : 'scout-leg-right';
+    leg.position.set(sign * .16, .34, 0); fallback.add(leg);
+    part(leg, skin, [.115, .15, .115], [0, -.10, 0], 'leg');
+    part(leg, 0xfff3dc, [.12, .05, .12], [0, -.20, 0], 'sock');
+    part(leg, 0x594337, [.155, .10, .20], [0, -.26, .055], 'boot'); legs.push(leg);
+    const arm = new THREE.Group(); arm.position.set(sign * .37, .82, 0); arm.scale.setScalar(.86); body.add(arm);
+    part(arm, shirt, [.14, .145, .14], [0, -.03, 0], 'shirt-sleeve');
+    part(arm, skin, [.105, .17, .105], [sign * .025, -.19, .025], 'arm');
+    part(arm, skin, [.11, .10, .11], [sign * .035, -.33, .04], 'hand'); arms.push(arm);
   }
 
-  const assetHolder = new THREE.Group(); assetHolder.name = 'rigged-character'; assetHolder.visible = false; root.add(assetHolder);
-  const bounds = new THREE.Box3();
-  const released = new WeakSet();
-  let yaw = 0, phase = 0, disposed = false, model = null, mixer = null, actions = null;
-  let assetStatus = loadAsset ? 'loading' : 'fallback';
-  let selectedCharacterId = DEFAULT_CHARACTER_ID;
-  let animationState = 'idle';
-  let resolveReady;
-  const readyPromise = new Promise(resolve => { resolveReady = () => resolve(assetStatus); });
-  const finish = () => { resolveReady?.(); resolveReady = null; };
-
-  function alignFeet() {
-    assetHolder.position.y = 0;
-    root.updateMatrixWorld(true);
-    bounds.makeEmpty().setFromObject(assetHolder, true);
-    if (Number.isFinite(bounds.min.y)) assetHolder.position.y += root.position.y - bounds.min.y;
-    root.updateMatrixWorld(true);
-  }
-
-  function clearAsset() {
-    if (mixer && model) { mixer.stopAllAction(); mixer.uncacheRoot(model); }
-    mixer = null; actions = null;
-    if (model) { assetHolder.remove(model); releaseModel(model, released); }
-    model = null; assetHolder.visible = false; fallback.visible = true;
-  }
-
-  function effectiveCharacterId() {
-    return selectedCharacterId === 'rabbit' && assetStatus === 'loaded' && model ? 'rabbit' : 'human';
-  }
-
-  function syncVisibility() {
-    const showRabbit = effectiveCharacterId() === 'rabbit';
-    fallback.visible = !showRabbit;
-    assetHolder.visible = showRabbit;
-    if (actions) for (const action of Object.values(actions)) action.paused = !showRabbit;
-  }
-
-  function install(gltf) {
-    const candidate = gltf?.scene;
-    if (!candidate) throw new Error('Character GLTF has no scene');
-    let hasSkin = false;
-    candidate.traverse(object => { if (object.isSkinnedMesh && object.skeleton?.bones.length) hasSkin = true; });
-    const idle = gltf.animations?.find(clip => clip.name === 'Idle');
-    const walk = gltf.animations?.find(clip => clip.name === 'Walk');
-    if (!hasSkin || !usableClip(idle) || !usableClip(walk)) throw new Error('Character GLTF is missing its rig or locomotion clips');
-    candidate.updateMatrixWorld(true);
-    bounds.makeEmpty().setFromObject(candidate, true);
-    const height = bounds.max.y - bounds.min.y;
-    if (!Number.isFinite(height) || height <= 1e-5) throw new Error('Character GLTF has invalid bounds');
-    candidate.scale.multiplyScalar(MODEL_HEIGHT / height);
-    candidate.updateMatrixWorld(true);
-    candidate.traverse(object => { if (object.isMesh) { object.castShadow = true; object.receiveShadow = true; } });
-    model = candidate; assetHolder.add(model);
-    mixer = new THREE.AnimationMixer(model);
-    actions = { idle: mixer.clipAction(idle), walk: mixer.clipAction(walk) };
-    actions[animationState].play(); mixer.update(0);
-    alignFeet();
-    assetStatus = 'loaded';
-    syncVisibility();
-  }
-
-  function fail(gltf) {
-    if (gltf?.scene) releaseModel(gltf.scene, released);
-    clearAsset();
-    if (!disposed) assetStatus = 'fallback';
-    finish();
-  }
-
-  if (!loadAsset) finish();
-  else {
-    try {
-      loader.load(CHARACTER_ASSET, gltf => {
-        if (disposed) { fail(gltf); return; }
-        try { install(gltf); finish(); }
-        catch { fail(gltf); }
-      }, undefined, () => fail());
-    } catch { fail(); }
-  }
-
+  let yaw = 0, phase = 0, disposed = false, animationState = 'idle';
+  let assetStatus = 'loading', model = null, mixer = null, actions = {}, currentAction = null, throwTime = 0, throwDuration = 1.1, throwHand = null;
+  const disposeResources = object => {
+    const resources = new Set();
+    object.traverse(part => {
+      if (part.geometry) resources.add(part.geometry);
+      for (const mat of [].concat(part.material || [])) {
+        resources.add(mat);
+        for (const value of Object.values(mat)) if (value?.isTexture) resources.add(value);
+      }
+    });
+    for (const resource of resources) resource.dispose();
+  };
+  const playAction = name => {
+    if (!mixer || currentAction === name) return;
+    const next = actions[name];
+    if (!next) return;
+    actions[currentAction]?.fadeOut(.12);
+    next.reset().fadeIn(.12).play();
+    currentAction = name;
+  };
+  try {
+    new GLTFLoader().load(new URL('../../assets/explorer/scout.glb', import.meta.url).href, gltf => {
+      if (disposed) { disposeResources(gltf.scene); return; }
+      const clips = Object.fromEntries(gltf.animations.map(clip => [clip.name, clip]));
+      if (!['Idle', 'Walk', 'Throw'].every(name => clips[name])) {
+        disposeResources(gltf.scene); assetStatus = 'fallback'; return;
+      }
+      model = gltf.scene; model.name = 'scout-glb';
+      model.traverse(part => { if (part.isMesh) part.castShadow = true; });
+      throwHand = model.getObjectByName('ThrowHandAnchor') || model.getObjectByName('HandR');
+      throwDuration = clips.Throw.duration;
+      root.add(model); fallback.visible = false;
+      mixer = new THREE.AnimationMixer(model);
+      actions = Object.fromEntries(['Idle', 'Walk', 'Throw'].map(name => [name, mixer.clipAction(clips[name])]));
+      actions.Throw.setLoop(THREE.LoopOnce, 1); actions.Throw.clampWhenFinished = true;
+      assetStatus = 'ready';
+      playAction(throwTime > 0 ? 'Throw' : animationState === 'walk' ? 'Walk' : 'Idle');
+      if (throwTime > 0) actions.Throw.time = Math.max(0, throwDuration - throwTime);
+    }, undefined, () => { if (!disposed) assetStatus = 'fallback'; });
+  } catch { assetStatus = 'fallback'; }
   return {
     root,
-    readyPromise,
     get assetStatus() { return assetStatus; },
-    get selectedCharacterId() { return selectedCharacterId; },
-    get effectiveCharacterId() { return effectiveCharacterId(); },
-    get artStatus() { return effectiveCharacterId() === 'rabbit' ? 'rigged-candidate' : 'procedural-prototype'; },
+    get selectedCharacterId() { return 'human'; },
+    get effectiveCharacterId() { return 'human'; },
+    get artStatus() { return assetStatus === 'ready' ? 'explorer-glb' : 'explorer-3d'; },
     get animationState() { return animationState; },
-    setCharacter(characterId) {
-      if (disposed || !isCharacterId(characterId)) return false;
-      selectedCharacterId = characterId;
-      syncVisibility();
-      return true;
+    get throwReleaseAt() { return throwDuration * .5; },
+    throwHandPosition() {
+      root.updateMatrixWorld(true);
+      return throwHand ? throwHand.getWorldPosition(new THREE.Vector3()) : root.localToWorld(new THREE.Vector3(.38, .62, .14));
+    },
+    playThrow(target) {
+      if (disposed) return;
+      if (Number.isFinite(target?.x) && Number.isFinite(target?.z)) {
+        yaw = Math.atan2(target.x - root.position.x, target.z - root.position.z);
+        root.rotation.y = yaw;
+      }
+      throwTime = throwDuration;
+      if (currentAction === 'Throw') actions.Throw?.reset().play(); else playAction('Throw');
     },
     update(position, groundY, velocity, dt, time) {
       if (disposed) return;
       root.position.set(position.x, groundY + .01, position.z);
       const speed = Math.hypot(velocity.x, velocity.z);
-      if (speed > .02) {
+      if (speed > .02 && throwTime <= 0) {
         const target = Math.atan2(velocity.x, velocity.z);
         const difference = Math.atan2(Math.sin(target - yaw), Math.cos(target - yaw));
         yaw += difference * (1 - Math.exp(-14 * dt));
         phase += speed * dt * 7;
       }
       root.rotation.y = yaw;
-      const nextState = speed > .02 ? 'walk' : 'idle';
-      if (nextState !== animationState) {
-        if (actions) {
-          const next = actions[nextState], previous = actions[animationState];
-          next.reset().play(); previous.crossFadeTo(next, FADE_SECONDS, false);
-        }
-        animationState = nextState;
-        syncVisibility();
-      }
-      const gait = speed > .02 ? Math.sin(phase) * .55 : 0;
-      legs[0].rotation.x = gait; legs[1].rotation.x = -gait;
-      arms[0].rotation.x = -gait * .8; arms[1].rotation.x = gait * .8;
-      body.position.y = speed > .02 ? Math.abs(Math.sin(phase)) * .035 : Math.sin(time * 2.3) * .012;
-      if (actions && effectiveCharacterId() === 'rabbit') {
-        if (animationState === 'walk') actions.walk.timeScale = speed / WALK_SPEED;
-        mixer.update(dt);
-        alignFeet();
+      throwTime = Math.max(0, throwTime - dt);
+      animationState = throwTime > 0 ? 'throw' : speed > .02 ? 'walk' : 'idle';
+      playAction(animationState === 'throw' ? 'Throw' : animationState === 'walk' ? 'Walk' : 'Idle');
+      mixer?.update(dt);
+      if (assetStatus !== 'ready') {
+        const gait = speed > .02 ? Math.sin(phase) * .55 : 0;
+        legs[0].rotation.x = gait; legs[1].rotation.x = -gait;
+        arms[0].rotation.x = -gait * .8; arms[1].rotation.x = gait * .8;
+        if (animationState === 'throw') { arms[0].rotation.x = -1.35; arms[1].rotation.x = -.7; }
+        body.position.y = speed > .02 ? Math.abs(Math.sin(phase)) * .055 : Math.sin(time * 2.3) * .012;
+        body.rotation.z = speed > .02 ? Math.sin(phase) * .045 : 0;
+        body.rotation.x = speed > .02 ? .04 : 0;
+        const blink = Math.abs(Math.sin(time * 1.7)) > .997 ? .12 : 1;
+        for (const eye of eyes) eye.scale.y = blink;
       }
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      if (assetStatus === 'loading') assetStatus = 'fallback';
-      clearAsset(); finish();
+      mixer?.stopAllAction();
+      if (model) mixer.uncacheRoot(model);
+      disposeResources(root);
     },
   };
 }

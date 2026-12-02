@@ -47,6 +47,7 @@ function createDecorations(region) {
       const trailClearance = Math.max(...trailSegments.map((segment) => segment.clearance + extraTrailClearance));
       if (trailSegments.some(({ a, b }) => distanceToSegment(x, z, a, b) < trailClearance)) continue;
       if (Math.hypot(x - region.spawn.x, z - region.spawn.z) < 2.8) continue;
+      if (region.bonusEncounterAt && Math.hypot(x - region.bonusEncounterAt.x, z - region.bonusEncounterAt.z) < 2.8) continue;
       if (Math.hypot(x - region.bird.x, z - region.bird.z) < 2.8) continue;
       if (Object.values(region.landmarks).some((poi) => Math.hypot(x - poi.x, z - poi.z) < 3.2)) continue;
       if (items.some((item) => Math.hypot(item.x - x, item.z - z) < gap)) continue;
@@ -64,10 +65,12 @@ function createDecorations(region) {
 
 const region = {
   id: "river-meadow",
+  storyCue: MAP_CONTENT['river-meadow'].storyCue,
   props: "river",
   bounds: { minX: -32, maxX: 32, minZ: -24, maxZ: 24 },
   cellSize: 0.5,
   spawn: { x: -8, z: 6 },
+  bonusEncounterAt: { id: 'bonus', name: '길가의 손님', x: -7.3, z: 9.2, radius: 1.8 },
   bird: { id: "riverBird", name: "물가새", x: 2, z: -3, radius: 1.8 },
   landmarks: LANDMARKS,
   trails: TRAILS,
@@ -121,11 +124,13 @@ function createMapRegion(content) {
   const region = {
     id: content.id,
     title: content.title,
+    storyCue: content.storyCue,
     props: content.props,
     backgroundColor: ({camp:0xb8c99a,waterfall:0x9fbfc4,cave:0x77718d,'giant-tree':0xabbf88,'sky-ridge':0xc7e3f4})[content.props],
     bounds: { minX: -32, maxX: 32, minZ: -24, maxZ: 24 },
     cellSize: .5,
     spawn,
+    bonusEncounterAt: { id: 'bonus', name: '길가의 손님', x: spawn.x + .7, z: spawn.z + 3.2, radius: 1.8 },
     bird: { ...content.animalAt, ...content.animal, radius: 1.8 },
     landmarks,
     trails,
@@ -156,6 +161,7 @@ function createMapRegion(content) {
     for (let tries = 0; placed < count && tries < count * 160; tries += 1) {
       const x = -31 + random() * 62, z = Math.max(content.waterEdge === null ? -23 : content.waterEdge + .9, -23) + random() * (content.waterEdge === null ? 46 : 22 - content.waterEdge);
       if (segments.some(segment => nearSegment(x, z, segment)) || Math.hypot(x-spawn.x,z-spawn.z)<3.5 || Math.hypot(x-content.animalAt.x,z-content.animalAt.z)<3.4 || Object.values(landmarks).some(item=>Math.hypot(x-item.x,z-item.z)<3.4) || items.some(item=>Math.hypot(x-item.x,z-item.z)<(type==='grass'?.35:1.4))) continue;
+      if (Math.hypot(x-region.bonusEncounterAt.x,z-region.bonusEncounterAt.z)<2.8) continue;
       const scale = type === 'tree' ? .8 + random()*.6 : type === 'rock' ? .6 + random()*.7 : .55 + random()*.8;
       items.push({ type, x, z, scale }); placed += 1;
     }

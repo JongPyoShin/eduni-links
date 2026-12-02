@@ -2,7 +2,7 @@
   "id": "./",
   "name": "초록빛 탐험 — 숲과 물가",
   "short_name": "초록빛 탐험",
-  "start_url": "./choose.html?v=jungle-30-game-20261202",
+  "start_url": "./choose.html?v=jungle-scout-20261202",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

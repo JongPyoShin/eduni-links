@@ -1,7 +1,10 @@
 export function createUI(onAction) {
+  const portrait = name => /^\d+\.webp$/.test(name || '') ? `../assets/pokemon-dex/${name}`
+    : /^(?:\d+|[a-z]+(?:-[a-z]+)*-front-hd)\.png$/.test(name || '') ? `../assets/pokemon/${name}` : null;
   const panel = document.querySelector('#panel');
   const closeButton = document.querySelector('#panel-close');
   const tabs = document.querySelector('#panel-tabs');
+  const search = document.querySelector('#panel-search');
   const cards = document.querySelector('#panel-cards');
   const background = [...document.querySelectorAll('#world, .hud, .controls, .hint')].map(element => [element, element.inert]);
   const setModal = open => { for (const [element, previous] of background) element.inert = open || previous; };
@@ -14,7 +17,7 @@ export function createUI(onAction) {
     if (panel.hidden) return;
     if (event.key === 'Escape') { event.preventDefault(); close(); return; }
     if (event.key !== 'Tab') return;
-    const buttons = [...panel.querySelectorAll('button:not(:disabled)')];
+    const buttons = [...panel.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
     if (!buttons.length) return;
     const first = buttons[0], last = buttons.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -29,6 +32,7 @@ export function createUI(onAction) {
       panel.hidden = !view;
       const card = panel.querySelector('.card');
       if (card) card.scrollTop = 0;
+      panel.dataset.layout = view?.layout || '';
       panel.dataset.question = String(!!view?.question);
       panel.dataset.cards = String(!!(view?.cards?.length));
       setModal(!!view);
@@ -37,6 +41,17 @@ export function createUI(onAction) {
       for (const [id, value] of Object.entries({ 'panel-title': view.title, 'panel-body': view.body, 'panel-icon': view.icon || '🐦', 'panel-kicker': view.kicker || '' })) {
         document.getElementById(id).textContent = value || '';
       }
+      if (portrait(view.image)) {
+        const image = document.createElement('img'); image.src = portrait(view.image); image.alt = '';
+        image.width = image.height = view.layout === 'dex-detail' ? 200 : 72;
+        image.style.cssText = `width:${image.width}px;height:${image.height}px;max-width:100%;object-fit:contain`;
+        document.querySelector('#panel-icon').replaceChildren(image);
+      }
+      const types = document.querySelector('#panel-types');
+      types.replaceChildren(); types.hidden = !view.dexTypes;
+      for (const type of view.dexTypes || []) {
+        const chip = document.createElement('span'); chip.textContent = type; types.append(chip);
+      }
       tabs.replaceChildren();
       tabs.hidden = !view.tabs?.length;
       for (const item of view.tabs || []) {
@@ -44,17 +59,95 @@ export function createUI(onAction) {
         button.textContent = item.label; button.setAttribute('aria-pressed', String(!!item.selected));
         button.addEventListener('click', () => onAction(item.action)); tabs.append(button);
       }
+      const searchFocused = document.activeElement?.closest?.('#panel-search');
+      const searchPosition = searchFocused?.selectionStart;
+      search.replaceChildren(); search.hidden = !view.search;
+      if (view.search) {
+        const input = document.createElement('input'); input.type = 'search';
+        input.setAttribute('aria-label', view.search.placeholder);
+        input.placeholder = view.search.placeholder; input.value = view.search.value || '';
+        input.addEventListener('input', () => onAction({ type: view.search.actionType, query: input.value }));
+        search.append(input);
+      }
       cards.replaceChildren();
       cards.hidden = !view.cards?.length;
       for (const item of view.cards || []) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'panel-card';
         button.style.setProperty('--card-tint', item.tint || '#f0f4e5');
         button.dataset.silhouette = String(!!item.silhouette);
+        if (item.statusKind) button.dataset.status = item.statusKind;
         if (item.selected !== undefined) button.setAttribute('aria-pressed', String(!!item.selected));
-        const icon = document.createElement('span'); icon.className = 'panel-card-icon'; icon.textContent = item.icon || '🌿';
+        const icon = document.createElement(portrait(item.image) ? 'img' : 'span'); icon.className = 'panel-card-icon';
+        if (icon.tagName === 'IMG') {
+          icon.src = portrait(item.image); icon.alt = ''; icon.width = icon.height = item.number ? 72 : 36; icon.loading = 'lazy';
+          icon.style.cssText = `width:100%;height:${icon.height}px;object-fit:contain`;
+        } else icon.textContent = item.icon || '🌿';
+        const number = document.createElement('span'); number.className = 'panel-card-number'; number.textContent = `No.${String(item.number).padStart(4, '0')}`;
         const title = document.createElement('span'); title.className = 'panel-card-title'; title.textContent = item.title;
         const detail = document.createElement('span'); detail.className = 'panel-card-detail'; detail.textContent = item.detail || '';
-        button.append(icon, title, detail); button.addEventListener('click', () => onAction(item.action)); cards.append(button);
+        const status = document.createElement('span'); status.className = 'panel-card-status'; status.textContent = item.status || '';
+        button.append(...(item.number ? [number] : []), icon, title, detail, ...(item.status ? [status] : []));
+        button.addEventListener('click', () => onAction(item.action)); cards.append(button);
+      }
+      const evolution = document.querySelector('#panel-evolutions');
+      evolution.replaceChildren(); evolution.hidden = !view.evolutionPaths;
+      if (view.evolutionPaths) {
+        const heading = document.createElement('h3'); heading.textContent = '진화 경로'; evolution.append(heading);
+        const makeForm = form => {
+          const item = document.createElement('button'); item.type = 'button'; item.className = 'dex-evolution-form'; item.textContent = form.name;
+          if (portrait(form.image)) {
+            const img = document.createElement('img'); img.src = portrait(form.image); img.alt = ''; img.loading = 'lazy'; img.width = img.height = 52; item.prepend(img);
+          }
+          item.disabled = !form.id;
+          item.addEventListener('click', () => onAction({ type:'POKEMON_DEX_SELECT', id:form.id }));
+          return item;
+        };
+        const paths = view.evolutionPaths;
+        let shared = 0;
+        while (paths.every(path => path[shared]?.id && path[shared].id === paths[0][shared]?.id)) shared++;
+        const common = document.createElement('div'); common.className = 'dex-evolution-route';
+        paths[0].slice(0, shared).forEach((form, index) => {
+          if (index) { const arrow = document.createElement('span'); arrow.textContent = '→'; common.append(arrow); }
+          common.append(makeForm(form));
+        });
+        evolution.append(common);
+        if (paths.some(path => path.length > shared)) {
+          const branches = document.createElement('div'); branches.className = 'dex-evolution-branches';
+          for (const path of paths) {
+            const route = document.createElement('div'); route.className = 'dex-evolution-route';
+            path.slice(shared).forEach((form, index) => {
+              if (index) { const arrow = document.createElement('span'); arrow.textContent = '→'; route.append(arrow); }
+              route.append(makeForm(form));
+            });
+            branches.append(route);
+          }
+          evolution.append(branches);
+        }
+      }
+      const stats = document.querySelector('#panel-stats');
+      stats.replaceChildren(); stats.hidden = !view.dexStats;
+      if (view.dexStats) for (const [key, label] of Object.entries({ hp: 'HP', attack: '공격', defense: '방어', specialAttack: '특수공격', specialDefense: '특수방어', speed: '스피드' })) {
+        const value = Number(view.dexStats[key]) || 0;
+        const row = document.createElement('div'); row.className = 'dex-stat';
+        const name = document.createElement('span'); name.textContent = label;
+        const bar = document.createElement('span'); bar.className = 'dex-stat-bar';
+        bar.style.setProperty('--stat-width', `${Math.min(100, value / 255 * 100)}%`);
+        const score = document.createElement('strong'); score.textContent = String(value);
+        row.append(name, bar, score); stats.append(row);
+      }
+      const notes = document.querySelector('#panel-notes');
+      notes.replaceChildren(); notes.hidden = !view.dexNotes;
+      if (view.dexNotes) {
+        const heading = document.createElement('h3'); heading.textContent = '탐험 단서'; notes.append(heading);
+        if (view.dexNotes.moves?.length) {
+          const moveHeading = document.createElement('h4'); moveHeading.textContent = '배울 수 있는 기술'; notes.append(moveHeading);
+          for (const move of view.dexNotes.moves) {
+            const line = document.createElement('p'); line.textContent = `${move.name} · ${move.type} · ${move.category}${move.power ? ` · 위력 ${move.power}` : ''}`; notes.append(line);
+          }
+        }
+        for (const [label, value] of [['찾을 곳', view.dexNotes.habitat], ['포획 도움말', view.dexNotes.captureHint], ['관찰 노트', view.dexNotes.observation]]) {
+          const line = document.createElement('p'); line.textContent = `${label} · ${value}`; notes.append(line);
+        }
       }
       const actions = document.querySelector('#panel-actions'); actions.replaceChildren();
       for (const item of view.actions || []) {
@@ -65,7 +158,11 @@ export function createUI(onAction) {
       // Do not leave focus on a removed answer button after a state transition.
       const focusTarget = view.cards?.length ? (tabs.querySelector('button') || cards.querySelector('button') || closeButton)
         : (actions.querySelector('button') || closeButton);
-      focusTarget.focus({ preventScroll: true });
+      if (searchFocused && view.search) {
+        const input = search.querySelector('input'); input.focus({ preventScroll: true });
+        input.setSelectionRange(searchPosition, searchPosition);
+      } else focusTarget.focus({ preventScroll: true });
+      if (card && view.restoreScrollTop) card.scrollTop = view.restoreScrollTop;
     },
     dispose() { setModal(false); closeButton.removeEventListener('click', close); document.removeEventListener('keydown', keydown); window.removeEventListener('eduni-companion-visibility', onCompanionVisibility); },
   };

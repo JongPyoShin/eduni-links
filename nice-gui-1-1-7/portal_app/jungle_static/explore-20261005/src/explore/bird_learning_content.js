@@ -1,3 +1,4 @@
+import { EXPEDITION_ROWS } from './expedition_questions.js';
 import { FIELD_CLUE_ROWS } from './field_clues.js?v=field-clues-20261202';
 
 export const LEARNING_BIRDS = Object.freeze([
@@ -171,10 +172,10 @@ export const LEGACY_MATH_QUESTIONS = Object.freeze(mixed('수학', [
 ]));
 
 export const LEARNING_QUESTIONS = Object.freeze(
-  Object.entries(FIELD_CLUE_ROWS).flatMap(([subject, rows]) => mixed(subject, rows)),
+  Object.entries(EXPEDITION_ROWS).flatMap(([subject, rows]) => mixed(subject, rows)),
 );
 
 // Old questions remain available by ID for interrupted rounds and stored histories.
 export const MIXED_QUESTIONS_WITH_LEGACY = Object.freeze([
-  ...LEARNING_QUESTIONS, ...MIXED_QUESTIONS, ...LEGACY_MATH_QUESTIONS,
+  ...LEARNING_QUESTIONS, ...Object.entries(FIELD_CLUE_ROWS).flatMap(([subject, rows]) => mixed(subject, rows)), ...MIXED_QUESTIONS, ...LEGACY_MATH_QUESTIONS,
 ]);

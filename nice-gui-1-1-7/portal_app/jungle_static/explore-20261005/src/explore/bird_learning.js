@@ -1,4 +1,4 @@
-import { LEARNING_BIRDS, LEARNING_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=field-clues-20261202';
+import { LEARNING_BIRDS, LEARNING_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=jungle-capture-20261202';
 
 export const BIRD_LEARNING_KEY = 'eduni.explore.birdLearning.v1';
 const birdById = new Map(LEARNING_BIRDS.map(bird => [bird.id, bird]));
@@ -121,8 +121,10 @@ export function buildMixedQuestionSet(difficulty, { random = Math.random, previo
   const candidates = freshSubjects.length >= 3 ? freshSubjects : domains;
   const preferred = candidates.filter(subject => subject === '국어' || subject === '수학');
   const selectedSubjects = [choose(preferred.length ? preferred : ['국어', '수학'], random)];
-  selectedSubjects.push(...shuffled(candidates.filter(subject => !selectedSubjects.includes(subject)), random).slice(0, 2));
-  if (selectedSubjects.length < 3) selectedSubjects.push(...shuffled(domains.filter(subject => !selectedSubjects.includes(subject)), random).slice(0, 3 - selectedSubjects.length));
+  const investigationSubjects = ['과학', '상식', '생각'];
+  const unusedInvestigations = candidates.filter(subject => investigationSubjects.includes(subject));
+  selectedSubjects.push(choose(unusedInvestigations.length ? unusedInvestigations : investigationSubjects, random));
+  selectedSubjects.push(choose(candidates.filter(subject => !selectedSubjects.includes(subject)), random));
   const questions = selectedSubjects.map(subject => {
     const pool = LEARNING_QUESTIONS.filter(question => question.subject === subject && question.difficulty === difficulty);
     const fresh = pool.filter(question => !previousIds.includes(question.id));

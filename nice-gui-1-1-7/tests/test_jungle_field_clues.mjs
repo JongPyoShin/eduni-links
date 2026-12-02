@@ -51,3 +51,35 @@ test('bridge plans reject a fitting but misplaced joint and preserve an existing
   assert.equal(opened,1);
   assert.deepEqual(quest.q.pieces,JSON.parse(original).pieces);
 });
+
+test('capture quizzes at both levels draw from reasoning prompts across all seven subjects', () => {
+  const ids = new Set(LEARNING_QUESTIONS.map(q => q.id));
+  assert.equal(ids.size, LEARNING_QUESTIONS.length);
+  for (const level of ['easy','challenge']) {
+    const pool = LEARNING_QUESTIONS.filter(q => q.difficulty === level);
+    const subjects = new Set(pool.map(q => q.subject));
+    assert.equal(subjects.size, 7);
+    assert.ok([...subjects].every(subject => pool.filter(q => q.subject === subject).length >= 3));
+    for (const q of pool) {
+      assert.match(q.id,/^clue-exp-/);
+      assert.doesNotMatch(q.prompt,/첫\s*글자|첫소리/);
+      assert.equal(getBirdQuestion(q.id).prompt,q.prompt);
+    }
+  }
+});
+
+test('every capture round includes a science, everyday reasoning or deduction task', async () => {
+  const { buildMixedQuestionSet } = await import('../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js');
+  for (const level of ['easy', 'challenge']) {
+    let previousSubjects = [];
+    let previousIds = [];
+    for (let index = 0; index < 80; index++) {
+      const round = buildMixedQuestionSet(level, { random: () => index / 80, previousSubjects, previousIds });
+      assert.equal(new Set(round.subjects).size, 3);
+      assert.ok(round.subjects.some(subject => ['과학','상식','생각'].includes(subject)));
+      assert.ok(round.questionIds.every(id => !previousIds.includes(id)));
+      previousSubjects = round.subjects;
+      previousIds = round.questionIds;
+    }
+  }
+});

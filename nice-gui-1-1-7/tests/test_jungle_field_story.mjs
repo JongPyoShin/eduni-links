@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveFieldStory, FIELD_STORY } from '../portal_app/jungle_static/explore-20261005/src/explore/field_story.js';
 import { deriveProgression } from '../portal_app/jungle_static/explore-20261005/src/explore/progression.js';
-import { MAP_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/map_content.js';
+import { MAP_CONTENT, MAP_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/map_content.js';
 import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
 import { getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
+import { encounterTargets } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 import { createInput } from '../portal_app/jungle_static/explore-20261005/src/explore/input.js';
 
 const fresh = () => ({
@@ -19,9 +20,36 @@ test('all six cards point to existing playable targets in their own region', () 
   assert.equal(new Set(FIELD_STORY.map(card => card.report)).size, 6);
   for (const { mapId, kind, target } of FIELD_STORY) {
     const region = MAPS[mapId].region;
+    const card = FIELD_STORY.find(item => item.mapId === mapId);
+    assert.equal(region.storyCue, card.sceneCue, `${mapId} spawn cue follows the broadcast story`);
+    assert.equal(MAP_CONTENT[mapId].storyCue, card.sceneCue, `${mapId} map cue stays in sync`);
     if (kind === 'discovery') assert.ok(region.landmarks[target], target);
     else if (kind === 'animal') assert.equal(region.bird.id, target);
     else assert.ok(getLearningBirds(region).some(bird => bird.id === target), target);
+  }
+});
+
+test('capture and photo story beats use the matching visible encounter anchors', () => {
+  for (const card of FIELD_STORY.filter(item => ['animal', 'photo', 'bird'].includes(item.kind))) {
+    const region = MAPS[card.mapId].region;
+    const birds = getLearningBirds(region);
+    const target = encounterTargets(MAPS[card.mapId], birds, 0).find(item => item.sourceId === card.target);
+    assert.ok(target, `${card.mapId}:${card.target} is a target in the local scene`);
+    const anchor = card.kind === 'animal' ? region.bird : birds.find(item => item.id === card.target);
+    assert.deepEqual([target.x, target.z, target.radius], [anchor.x, anchor.z, anchor.radius]);
+  }
+});
+
+test('every region has a readable spawn cue and authored bonus encounter anchor', () => {
+  for (const mapId of MAP_IDS) {
+    const region = MAPS[mapId].region;
+    const card = FIELD_STORY.find(item => item.mapId === mapId);
+    assert.equal(region.storyCue, card.sceneCue);
+    assert.equal(MAP_CONTENT[mapId].storyCue, card.sceneCue);
+    assert.ok(region.bonusEncounterAt);
+    assert.ok(Math.hypot(region.bonusEncounterAt.x - region.spawn.x, region.bonusEncounterAt.z - region.spawn.z) >= 2.8);
+    const bonus = encounterTargets(MAPS[mapId], getLearningBirds(region), 0).find(target => target.role === 'bonus');
+    assert.deepEqual([bonus.x, bonus.z, bonus.radius], [region.bonusEncounterAt.x, region.bonusEncounterAt.z, region.bonusEncounterAt.radius]);
   }
 });
 
@@ -79,4 +107,13 @@ test('standard Y opens once, waits for neutral on reconnect and never advances a
   pad.mapping = ''; frame([]); frame([3]);
   assert.equal(events.length, 5);
   input.dispose();
+});
+
+test('giant tree broadcast accepts the corresponding new capture and retains legacy observations', () => {
+  const saved = fresh();
+  const field = deriveProgression(saved.maps, saved.journal);
+  const card = roles => deriveFieldStory(field, {}, roles).cards.find(c => c.mapId === 'giant-tree');
+  assert.equal(card({'giant-tree':['bird2']}).earned, false);
+  assert.equal(card({'giant-tree':['bird1']}).earned, true);
+  assert.equal(getLearningBirds(MAPS['giant-tree'].region)[0].id, card({}).target);
 });

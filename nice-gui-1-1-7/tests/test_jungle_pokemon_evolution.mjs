@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   EVOLUTION_THRESHOLDS, POKEMON_FAMILIES, alternateEvolutionOptions, earnedEvolutionForms, evolutionOptions, evolutionPoints, resolvePokemon, saveAlternateEvolution, saveEvolution,
 } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_evolution.js';
@@ -18,7 +19,7 @@ test('unique discoveries, animal records and map stamps all count without replay
   assert.equal(score(), 7);
 });
 
-test('each starter earns each stage in order and old previews stay playable', () => {
+test('legacy evolution saves remain readable', () => {
   const records = new Map();
   const storage = { getItem: key => records.get(key), setItem: (key, value) => records.set(key, value) };
   for (const { ids } of POKEMON_FAMILIES.slice(0, 3)) {
@@ -35,12 +36,22 @@ test('each starter earns each stage in order and old previews stay playable', ()
     assert.equal(saveEvolution(storage, second, EVOLUTION_THRESHOLDS[1]), true);
     assert.equal(saveEvolution(storage, first, 8), true);
     assert.equal(resolvePokemon(starter, storage).id, final);
+    assert.deepEqual(earnedEvolutionForms(storage, first.family).map(form => form.id), [middle, final]);
     assert.equal(resolvePokemon(middle, storage, true).id, middle);
     assert.equal(saveEvolution(storage, resolvePokemon(starter, storage), 99), false);
   }
   for (const id of ['2', '3']) assert.deepEqual(resolvePokemon(id, storage), { id, family: null, stage: 0 });
   assert.equal(resolvePokemon('unknown', storage).id, null);
   assert.equal(records.size, 3);
+});
+
+test('the scout is the only playable entry while encounter and dex data stay available', () => {
+  const chooser = readFileSync(new URL('../portal_app/jungle_static/explore-20261005/explore-app/choose.html', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../portal_app/jungle_static/explore-20261005/explore-app/index.html', import.meta.url), 'utf8');
+  assert.match(chooser, /id="explorer-choice"[^>]+href="\.\/index\.html\?v=jungle-scout-20261202"/);
+  assert.match(chooser, /\.\.\/assets\/explorer\/scout-portrait\.png/);
+  assert.doesNotMatch(chooser, /pokemonPreview=|earned-characters|character-search/);
+  assert.doesNotMatch(game, /id="avatar-select"|id="evolution-button"/);
 });
 
 test('30 new families start from their first form and progress along their paths', () => {

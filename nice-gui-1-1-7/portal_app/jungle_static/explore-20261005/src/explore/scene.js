@@ -1,7 +1,9 @@
+import { addFieldEquipment } from './field_equipment.js';
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
-import { createActor } from './actor.js';
-import { createPokemonPreview } from './pokemon_preview.js?v=jungle-30-game-20261202';
+import { createActor } from './actor.js?v=jungle-scout-glb-20261203';
+import { createPokemonPreview } from './pokemon_preview.js?v=jungle-roaming-patrol-20261203';
+import { createPokemonPatrol } from './pokemon_roaming.js?v=jungle-roaming-patrol-20261203';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 
@@ -225,6 +227,7 @@ function createLandmarkDetails(scene, world) {
 
 function createMapLandmarks(scene, world) {
   const props = world.region.props, group = new THREE.Group();
+  const animations = [];
   group.name = `landmarks-${props}`; scene.add(group);
   const material = (color, extra={}) => new THREE.MeshStandardMaterial({color,roughness:.86,...extra});
   const wood=material(0x795737), pale=material(0xe3c78e), water=material(0x55c6d2,{transparent:true,opacity:.78});
@@ -237,28 +240,80 @@ function createMapLandmarks(scene, world) {
     if(props==='camp'){
       if(item.id==='hut'){const hutX=x-1.8;add(box,wood,hutX,y+.72,z,.95,1.35,.85);add(cone,pale,hutX,y+1.62,z,.88,.65,.88);add(sphere,gold,hutX,y+.78,z+.44,.13,.13,.08);}
       else if(item.id==='feather'){const plume=add(sphere,pale,x,y+.4,z,.2,.82,.08);plume.rotation.z=-.35;const shaft=add(box,gold,x,y+.4,z+.1,.035,1.25,.035);shaft.rotation.z=-.35;}
-      else {for(let i=0;i<7;i++){const a=i*Math.PI*2/7;add(sphere,rock,x+Math.cos(a)*.58,y+.12,z+Math.sin(a)*.58,.19,.14,.16);}add(cone,gold,x,y+.48,z,.28,.85,.28);}
+      else {for(let i=0;i<7;i++){const a=i*Math.PI*2/7;add(sphere,rock,x+Math.cos(a)*.58,y+.12,z+Math.sin(a)*.58,.19,.14,.16);}add(cone,gold,x,y+.48,z,.28,.85,.28);
+        const flame=add(cone,material(0xff9b3d,{emissive:0xd85420,emissiveIntensity:1.4}),x,y+.64,z,.19,.52,.19);animations.push(time=>{flame.scale.y=.48+.08*Math.sin(time*6);});}
     } else if(props==='waterfall'){
       if(item.id==='steppingStones'){for(let i=0;i<5;i++)add(new THREE.CylinderGeometry(.48,.55,.18,8),pale,x-1.2+i*.6,y+.12,z+(i%2)*.18,.9,1,.75);}
-      else if(item.id==='echo'){add(box,water,x,y+1.35,z,2.6,2.7,.16);add(sphere,water,x,y+.12,z+.6,2.2,.32,1.2);add(sphere,rock,x-1.3,y+.38,z,.8,.65,.65);add(sphere,rock,x+1.3,y+.38,z,.8,.65,.65);}
+      else if(item.id==='echo'){const curtain=add(box,water,x,y+1.35,z,2.6,2.7,.16);add(sphere,water,x,y+.12,z+.6,2.2,.32,1.2);add(sphere,rock,x-1.3,y+.38,z,.8,.65,.65);add(sphere,rock,x+1.3,y+.38,z,.8,.65,.65);animations.push(time=>{curtain.material.opacity=.70+.08*Math.sin(time*1.7);});}
       else {add(box,wood,x,y+.55,z,1.8,.18,1.25);for(let i=0;i<3;i++)add(box,wood,x-.62+i*.62,y+.28,z,.08,.5,.08);}
     } else if(props==='cave'){
       if(item.id==='glowTrail'){
         const arch=new THREE.Mesh(new THREE.TorusGeometry(.85,.16,6,12),rock);arch.position.set(x,y+1,z);arch.scale.set(1,1.25,.6);group.add(arch);add(sphere,purple,x-.8,y+.38,z,.55,.7,.5);add(sphere,purple,x+.8,y+.38,z,.55,.7,.5);
         const spawn=world.region.spawn;
-        for(let i=0;i<7;i++){const t=(i+1)/8,px=spawn.x+(x-spawn.x)*t,pz=spawn.z+(z-spawn.z)*t,py=world.sampleSurface(px,pz)?.height||0;add(sphere,firefly,px,py+.18+(i%2)*.07,pz,.09,.09,.09);}
+        for(let i=0;i<7;i++){const t=(i+1)/8,px=spawn.x+(x-spawn.x)*t,pz=spawn.z+(z-spawn.z)*t,py=world.sampleSurface(px,pz)?.height||0;const mote=add(sphere,firefly,px,py+.18+(i%2)*.07,pz,.09,.09,.09);animations.push(time=>{mote.position.y=py+.18+(i%2)*.07+.08*Math.sin(time*2.8+i);mote.scale.setScalar(.08+.025*(.5+.5*Math.sin(time*3+i)));});}
       } else if(item.id==='echoCrystal'){for(let i=0;i<5;i++)add(cone,glow,x-1+i*.5,y+.45+(i%2)*.12,z+(i%2)*.25,.18,.9+(i%2)*.35,.18);add(sphere,purple,x,y+.2,z+.5,.55,.24,.45);}
       else {for(let i=0;i<5;i++){const px=x-1.6+i*.8,pz=z-1.35;add(box,rock,px,y+.13,pz,.72,.24,.72);add(cone,glow,px,y+.57,pz,.16,.72+(i%2)*.18,.16);}}
     } else if(props==='giant-tree'){
       if(index===0){add(new THREE.CylinderGeometry(.9,1.5,5,9),wood,x-2,y+2.5,z);for(let i=0;i<4;i++){const a=i*Math.PI/2;add(box,wood,x-2+Math.cos(a)*1.4,y+.3,z+Math.sin(a)*1.4,1.8,.38,.42);}}
       else if(index===1){add(sphere,gold,x,y+.18,z,.25,.18,.24);for(let i=0;i<3;i++)add(sphere,pale,x-.5+i*.5,y+.08,z+.25,.16,.08,.1);}
-      else {const ring=new THREE.Mesh(new THREE.TorusGeometry(.72,.12,6,16),pale);ring.position.set(x,y+1,z);ring.rotation.x=Math.PI/2;group.add(ring);add(box,wood,x,y+.36,z,1.2,.14,.25);}
+      else {const ring=new THREE.Mesh(new THREE.TorusGeometry(.72,.12,6,16),pale);ring.position.set(x,y+1,z);ring.rotation.x=Math.PI/2;group.add(ring);add(box,wood,x,y+.36,z,1.2,.14,.25);animations.push(time=>{ring.rotation.z=.07*Math.sin(time*1.1+index);});}
     } else if(props==='sky-ridge'){
-      if(item.id==='windRibbon'){for(const [i,offset] of [-1.5,-.7,.9].entries())add(cone,rock,x+offset,y+1.2,z,.75,2.4-(i%2)*.4,.65);add(box,pale,x,y+2.4,z,.12,1.7,.12);const ribbon=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.68),gold);ribbon.position.set(x+.55,y+2.05,z);ribbon.rotation.y=.25;group.add(ribbon);}
+      if(item.id==='windRibbon'){for(const [i,offset] of [-1.5,-.7,.9].entries())add(cone,rock,x+offset,y+1.2,z,.75,2.4-(i%2)*.4,.65);add(box,pale,x,y+2.4,z,.12,1.7,.12);const ribbon=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.68),gold);ribbon.position.set(x+.55,y+2.05,z);ribbon.rotation.y=.25;group.add(ribbon);animations.push(time=>{ribbon.rotation.z=.16*Math.sin(time*2.2);ribbon.position.x=x+.55+.18*Math.sin(time*2.2);});}
       else if(item.id==='cloudShadow'){for(let i=0;i<3;i++)add(sphere,pale,x-1+i*.9,y+2.3,z,.65,.35,.55);const shadow=new THREE.Mesh(new THREE.CircleGeometry(1.3,16),material(0x78899a,{transparent:true,opacity:.45,side:THREE.DoubleSide}));shadow.rotation.x=-Math.PI/2;shadow.position.set(x,y+.035,z);shadow.receiveShadow=true;group.add(shadow);}
-      else {add(box,wood,x,y+.5,z,1.8,.16,1.05);add(new THREE.TorusGeometry(.34,.06,6,12),gold,x,y+1.25,z,.7,.7,.7);for(let i=0;i<3;i++)add(box,pale,x-.55+i*.55,y+.92,z,.045,.58,.045);}
+      else {add(box,wood,x,y+.5,z,1.8,.16,1.05);const chime=add(new THREE.TorusGeometry(.34,.06,6,12),gold,x,y+1.25,z,.7,.7,.7);for(let i=0;i<3;i++)add(box,pale,x-.55+i*.55,y+.92,z,.045,.58,.045);animations.push(time=>{chime.rotation.z=.12*Math.sin(time*2.4+index);});}
     }
   }
+  return { update(time, reducedMotion) { for (const animate of animations) animate(reducedMotion ? 0 : time); } };
+}
+
+function createSpawnStoryVignette(scene, world) {
+  const { region } = world, spawn = region.spawn;
+  const palette = {
+    river: { board: 0x365e56, accent: 0xd6c78e }, camp: { board: 0x75563a, accent: 0xf2d08e },
+    waterfall: { board: 0x356979, accent: 0xafe6e6 }, cave: { board: 0x50496c, accent: 0x9bf1a2 },
+    'giant-tree': { board: 0x4d6945, accent: 0xe8ce79 }, 'sky-ridge': { board: 0x526b80, accent: 0xf1d477 },
+  }[region.props] || { board: 0x53684f, accent: 0xe3ce8c };
+  const right = { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, forward = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
+  const x = spawn.x + right.x * 2.1 + forward.x * 1.1;
+  const z = spawn.z + right.z * 2.1 + forward.z * 1.1;
+  const surface = world.sampleSurface(x, z);
+  if (!surface) return null;
+  const group = new THREE.Group();
+  group.name = `story-cue-${region.id}`;
+  group.position.set(x, surface.height, z);
+  const yaw = Math.PI / 4; // The orthographic camera looks from the southeast.
+  group.rotation.y = yaw;
+  const wood = new THREE.MeshStandardMaterial({ color: 0x79583d, roughness: .94 });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.30, .14), new THREE.MeshStandardMaterial({ color: palette.board, roughness: .84 }));
+  sign.position.set(0, 1.55, 0); sign.castShadow = true; sign.receiveShadow = true; group.add(sign);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.10, .14, 2.35, 8), wood);
+  post.position.y = 1.08; post.castShadow = true; post.receiveShadow = true; group.add(post);
+  for (const side of [-1, 1]) {
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(.55, .08, .08), wood);
+    brace.position.set(side * .55, .90, .02); brace.rotation.z = side * -.35; group.add(brace);
+  }
+  const pin = new THREE.Mesh(new THREE.ConeGeometry(.17, .32, 4), new THREE.MeshStandardMaterial({ color: palette.accent, roughness: .7 }));
+  pin.position.set(0, 2.36, 0); pin.rotation.y = Math.PI / 4; pin.castShadow = true; group.add(pin);
+  const canvas = globalThis.document?.createElement?.('canvas');
+  const context = canvas?.getContext?.('2d');
+  if (canvas && context) {
+    canvas.width = 768; canvas.height = 384;
+    context.fillStyle = `#${palette.board.toString(16).padStart(6, '0')}`; context.fillRect(0, 0, canvas.width, canvas.height);
+    context.strokeStyle = `#${palette.accent.toString(16).padStart(6, '0')}`; context.lineWidth = 14; context.strokeRect(12, 12, 744, 360);
+    context.fillStyle = '#fff8e6'; context.textAlign = 'left'; context.textBaseline = 'middle';
+    context.font = 'bold 48px sans-serif'; context.fillText(region.title || '숲속 탐험', 44, 128, 680);
+    context.fillStyle = `#${palette.accent.toString(16).padStart(6, '0')}`;
+    context.font = 'bold 38px sans-serif'; context.fillText(region.storyCue || '길을 따라가요', 44, 246, 680);
+    context.font = 'bold 24px sans-serif'; context.textAlign = 'right'; context.fillText('탐험 기록', 714, 327);
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(2.34, 1.17), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+    label.material.addEventListener('dispose', () => texture.dispose());
+    label.position.set(0, 1.55, .081); group.add(label);
+  }
+  const groundCue = new THREE.Mesh(new THREE.RingGeometry(.65, .78, 28), new THREE.MeshBasicMaterial({ color: palette.accent, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }));
+  groundCue.rotation.x = -Math.PI / 2; groundCue.position.y = .035; group.add(groundCue);
+  scene.add(group);
+  return group;
 }
 
 function createFeedbackEffects(scene, isReducedMotion) {
@@ -310,10 +365,9 @@ function createFeedbackEffects(scene, isReducedMotion) {
   return { emit, update, stats() { return { capacity, activeCount, emittedCount, lastBurstCount, ringVisible: ring.visible }; } };
 }
 
-export function createScene(canvas, world, { quality = 'standard', pokemonPreviewId } = {}) {
+export function createScene(canvas, world, { quality = 'standard' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  const smallerPokemon = ['1', '2', '4', '7'].includes(pokemonPreviewId);
-  const maxPixelRatio = Math.min(devicePixelRatio || 1, quality === 'tablet' && !smallerPokemon ? 1 : 1.5);
+  const maxPixelRatio = Math.min(devicePixelRatio || 1, quality === 'tablet' ? 1 : 1.5);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.info.autoReset = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -379,13 +433,10 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
   const rockFallback = [instances(rocks, sphere, mat(0xd1bc84, { flatShading: true }), (t,d,i) => { const s=d.scale||1; t.position.y += .3*s; t.scale.set(.65*s,.50*s,.58*s); t.rotation.y=i*.7; }, true)];
   if(rockFallback[0]) rockFallback[0].name='fallback-rocks';
   createMeadowPlants(scene, world, grass);
-  if (world.region.id === 'river-meadow') createLandmarkDetails(scene, world); else createMapLandmarks(scene, world);
+  const landmarkAnimation = world.region.id === 'river-meadow' ? (createLandmarkDetails(scene, world), null) : createMapLandmarks(scene, world);
+  createSpawnStoryVignette(scene, world);
+  addFieldEquipment(scene, world);
   const actor = createActor(); scene.add(actor.root);
-  let pokemonPreview = createPokemonPreview(
-    pokemonPreviewId, scene, actor.root,
-    smallerPokemon ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1,
-  );
-  let pendingPokemon;
   const birdData = world.region.bird;
   const perchY = (world.sampleSurface(birdData.x,birdData.z)?.height||0) + 1.45;
   const bird = new THREE.Group(); bird.position.set(birdData.x,perchY,birdData.z); scene.add(bird);
@@ -428,6 +479,16 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
   const onMotionPreference = event => { reducedMotion = !!event.matches; };
   motionPreference?.addEventListener?.('change', onMotionPreference);
   const learningBirds = createLearningBirds(scene, world, { reducedMotion });
+  const wildPokemon = new Map();
+  let catchThrow = null;
+  const clearCatchThrow = () => {
+    if (!catchThrow) return;
+    scene.remove(catchThrow.ball, catchThrow.glow);
+    catchThrow.ball.traverse(part => { part.geometry?.dispose(); part.material?.dispose(); });
+    catchThrow.glow.geometry.dispose(); catchThrow.glow.material.dispose();
+    if (catchThrow.target) catchThrow.target.root.scale.setScalar(1);
+    catchThrow = null;
+  };
   const marker = new THREE.Mesh(new THREE.RingGeometry(.17,.23,24),new THREE.MeshBasicMaterial({color:0xffe8a3,transparent:true,opacity:.8,depthWrite:false}));
   marker.rotation.x=-Math.PI/2; marker.visible=false; scene.add(marker);
   const halo = new THREE.Mesh(new THREE.RingGeometry(.3,.36,24),new THREE.MeshBasicMaterial({color:0xffeea0,transparent:true,opacity:.8,depthWrite:false}));
@@ -442,25 +503,51 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   return {
     renderer, scene, actor, ground, bird, riverBridge, learningBirds: learningBirds.birds,
-    get pokemonState() { return pokemonPreview?.state; },
-    async evolvePokemon(id, save) {
-      pendingPokemon = createPokemonPreview(id, scene, actor.root);
-      const next = pendingPokemon;
-      if (!next) return 'unavailable';
-      const loaded = await next.ready;
-      if (pendingPokemon !== next) return 'unavailable';
-      pendingPokemon = null;
-      const saved = loaded && save();
-      if (!saved) {
-        next.dispose();
-        return loaded ? 'storage' : 'unavailable';
+    setWildPokemon(targets) {
+      bird.visible = false;
+      for (const entry of learningBirds.birds) entry.group.visible = false;
+      const wanted = new Set(targets.map(target => target.id));
+      for (const [id, entry] of wildPokemon) if (!wanted.has(id)) {
+        entry.preview.dispose(); wildPokemon.delete(id);
       }
-      pokemonPreview?.dispose();
-      pokemonPreview = next;
-      pokemonPreview.react();
-      return 'evolved';
+      for (const target of targets) if (!wildPokemon.has(target.id)) {
+        const root = new THREE.Group();
+        const patrol = createPokemonPatrol(world, target);
+        const initial = patrol.snapshot();
+        root.position.set(initial.x, initial.groundY + initial.flightHeight, initial.z);
+        root.rotation.y = initial.yaw;
+        const preview = createPokemonPreview(target.speciesId, scene, root, 1, target.locomotion || 'walk');
+        if (preview) {
+          wildPokemon.set(target.id, { preview, target, root, patrol });
+        }
+      }
     },
-    emitFeedback(kind, x, y, z) { pokemonPreview?.react(); feedbackEffects.emit(kind, x, y, z); },
+    get wildPokemonState() { return [...wildPokemon.values()].map(({ preview, target }) => ({ id: target.id,
+      status: preview.state.status, renderer: preview.state.renderer, locomotion: preview.state.locomotion })); },
+    get wildPokemon() { return [...wildPokemon.values()].map(({ preview, target, root, patrol }) => ({ target, state: preview.state,
+      position: new THREE.Vector3(root.position.x, root.position.y + .9, root.position.z), roaming: patrol.snapshot() })); },
+    beginCatchThrow(targetId, ballType, caught) {
+      const target = wildPokemon.get(targetId);
+      if (!target || catchThrow) return false;
+      const color = { 몬스터볼: 0xe6534a, 슈퍼볼: 0x4386dc, 하이퍼볼: 0xe2b43b, 넷볼: 0x39b491 }[ballType] || 0xe6534a;
+      const ball = new THREE.Group();
+      ball.add(new THREE.Mesh(new THREE.SphereGeometry(.26, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color })));
+      ball.add(new THREE.Mesh(new THREE.SphereGeometry(.26, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color:0xfffaf0 })));
+      const seam = new THREE.Mesh(new THREE.TorusGeometry(.255, .025, 6, 28), new THREE.MeshBasicMaterial({ color:0x22313a }));
+      seam.rotation.x = Math.PI / 2; ball.add(seam);
+      const button = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshBasicMaterial({ color:0xffffff }));
+      button.position.set(.18, 0, .18); ball.add(button);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 10), new THREE.MeshBasicMaterial({ color:0xfff3a0, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending }));
+      scene.add(ball, glow);
+      actor.playThrow(target.root.position);
+      ball.position.copy(actor.throwHandPosition());
+      catchThrow = { target, ball, glow, caught, elapsed:0, done:false, released:false,
+        releaseAt:actor.throwReleaseAt, start:null };
+      return true;
+    },
+    get catchThrowDone() { return !!catchThrow?.done; },
+    endCatchThrow: clearCatchThrow,
+    emitFeedback(kind, x, y, z) { feedbackEffects.emit(kind, x, y, z); },
     effectStats: feedbackEffects.stats,
     learningBirdAnimation: learningBirds.animationStats,
     mainBirdAnimation() { return { phase: mainBirdPhase, wingRotation: mainWingRotation }; },
@@ -486,17 +573,39 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
       if (birdHead) birdHead.rotation.z = reducedMotion ? 0 : Math.sin(time * 1.7) * .045;
       for (const wing of birdWings) wing.mesh.rotation.z = wing.rest + wing.side * flap;
       learningBirds.update(time,nearLearningBirdId,reducedMotion);
-      pokemonPreview?.update(dt, actor.animationState === 'walk', reducedMotion);
+      for (const { preview, root, patrol } of wildPokemon.values()) {
+        const motion = patrol.update(dt, actor.root.position, catchThrow?.target.root === root);
+        root.position.set(motion.x, motion.groundY + motion.flightHeight, motion.z);
+        root.rotation.y = motion.yaw;
+        preview.update(dt, motion.walking, reducedMotion);
+      }
+      if (catchThrow && !catchThrow.done) {
+        const effect = catchThrow;
+        effect.elapsed += dt;
+        if (effect.elapsed < effect.releaseAt) effect.ball.position.copy(actor.throwHandPosition());
+        else if (!effect.released) { effect.start = actor.throwHandPosition(); effect.released = true; }
+        const progress = Math.max(0, Math.min(1, (effect.elapsed - effect.releaseAt) / 1));
+        const flight = Math.min(1, progress / .55);
+        const end = effect.target.root.position.clone().add(new THREE.Vector3(0, 1.05, 0));
+        if (effect.released) {
+          effect.ball.position.copy(effect.start).lerp(end, flight);
+          effect.ball.position.y += Math.sin(Math.PI * flight) * 2.2;
+        }
+        effect.ball.visible = progress < .86;
+        effect.glow.position.copy(end);
+        effect.glow.material.opacity = progress < .45 ? 0 : Math.sin(Math.PI * Math.min(1, (progress - .45) / .55)) * .9;
+        effect.glow.scale.setScalar(1 + Math.max(0, progress - .45) * 3);
+        if (progress > .63 && effect.caught) effect.target.root.scale.setScalar(Math.max(.01, 1 - (progress - .63) / .32));
+        if (progress >= 1) effect.done = true;
+      }
+      landmarkAnimation?.update(time, reducedMotion);
       feedbackEffects.update(dt);
       halo.visible=near; halo.scale.setScalar(1+Math.sin(time*3)*.09); halo.material.color.setHex(captured?0xb9e49a:0xffeea0);
       if(waterLines) waterLines.position.x=Math.sin(time*.35)*.15;
     },
     resize(w,h) {
       // Limit the sharper tablet pass to one million pixels, with native CSS resolution as the floor.
-      const ratio = quality === 'tablet' && smallerPokemon
-        ? Math.min(maxPixelRatio, Math.max(1, Math.sqrt(1_000_000 / (w * h))))
-        : maxPixelRatio;
-      renderer.setDrawingBufferSize(w, h, ratio);
+      renderer.setDrawingBufferSize(w, h, maxPixelRatio);
     },
     render(camera) {
       // Keep shadow and main passes together in each frame's QA render totals.
@@ -505,10 +614,9 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
     },
     dispose() {
       motionPreference?.removeEventListener?.('change', onMotionPreference);
+      clearCatchThrow();
       environment.dispose();
-      pendingPokemon?.dispose();
-      pendingPokemon = null;
-      pokemonPreview?.dispose();
+      for (const { preview } of wildPokemon.values()) preview.dispose();
       actor.dispose();
       disposeSceneResources(scene); sunlight.shadow.dispose(); renderer.dispose();
     },

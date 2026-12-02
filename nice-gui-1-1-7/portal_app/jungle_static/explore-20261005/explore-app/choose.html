@@ -3,200 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#173f35">
-  <title>캐릭터 선택 · 정글 새탐험</title>
+  <meta name="theme-color" content="#f4f8ed">
+  <title>정글 탐험 시작 · 초록빛 탐험</title>
   <link rel="manifest" href="./manifest.json">
-  <script type="module" src="./pwa.js?v=jungle-30-game-20261202"></script>
+  <script type="module" src="./pwa.js?v=jungle-scout-20261202"></script>
   <style>
     * { box-sizing: border-box; }
     body {
       display: grid;
-      align-items: center;
+      place-items: center;
       min-height: 100svh;
       margin: 0;
-      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-        max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-      background: radial-gradient(ellipse at top, #38694d, #173f35 78%);
-      color: #fffdf0;
-      font: 1rem/1.45 system-ui, sans-serif;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(circle at top, #fffdf4, #e6f0e2 78%);
+      color: #183d30;
+      font: 1rem/1.5 system-ui, sans-serif;
     }
-    main { width: min(100%, 47rem); margin-inline: auto; }
+    main { width: min(100%, 31rem); }
     header { text-align: center; }
-    header p { margin: 0; color: #d5eed6; font-weight: 700; }
-    .instructions { max-width: 34rem; margin: -.35rem auto .85rem; font-size: .9rem; line-height: 1.5; }
-    #character-search { display: block; width: min(100%, 24rem); min-height: 44px; margin: 0 auto .8rem; padding: .5rem .8rem; border: 2px solid #accc95; border-radius: .6rem; font: inherit; }
-    .character small { font-size: .68em; color: #435e41; }
-    #earned-heading { font-size: 1rem; margin: 1.35rem 0 .55rem; }
-    h1 { margin: .18rem 0 clamp(.8rem, 3vmin, 1.5rem); font-size: clamp(1.35rem, 5vmin, 2.2rem); }
-    .characters {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: clamp(.4rem, 2vmin, 1rem);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    @media (min-width: 36rem), (orientation: landscape) and (min-width: 26rem) {
-      .characters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    }
-    @media (orientation: landscape) and (max-height: 24rem) {
-      .character img { width: min(100%, 28svh); }
-    }
-    a { touch-action: manipulation; }
-    a:focus-visible { outline: 3px solid #ffe082; outline-offset: 3px; }
-    .character {
+    header p { margin: 0; color: #4e7256; font-weight: 700; }
+    h1 { margin: .2rem 0 1rem; font-size: clamp(1.6rem, 7vw, 2.3rem); }
+    #explorer-choice {
       display: grid;
       justify-items: center;
-      gap: .3rem;
-      padding: .45rem .2rem .65rem;
-      border: 2px solid #accc95;
-      border-radius: clamp(.6rem, 3vmin, 1.1rem);
-      background: #fbf8e8;
-      color: #173f35;
+      gap: .8rem;
+      padding: clamp(1rem, 4vw, 1.6rem);
+      border: 2px solid #a5c39d;
+      border-radius: 1.2rem;
+      background: #fffef8;
+      color: inherit;
       text-align: center;
       text-decoration: none;
-      font-weight: 800;
-      box-shadow: 0 4px 0 #0c2d25;
+      box-shadow: 0 10px 28px #173f3522;
+      touch-action: manipulation;
     }
-    .character:hover { background: #e8f3d7; border-color: #d2e8a9; }
-    .character img {
-      display: block;
-      width: min(100%, clamp(4rem, 26vmin, 8rem));
-      height: auto;
-      object-fit: contain;
+    #explorer-choice img { display: block; width: min(100%, 17rem); height: auto; border-radius: .8rem; }
+    #explorer-choice strong { font-size: 1.3rem; }
+    #explorer-choice span { max-width: 24rem; color: #4b6851; }
+    #explorer-choice b {
+      display: inline-grid;
+      place-items: center;
+      min-height: 48px;
+      min-width: 12rem;
+      padding: .5rem 1rem;
+      border-radius: .75rem;
+      background: #20754d;
+      color: white;
+      font-size: 1.1rem;
     }
-    .character .bulbasaur {
-      scale: 1.125;
-      transform-origin: center bottom;
-    }
-    nav {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: .25rem .75rem;
-      margin-top: clamp(.55rem, 3vmin, 1.25rem);
-    }
-    nav a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-      border-radius: .5rem;
-      padding: .25rem .6rem;
-      color: inherit;
-      font-size: .9rem;
-      text-underline-offset: .2em;
-    }
+    a:focus-visible { outline: 3px solid #b9810f; outline-offset: 4px; }
+    nav { margin-top: 1rem; text-align: center; }
+    nav a { display: inline-flex; align-items: center; min-height: 44px; color: #285c40; font-weight: 700; }
   </style>
 </head>
 <body>
   <main>
-    <header>
-      <p>정글 새탐험</p>
-      <h1>캐릭터를 골라요</h1>
-      <p class="instructions">좋아하는 포켓몬 계열을 골라요. 새 장소 발견, 동물 기록, 지도 도장으로 점수를 모으면 3점과 8점에서 진화할 수 있어요.</p>
-    </header>
-    <input id="character-search" type="search" placeholder="이름으로 찾기" aria-label="포켓몬 이름으로 찾기">
-    <ul id="starter-characters" class="characters">
-      <li>
-        <a class="character" href="./index.html?v=jungle-30-game-20261202&amp;pokemonPreview=1">
-          <img class="bulbasaur" src="../assets/pokemon/bulbasaur-front-hd.png" width="96" height="96" alt="">
-          이상해씨
-        </a>
-      </li>
-      <li>
-        <a class="character" href="./index.html?v=jungle-30-game-20261202&amp;pokemonPreview=2">
-          <img src="../assets/pokemon/ivysaur-front-hd.png" width="96" height="96" alt="">
-          이상해풀 <small>미리 체험</small>
-        </a>
-      </li>
-      <li>
-        <a class="character" href="./index.html?v=jungle-30-game-20261202&amp;pokemonPreview=3">
-          <img src="../assets/pokemon/venusaur-front-hd.png" width="96" height="96" alt="">
-          이상해꽃 <small>미리 체험</small>
-        </a>
-      </li>
-      <li>
-        <a class="character" href="./index.html?v=jungle-30-game-20261202&amp;pokemonPreview=4">
-          <img src="../assets/pokemon/charmander-front-hd.png" width="96" height="96" alt="">
-          파이리
-        </a>
-      </li>
-      <li>
-        <a class="character" href="./index.html?v=jungle-30-game-20261202&amp;pokemonPreview=7">
-          <img src="../assets/pokemon/squirtle-front-hd.png" width="96" height="96" alt="">
-          꼬부기
-        </a>
-      </li>
-    </ul>
-    <section id="earned-characters" aria-labelledby="earned-heading" hidden>
-      <h2 id="earned-heading">진화해서 만난 친구들</h2>
-      <ul class="characters"></ul>
-    </section>
-    <nav aria-label="탐험 메뉴">
-      <a href="/portal/games">게임 목록으로</a>
-      <a href="./index.html?v=jungle-30-game-20261202">기본 탐험가로 시작</a>
-    </nav>
+    <header><p>초록빛 탐험</p><h1>숲으로 출발해요</h1></header>
+    <a id="explorer-choice" href="./index.html?v=jungle-scout-20261202">
+      <img src="../assets/explorer/scout-portrait.png" width="512" height="512" alt="꼬마 탐험가">
+      <strong>꼬마 탐험가</strong>
+      <span>숲길을 걸으며 포켓몬을 만나고, 세 문제를 풀어 도감에 담아 봐요.</span>
+      <b>탐험 시작하기</b>
+    </a>
+    <nav aria-label="탐험 메뉴"><a href="/portal/games">게임 목록으로</a></nav>
   </main>
-  <script type="module">
-    import { POKEMON_FAMILIES, earnedEvolutionForms } from '../src/explore/pokemon_evolution.js?v=jungle-30-game-20261202';
-
-    let storage;
-    try { storage = window.localStorage; } catch { /* Preview links still work. */ }
-    const section = document.querySelector('#earned-characters');
-    const list = section.querySelector('ul');
-    const familiarPortraits = { '2': 'ivysaur-front-hd.png', '3': 'venusaur-front-hd.png' };
-    const starters = document.querySelector('#starter-characters');
-    for (const item of starters.children) {
-      const id = new URL(item.querySelector('a').href).searchParams.get('pokemonPreview');
-      const family = POKEMON_FAMILIES.find(entry => entry.ids.includes(id));
-      item.dataset.search = family.names.join(' ').toLocaleLowerCase();
-    }
-    for (const family of POKEMON_FAMILIES.slice(3)) {
-      const item = document.createElement('li');
-      const link = document.createElement('a');
-      const image = document.createElement('img');
-      const detail = document.createElement('small');
-      link.className = 'character';
-      link.href = `./index.html?v=jungle-30-game-20261202&pokemonPreview=${family.rootId}`;
-      image.src = `../assets/pokemon/${family.rootId}.png`;
-      image.alt = '';
-      image.width = image.height = 96;
-      image.loading = 'lazy';
-      detail.textContent = family.paths.length > 1
-        ? `${family.species[0].name} → ${family.paths.length}가지 진화`
-        : family.names.join(' → ');
-      link.append(image, family.species[0].name, detail);
-      item.dataset.search = family.species.map(form => form.name).join(' ').toLocaleLowerCase();
-      item.append(link);
-      starters.append(item);
-    }
-    document.querySelector('#character-search').addEventListener('input', event => {
-      const query = event.target.value.trim().toLocaleLowerCase();
-      for (const item of starters.children) item.hidden = !(item.dataset.search || item.textContent.toLocaleLowerCase()).includes(query);
-    });
-    function showEarnedForms() {
-      const cards = [];
-      for (const family of POKEMON_FAMILIES) {
-        for (const { id, name } of earnedEvolutionForms(storage, family)) {
-          const item = document.createElement('li');
-          const link = document.createElement('a');
-          const image = document.createElement('img');
-          link.className = 'character';
-          link.href = `./index.html?v=jungle-30-game-20261202&pokemonPreview=${id}&earned=1`;
-          image.src = `../assets/pokemon/${familiarPortraits[id] || id + '.png'}`;
-          image.alt = '';
-          image.width = image.height = 96;
-          image.loading = 'lazy';
-          link.append(image, name);
-          item.append(link);
-          cards.push(item);
-        }
-      }
-      list.replaceChildren(...cards);
-      section.hidden = !cards.length;
-    }
-    showEarnedForms();
-    window.addEventListener('pageshow', event => { if (event.persisted) showEarnedForms(); });
-  </script>
 </body>
 </html>

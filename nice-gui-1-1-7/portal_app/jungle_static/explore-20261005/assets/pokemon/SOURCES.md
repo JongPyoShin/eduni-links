@@ -12,6 +12,8 @@
 
 ## 캐릭터 모델 및 선택 화면
 
-1.glb, 2.glb, 3.glb는 각각 이상해씨, 이상해풀, 이상해꽃 모델이다. 브라우저가 실행 중에 별도 Draco 디코더를 받지 않도록 glTF Transform 4.2.1로 메시 압축을 해제한 뒤 WebP 텍스처와 스켈레톤을 보존했다. 이상해씨는 모델에 포함된 idle, walk, fight_b 클립을 사용한다. 다른 두 모델은 클립이 없어 정글에서 이동할 때 다리 관절을, 관찰할 때 머리 관절을 움직인다. [원본 GLB 3종](https://github.com/Pokemon-3D-api/assets/tree/429de1288cea0d43f5b4f56305d2276e94239d65/models/opt/regular)
+1.glb, 2.glb, 3.glb는 각각 이상해씨, 이상해풀, 이상해꽃 모델이다. 브라우저가 실행 중에 별도 Draco 디코더를 받지 않도록 glTF Transform 4.2.1로 메시 압축을 해제한 뒤 WebP 텍스처와 스켈레톤을 보존했다. 이상해씨는 모델에 포함된 idle, walk, fight_b 클립을 사용한다. 다른 두 모델은 클립이 없어 정글에서 이동할 때 다리 관절을, 관찰할 때 머리 관절을 움직인다. [원본 GLB](https://github.com/Pokemon-3D-api/assets/tree/429de1288cea0d43f5b4f56305d2276e94239d65/models/opt/regular)
 
-선택 화면의 *-front-hd.png 세 장은 PokéAPI 아카이브에 있는 Pokémon HOME 앞모습을 사용한다. [원본 PNG](https://github.com/PokeAPI/sprites/tree/97d1af6e69e0ca7b988526c1722d4e7f63ab5790/sprites/pokemon/other/home)
+파이리(4.glb)와 꼬부기(7.glb)도 같은 버전의 원본 GLB에서 Draco 압축만 해제했다. 이동 시 팔·다리·꼬리, 관찰 시 머리와 꼬리에 원본 관절을 사용한다.
+
+선택 화면의 *-front-hd.png 다섯 장은 PokéAPI 아카이브에 있는 Pokémon HOME 앞모습을 사용한다. [원본 PNG](https://github.com/PokeAPI/sprites/tree/97d1af6e69e0ca7b988526c1722d4e7f63ab5790/sprites/pokemon/other/home)

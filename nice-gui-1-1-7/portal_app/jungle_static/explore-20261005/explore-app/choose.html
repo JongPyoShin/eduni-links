@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#173f35">
   <title>캐릭터 선택 · 정글 새탐험</title>
   <link rel="manifest" href="./manifest.json">
-  <script type="module" src="./pwa.js?v=jungle-entry-20261202"></script>
+  <script type="module" src="./pwa.js?v=jungle-starters-20261202"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -20,7 +20,7 @@
       color: #fffdf0;
       font: 1rem/1.45 system-ui, sans-serif;
     }
-    main { width: min(100%, 39rem); margin-inline: auto; }
+    main { width: min(100%, 47rem); margin-inline: auto; }
     header { text-align: center; }
     header p { margin: 0; color: #d5eed6; font-weight: 700; }
     h1 { margin: .18rem 0 clamp(.8rem, 3vmin, 1.5rem); font-size: clamp(1.35rem, 5vmin, 2.2rem); }
@@ -31,6 +31,12 @@
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    @media (min-width: 36rem), (orientation: landscape) and (min-width: 26rem) {
+      .characters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    @media (orientation: landscape) and (max-height: 24rem) {
+      .character img { width: min(100%, 28svh); }
     }
     a { touch-action: manipulation; }
     a:focus-visible { outline: 3px solid #ffe082; outline-offset: 3px; }
@@ -86,27 +92,39 @@
     </header>
     <ul class="characters">
       <li>
-        <a class="character" href="./index.html?v=jungle-entry-20261202&amp;pokemonPreview=1">
+        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=1">
           <img class="bulbasaur" src="../assets/pokemon/bulbasaur-front-hd.png" width="96" height="96" alt="">
           이상해씨
         </a>
       </li>
       <li>
-        <a class="character" href="./index.html?v=jungle-entry-20261202&amp;pokemonPreview=2">
+        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=2">
           <img src="../assets/pokemon/ivysaur-front-hd.png" width="96" height="96" alt="">
           이상해풀
         </a>
       </li>
       <li>
-        <a class="character" href="./index.html?v=jungle-entry-20261202&amp;pokemonPreview=3">
+        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=3">
           <img src="../assets/pokemon/venusaur-front-hd.png" width="96" height="96" alt="">
           이상해꽃
+        </a>
+      </li>
+      <li>
+        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=4">
+          <img src="../assets/pokemon/charmander-front-hd.png" width="96" height="96" alt="">
+          파이리
+        </a>
+      </li>
+      <li>
+        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=7">
+          <img src="../assets/pokemon/squirtle-front-hd.png" width="96" height="96" alt="">
+          꼬부기
         </a>
       </li>
     </ul>
     <nav aria-label="탐험 메뉴">
       <a href="/portal/games">게임 목록으로</a>
-      <a href="./index.html?v=jungle-entry-20261202">기본 탐험가로 시작</a>
+      <a href="./index.html?v=jungle-starters-20261202">기본 탐험가로 시작</a>
     </nav>
   </main>
 </body>

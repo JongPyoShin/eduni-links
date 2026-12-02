@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js';
-import { createPokemonPreview } from './pokemon_preview.js?v=rigged-20261202-hd';
+import { createPokemonPreview } from './pokemon_preview.js?v=rigged-20261202-starters';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 
@@ -312,7 +312,7 @@ function createFeedbackEffects(scene, isReducedMotion) {
 
 export function createScene(canvas, world, { quality = 'standard', pokemonPreviewId } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  const smallerPokemon = pokemonPreviewId === '1' || pokemonPreviewId === '2';
+  const smallerPokemon = ['1', '2', '4', '7'].includes(pokemonPreviewId);
   const maxPixelRatio = Math.min(devicePixelRatio || 1, quality === 'tablet' && !smallerPokemon ? 1 : 1.5);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.info.autoReset = false;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const heights = { '1': 1.52, '2': 1.78, '3': 1.95 };
+const heights = { '1': 1.52, '2': 1.78, '3': 1.95, '4': 1.66, '7': 1.52 };
 
 function release(model) {
   const resources = new Set();
@@ -18,6 +18,7 @@ function release(model) {
 
 export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
   if (!Object.hasOwn(heights, id)) return null;
+  const biped = id === '4' || id === '7';
   const holder = new THREE.Group();
   const clips = {};
   const joints = [];
@@ -51,19 +52,32 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
       }
       if (part.isBone) parts[part.name.replace(/_\d+$/, '')] = part;
     });
-    const head = parts.Head, hips = parts.Hips;
-    if (head && hips) {
-      const direction = head.getWorldPosition(new THREE.Vector3()).sub(hips.getWorldPosition(new THREE.Vector3()));
+    const head = parts.Head;
+    const pelvis = parts.Hips || parts.Waist;
+    const rear = biped ? parts.Tail1 : pelvis;
+    if (head && rear) {
+      const direction = head.getWorldPosition(new THREE.Vector3()).sub(rear.getWorldPosition(new THREE.Vector3()));
       model.rotation.y -= Math.atan2(direction.x, direction.z);
       model.updateMatrixWorld(true);
     }
-    // The two larger forms have a rig but no locomotion clips.
+    if (biped && pelvis) {
+      const center = pelvis.getWorldPosition(new THREE.Vector3());
+      model.position.x -= center.x;
+      model.position.z -= center.z;
+      model.updateMatrixWorld(true);
+    }
+    // The models without locomotion clips use their original skeletons.
     if (!clips.walk) {
       for (const [name, sign] of Object.entries({ LArm: 1, RArm: -1, LThigh: -1, RThigh: 1, Head: 0 })) {
         const part = parts[name];
         if (!part) continue;
         const inverse = part.getWorldQuaternion(new THREE.Quaternion()).invert();
-        joints.push({ part, sign, rest: part.quaternion.clone(), axis: new THREE.Vector3(1,0,0).applyQuaternion(inverse) });
+        joints.push({ part, sign, rest: part.quaternion.clone(), axis: new THREE.Vector3(1, 0, 0).applyQuaternion(inverse) });
+      }
+      if (biped && parts.Tail1) {
+        const part = parts.Tail1;
+        const inverse = part.getWorldQuaternion(new THREE.Quaternion()).invert();
+        joints.push({ part, rest: part.quaternion.clone(), axis: new THREE.Vector3(0, 1, 0).applyQuaternion(inverse) });
       }
     }
     state.status = 'ready';
@@ -87,7 +101,9 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
       const gait = !reduced && walking ? Math.sin(phase) : 0;
       const nod = !reduced && reaction > 0 ? Math.sin(reaction / .65 * Math.PI) : 0;
       for (const { part, sign, rest, axis } of joints) {
-        const angle = sign ? gait * .26 * sign : nod * .22 + (reduced ? 0 : .03 * Math.sin(phase));
+        const angle = part.name.startsWith('Tail1')
+          ? -.22 * gait + .14 * nod
+          : sign ? gait * .26 * sign : nod * .22 + (reduced ? 0 : .03 * Math.sin(phase));
         part.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, angle));
       }
       holder.position.copy(actorRoot.position);

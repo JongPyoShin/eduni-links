@@ -5,7 +5,7 @@ import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=field-story-20261202';
 import { createCamera } from './camera.js?v=progression-20261015';
-import { createScene } from './scene.js?v=rigged-20261202';
+import { createScene } from './scene.js?v=rigged-20261202-hd';
 import { createUI } from './ui.js?v=progression-20261015';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=field-clues-20261202';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=field-clues-20261202';

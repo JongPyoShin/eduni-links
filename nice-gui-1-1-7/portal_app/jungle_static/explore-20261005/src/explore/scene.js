@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js';
-import { createPokemonPreview } from './pokemon_preview.js?v=rigged-20261202';
+import { createPokemonPreview } from './pokemon_preview.js?v=rigged-20261202-hd';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 
@@ -312,7 +312,8 @@ function createFeedbackEffects(scene, isReducedMotion) {
 
 export function createScene(canvas, world, { quality = 'standard', pokemonPreviewId } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'tablet' ? 1 : 1.5));
+  const smallerPokemon = pokemonPreviewId === '1' || pokemonPreviewId === '2';
+  const maxPixelRatio = Math.min(devicePixelRatio || 1, quality === 'tablet' && !smallerPokemon ? 1 : 1.5);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.info.autoReset = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -380,7 +381,10 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
   createMeadowPlants(scene, world, grass);
   if (world.region.id === 'river-meadow') createLandmarkDetails(scene, world); else createMapLandmarks(scene, world);
   const actor = createActor(); scene.add(actor.root);
-  const pokemonPreview = createPokemonPreview(pokemonPreviewId, scene, actor.root);
+  const pokemonPreview = createPokemonPreview(
+    pokemonPreviewId, scene, actor.root,
+    smallerPokemon ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1,
+  );
   const birdData = world.region.bird;
   const perchY = (world.sampleSurface(birdData.x,birdData.z)?.height||0) + 1.45;
   const bird = new THREE.Group(); bird.position.set(birdData.x,perchY,birdData.z); scene.add(bird);
@@ -469,7 +473,13 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
       halo.visible=near; halo.scale.setScalar(1+Math.sin(time*3)*.09); halo.material.color.setHex(captured?0xb9e49a:0xffeea0);
       if(waterLines) waterLines.position.x=Math.sin(time*.35)*.15;
     },
-    resize(w,h) { renderer.setSize(w,h,false); },
+    resize(w,h) {
+      // Limit the sharper tablet pass to one million pixels, with native CSS resolution as the floor.
+      const ratio = quality === 'tablet' && smallerPokemon
+        ? Math.min(maxPixelRatio, Math.max(1, Math.sqrt(1_000_000 / (w * h))))
+        : maxPixelRatio;
+      renderer.setDrawingBufferSize(w, h, ratio);
+    },
     render(camera) {
       // Keep shadow and main passes together in each frame's QA render totals.
       renderer.info.reset();

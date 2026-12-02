@@ -11,6 +11,7 @@ on:
       - release/jungle-pokemon-preview-20261202
       - release/jungle-pokemon-entry-20261202
       - release/jungle-animation-20261202
+      - release/jungle-hd-20261202
     paths:
       - 'nice-gui-1-1-7/Dockerfile'
       - 'nice-gui-1-1-7/requirements.lock.txt'

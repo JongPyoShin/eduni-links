@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const heights = { '1': 1.03, '2': 1.48, '3': 1.95 };
+const heights = { '1': 1.52, '2': 1.78, '3': 1.95 };
 
 function release(model) {
   const resources = new Set();
@@ -16,7 +16,7 @@ function release(model) {
   for (const resource of resources) resource.dispose();
 }
 
-export function createPokemonPreview(id, scene, actorRoot) {
+export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
   if (!Object.hasOwn(heights, id)) return null;
   const holder = new THREE.Group();
   const clips = {};
@@ -43,7 +43,12 @@ export function createPokemonPreview(id, scene, actorRoot) {
     model.updateMatrixWorld(true);
     const parts = {};
     model.traverse(part => {
-      if (part.isMesh) part.castShadow = true;
+      if (part.isMesh) {
+        part.castShadow = true;
+        for (const material of [].concat(part.material || [])) {
+          if (material.map && anisotropy > 1) material.map.anisotropy = anisotropy;
+        }
+      }
       if (part.isBone) parts[part.name.replace(/_\d+$/, '')] = part;
     });
     const head = parts.Head, hips = parts.Hips;

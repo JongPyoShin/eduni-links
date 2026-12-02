@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js';
-import { createPokemonPreview } from './pokemon_preview.js?v=jungle-evolution-20261202';
+import { createPokemonPreview } from './pokemon_preview.js?v=jungle-30-game-20261202';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 

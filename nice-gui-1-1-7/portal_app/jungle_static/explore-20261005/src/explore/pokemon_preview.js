@@ -17,8 +17,8 @@ function release(model) {
 }
 
 export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
-  if (!Object.hasOwn(heights, id)) return null;
-  const biped = Number(id) >= 4;
+  if (!/^\d+$/.test(id || '')) return null;
+  const biped = ['4', '5', '6', '7', '8', '9'].includes(id);
   const holder = new THREE.Group();
   const clips = {};
   const joints = [];
@@ -33,14 +33,28 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
     model = gltf.scene;
     holder.add(model);
     mixer = new THREE.AnimationMixer(model);
-    for (const [key, suffix] of Object.entries({ idle: 'idle', walk: 'walk', observe: 'fight_b' })) {
-      const clip = gltf.animations.find(animation => animation.name.endsWith(suffix));
+    for (const [key, suffix, pattern] of [
+      ['idle', 'idle', /defaultwait\d*(?:_loop)?$/i],
+      ['walk', 'walk', /walk\d*(?:_loop)?$/i],
+      ['observe', 'fight_b', /battlewait\d*(?:_loop)?$/i],
+    ]) {
+      const clip = gltf.animations.find(animation => animation.name.endsWith(suffix))
+        || gltf.animations.find(animation => pattern.test(animation.name));
       if (clip) clips[key] = mixer.clipAction(clip);
     }
     if (clips.idle) { active = clips.idle; active.play(); mixer.update(0); }
     model.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(model, true);
-    const scale = heights[id] / (bounds.max.y - bounds.min.y);
+    const size = bounds.getSize(new THREE.Vector3());
+    if (!Number.isFinite(size.y) || size.y <= 0) {
+      holder.remove(model);
+      release(model);
+      model = null;
+      state.status = 'fallback';
+      settle(false);
+      return;
+    }
+    const scale = (heights[id] || 1.7) / Math.max(size.y, size.x / 1.3, size.z / 1.3);
     model.scale.multiplyScalar(scale);
     model.position.y -= bounds.min.y * scale;
     model.updateMatrixWorld(true);

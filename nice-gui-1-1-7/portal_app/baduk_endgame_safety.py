@@ -42,6 +42,7 @@ _PASS_NEW = "function passTurn(source='human',messageOverride=null){if(gameOver|
 
 _SCHEDULE_OLD = "const move=aiPickMove(board,previousPosition);aiThinking=false;if(!move){passTurn('ai');return}playMove(move.row,move.col,WHITE,'ai',move)"
 _SCHEDULE_NEW = """const endgame=assessAiEndgame(board);aiThinking=false;
+if(consecutivePasses===1 && board.some(row=>row.includes(WHITE)) && !board.some(row=>row.includes(BLACK))){passTurn('ai');return}
 if(endgame?.resign){finishAiResignation();return}
 const move=aiPickMove(board,previousPosition);
 if(!move){passTurn('ai','AI가 둘 수 있는 자리가 없어 패스했어요.');return}

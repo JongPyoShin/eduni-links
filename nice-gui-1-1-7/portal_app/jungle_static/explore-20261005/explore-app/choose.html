@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173f35">
+  <title>캐릭터 선택 · 정글 새탐험</title>
+  <link rel="manifest" href="./manifest.json">
+  <script type="module" src="./pwa.js?v=character-choice-20261202"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      align-items: center;
+      min-height: 100svh;
+      margin: 0;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      background: radial-gradient(ellipse at top, #38694d, #173f35 78%);
+      color: #fffdf0;
+      font: 1rem/1.45 system-ui, sans-serif;
+    }
+    main { width: min(100%, 39rem); margin-inline: auto; }
+    header { text-align: center; }
+    header p { margin: 0; color: #d5eed6; font-weight: 700; }
+    h1 { margin: .18rem 0 clamp(.8rem, 3vmin, 1.5rem); font-size: clamp(1.35rem, 5vmin, 2.2rem); }
+    .characters {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(.4rem, 2vmin, 1rem);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    a { touch-action: manipulation; }
+    a:focus-visible { outline: 3px solid #ffe082; outline-offset: 3px; }
+    .character {
+      display: grid;
+      justify-items: center;
+      gap: .3rem;
+      padding: .45rem .2rem .65rem;
+      border: 2px solid #accc95;
+      border-radius: clamp(.6rem, 3vmin, 1.1rem);
+      background: #fbf8e8;
+      color: #173f35;
+      text-align: center;
+      text-decoration: none;
+      font-weight: 800;
+      box-shadow: 0 4px 0 #0c2d25;
+    }
+    .character:hover { background: #e8f3d7; border-color: #d2e8a9; }
+    .character img {
+      display: block;
+      width: min(100%, clamp(4rem, 26vmin, 8rem));
+      height: auto;
+      image-rendering: pixelated;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .25rem .75rem;
+      margin-top: clamp(.55rem, 3vmin, 1.25rem);
+    }
+    nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      border-radius: .5rem;
+      padding: .25rem .6rem;
+      color: inherit;
+      font-size: .9rem;
+      text-underline-offset: .2em;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p>정글 새탐험</p>
+      <h1>캐릭터를 골라요</h1>
+    </header>
+    <ul class="characters">
+      <li>
+        <a class="character" href="./index.html?pokemonPreview=1">
+          <img src="../assets/pokemon/bulbasaur-front.png" width="96" height="96" alt="">
+          이상해씨
+        </a>
+      </li>
+      <li>
+        <a class="character" href="./index.html?pokemonPreview=2">
+          <img src="../assets/pokemon/ivysaur-front.png" width="96" height="96" alt="">
+          이상해풀
+        </a>
+      </li>
+      <li>
+        <a class="character" href="./index.html?pokemonPreview=3">
+          <img src="../assets/pokemon/venusaur-front.png" width="96" height="96" alt="">
+          이상해꽃
+        </a>
+      </li>
+    </ul>
+    <nav aria-label="탐험 메뉴">
+      <a href="/portal/games">게임 목록으로</a>
+      <a href="./index.html">기본 탐험가로 시작</a>
+    </nav>
+  </main>
+</body>
+</html>

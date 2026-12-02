@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eduni-explore-app-shell-v5';
+const CACHE_NAME = 'eduni-explore-app-shell-v6';
 const CACHE_PREFIX = 'eduni-explore-app-shell-';
 const APP_SCOPE = new URL(self.registration.scope);
 const OFFLINE_PAGE = new URL('offline.html', APP_SCOPE);
@@ -19,9 +19,8 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== APP_SCOPE.origin) return;
-  const appIndex = new URL('index.html', APP_SCOPE);
   const offlineFallback = () => caches.open(CACHE_NAME).then(cache => cache.match(OFFLINE_PAGE.href)).then(response => response || Response.error());
-  if (request.mode === 'navigate' && url.pathname === appIndex.pathname) {
+  if (request.mode === 'navigate' && ['index.html', 'choose.html'].some(page => url.pathname === new URL(page, APP_SCOPE).pathname)) {
     event.respondWith(fetch(request).then(response => response.ok ? response : offlineFallback()).catch(offlineFallback));
     return;
   }

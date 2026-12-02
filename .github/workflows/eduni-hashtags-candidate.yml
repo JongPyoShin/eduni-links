@@ -3,8 +3,7 @@ name: Build EDUNI portal candidate
 on:
   push:
     branches:
-      - release/reading-hashtags-20261201
-      - fix/baduk-endgame-ui-20261202
+      - release/reading-tag-chips-20261202
     paths:
       - 'nice-gui-1-1-7/Dockerfile'
       - 'nice-gui-1-1-7/requirements.lock.txt'
@@ -46,3 +45,4 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
+

@@ -15,12 +15,19 @@ _HELPERS = """function assessAiEndgame(source){
   const neutral=total-occupied-score.blackTerritory-score.whiteTerritory;
   if(occupied<total*.55||!score.blackStones||!score.whiteStones)return null;
   const seen=new Set();
-  let blackAtRisk=0, whiteAtari=false;
+  let blackAtRisk=0, whiteAtari=false, onlyIndependentEyes=true;
   for(let row=0;row<boardSize;row++)for(let col=0;col<boardSize;col++){
     const color=source[row][col];
     if(color===EMPTY||seen.has(row*boardSize+col))continue;
     const group=groupAt(source,row,col);
     for(const [r,c] of group.stones)seen.add(r*boardSize+c);
+    // A chain with two separate one-point eyes survives even with just two liberties.
+    if(onlyIndependentEyes){
+      const chain=new Set(group.stones.map(([r,c])=>r*boardSize+c));
+      const allEyes=group.liberties.length>=2 && group.liberties.every(([r,c])=>
+        DIRS.every(([dr,dc])=>!inside(r+dr,c+dc)||chain.has((r+dr)*boardSize+c+dc)));
+      if(!allEyes)onlyIndependentEyes=false;
+    }
     if(color===BLACK&&group.liberties.length<=3)blackAtRisk+=group.stones.length;
     if(color===WHITE&&group.liberties.length===1)whiteAtari=true;
   }
@@ -28,7 +35,7 @@ _HELPERS = """function assessAiEndgame(source){
   // Neutral points and vulnerable black stones can still swing the result.
   const resign=deficit-neutral-3*blackAtRisk>=Math.ceil(total*.22);
   const settled=neutral===0&&blackAtRisk===0&&!whiteAtari;
-  return {resign,settled};
+  return {resign,settled,onlyIndependentEyes};
 }
 function finishAiResignation(){
   clearCoach();invalidateAi('ai-resign');undoHistory=[];updateUndoButton();gameOver=true;
@@ -43,6 +50,7 @@ _PASS_NEW = "function passTurn(source='human',messageOverride=null){if(gameOver|
 _SCHEDULE_OLD = "const move=aiPickMove(board,previousPosition);aiThinking=false;if(!move){passTurn('ai');return}playMove(move.row,move.col,WHITE,'ai',move)"
 _SCHEDULE_NEW = """const endgame=assessAiEndgame(board);aiThinking=false;
 if(consecutivePasses===1 && board.some(row=>row.includes(WHITE)) && !board.some(row=>row.includes(BLACK))){passTurn('ai');return}
+if(endgame?.onlyIndependentEyes&&consecutivePasses===1){passTurn('ai');return}
 if(endgame?.resign){finishAiResignation();return}
 const move=aiPickMove(board,previousPosition);
 if(!move){passTurn('ai','AI가 둘 수 있는 자리가 없어 패스했어요.');return}

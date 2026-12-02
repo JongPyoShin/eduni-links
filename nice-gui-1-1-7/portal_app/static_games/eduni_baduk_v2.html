@@ -20,6 +20,40 @@
     .side-card .button-grid{grid-row:1;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}
     .side-card .coach-card{grid-row:2;grid-column:1/-1}
     button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #126552;outline-offset:2px}
+
+    #mobileMenu {display:none}
+    #gameTools {width:min(24rem,94vw);max-height:90dvh;border:0;border-radius:16px;padding:16px;color:var(--ink)}
+    #gameTools::backdrop {background:#17202a88}
+    #gameTools[open] {display:grid;gap:10px}
+    #gameTools header {display:flex;align-items:center;justify-content:space-between}
+    #gameTools .button-grid {grid-template-columns:repeat(3,1fr)}
+    .tool-symbol {display:block;font-size:22px}
+    @media(max-width:1024px),(pointer:coarse) {
+      body {min-height:0}
+      .shell {height:100dvh;width:100%;max-width:none;padding:4px max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));display:flex;flex-direction:column}
+      .topbar {align-items:center;gap:8px;margin:0 0 3px}
+      .title-wrap {flex:1}.title-wrap h1 {font-size:20px}.title-wrap p {display:none}
+      #mobileMenu {display:block;width:44px;height:44px;font-size:24px;padding:0}
+      .game-grid {flex:1;min-height:0;display:flex;align-items:stretch}
+      .board-card {flex:1;min-width:0;padding:0;border:0;background:transparent;box-shadow:none;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto}
+      .board-card .turn-box {margin:0;padding:4px 10px}.turn-box strong {font-size:16px}.turn-box span {margin:0}
+      .board-wrap {container-type:size;width:100%;height:100%;aspect-ratio:auto;background:transparent}
+      #board {width:min(100cqw,100cqh);height:min(100cqw,100cqh);border-radius:8px;min-width:0;min-height:0}
+      .status-strip {margin:0;gap:4px}.stat {min-height:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:3px}
+      .board-card .message,.board-card .result {margin:2px 0 0;padding:4px 8px;font-size:13px}
+      .side-card {display:contents}
+      .coach-card.active {position:fixed;bottom:max(4px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96vw,440px);z-index:4;max-height:65dvh;overflow:auto}
+      .coach-card .mini-wrap {display:none}
+      @media(orientation:landscape) {
+        .shell {display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,26%);grid-template-rows:auto 1fr;gap:4px}
+        .game-grid,.board-card {display:contents}
+        .topbar {grid-column:2;grid-row:1}
+        .board-wrap {grid-column:1;grid-row:1/3}
+        .shell {grid-template-rows:auto auto auto auto auto 1fr}
+        .board-wrap {grid-row:1/-1}
+        .board-card .turn-box,.status-strip,.board-card .message,.board-card .result {grid-column:2}
+      }
+    }
   </style>
 </head>
 <body>
@@ -66,7 +100,7 @@ function analyzeMove(source,row,col,color,koState=null){const result=tryMove(sou
 let board=createBoard(),currentPlayer=BLACK,previousPosition=null,captures={[BLACK]:0,[WHITE]:0},moveCount=0,consecutivePasses=0,lastMove=null,gameOver=false,aiThinking=false,mode='ai',messageTimer=null,preview=null,coachView=null;
 function playerName(c){return c===BLACK?'흑':'백'}function setMessage(text,type=''){if(messageTimer)clearTimeout(messageTimer);messageEl.textContent=text;messageEl.className=`message ${type}`.trim();if(type==='error')messageTimer=setTimeout(()=>{if(!gameOver)setMessage('다른 빈 교차점에 놓아 보세요.')},1600)}function coachEnabled(){return coachEnabledEl.checked}
 function updateHud(){blackCapturedEl.textContent=captures[BLACK];whiteCapturedEl.textContent=captures[WHITE];moveCountEl.textContent=moveCount;modeText.textContent=mode==='ai'?`AI와 두기 · 나는 흑 · ${profile().name}`:`둘이 두기 · ${profile().name}`;turnText.textContent=gameOver?'대국 종료':aiThinking?'AI 생각 중':`${playerName(currentPlayer)} 차례`;const disabled=gameOver||aiThinking;passButton.disabled=disabled;resignButton.disabled=disabled;confirmMoveButton.disabled=disabled||!preview?.analysis?.legal}
-function resizeCanvas(){const size=Math.max(260,Math.floor(canvas.getBoundingClientRect().width)),ratio=Math.max(1,window.devicePixelRatio||1);canvas.width=Math.floor(size*ratio);canvas.height=Math.floor(size*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);canvas._cssSize=size;render()}function boardMetrics(){const size=canvas._cssSize||canvas.getBoundingClientRect().width,pad=Math.max(boardSize>=19?18:22,size*(boardSize>=19?.055:.075)),step=(size-pad*2)/(boardSize-1);return{size,pad,step}}
+function resizeCanvas(){const size=Math.max(1,Math.floor(canvas.getBoundingClientRect().width)),ratio=Math.max(1,window.devicePixelRatio||1);canvas.width=Math.floor(size*ratio);canvas.height=Math.floor(size*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);canvas._cssSize=size;render()}function boardMetrics(){const size=canvas._cssSize||canvas.getBoundingClientRect().width,pad=Math.max(boardSize>=19?18:22,size*(boardSize>=19?.055:.075)),step=(size-pad*2)/(boardSize-1);return{size,pad,step}}
 function drawStone(target,x,y,r,color,alpha=1){target.save();target.globalAlpha=alpha;const g=target.createRadialGradient(x-r*.35,y-r*.35,r*.15,x,y,r);if(color===BLACK){g.addColorStop(0,'#555');g.addColorStop(.45,'#1d1d1d');g.addColorStop(1,'#050505')}else{g.addColorStop(0,'#fff');g.addColorStop(.65,'#f4f4f4');g.addColorStop(1,'#cfcfcf')}target.fillStyle=g;target.beginPath();target.arc(x,y,r,0,Math.PI*2);target.fill();target.strokeStyle=color===BLACK?'#000':'#999';target.lineWidth=1;target.stroke();target.restore()}
 function render(){const{size,pad,step}=boardMetrics();ctx.clearRect(0,0,size,size);ctx.fillStyle='#d7a85d';ctx.fillRect(0,0,size,size);const grad=ctx.createLinearGradient(0,0,size,size);grad.addColorStop(0,'rgba(255,255,255,.12)');grad.addColorStop(1,'rgba(86,48,12,.08)');ctx.fillStyle=grad;ctx.fillRect(0,0,size,size);ctx.strokeStyle='#4b3218';ctx.lineWidth=Math.max(1,size/520);for(let i=0;i<boardSize;i++){const p=pad+i*step;ctx.beginPath();ctx.moveTo(pad,p);ctx.lineTo(size-pad,p);ctx.stroke();ctx.beginPath();ctx.moveTo(p,pad);ctx.lineTo(p,size-pad);ctx.stroke()}ctx.fillStyle='#3e2915';for(const[r,c]of starPoints){ctx.beginPath();ctx.arc(pad+c*step,pad+r*step,Math.max(boardSize===19?2:2.5,step*.06),0,Math.PI*2);ctx.fill()}const radius=step*(boardSize===19?.45:.42);for(let r=0;r<boardSize;r++)for(let c=0;c<boardSize;c++)if(board[r][c])drawStone(ctx,pad+c*step,pad+r*step,radius,board[r][c]);if(lastMove){const x=pad+lastMove.col*step,y=pad+lastMove.row*step;ctx.strokeStyle=lastMove.color===BLACK?'#f8e66b':'#d23a2e';ctx.lineWidth=Math.max(2,step*.05);ctx.beginPath();ctx.arc(x,y,radius*.34,0,Math.PI*2);ctx.stroke()}if(coachEnabled()&&coachView){const a=coachView.analysis||coachView,cand=a.visual?.candidate;if(cand&&inside(cand[0],cand[1])){const y=pad+cand[0]*step,x=pad+cand[1]*step;if(a.legal!==false)drawStone(ctx,x,y,radius,coachView.color||currentPlayer,.45);ctx.strokeStyle='#ffd54a';ctx.lineWidth=Math.max(2.5,step*.09);ctx.beginPath();ctx.arc(x,y,radius*.6,0,Math.PI*2);ctx.stroke();if(a.legal===false){ctx.strokeStyle='#b42318';ctx.beginPath();ctx.moveTo(x-radius*.5,y-radius*.5);ctx.lineTo(x+radius*.5,y+radius*.5);ctx.moveTo(x+radius*.5,y-radius*.5);ctx.lineTo(x-radius*.5,y+radius*.5);ctx.stroke()}}for(const[r,c]of a.visual?.liberties||[]){ctx.fillStyle='#20a464';ctx.beginPath();ctx.arc(pad+c*step,pad+r*step,Math.max(3,step*.1),0,Math.PI*2);ctx.fill()}for(const[r,c]of a.visual?.captured||[]){const x=pad+c*step,y=pad+r*step;ctx.strokeStyle='#cf2d22';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-step*.2,y-step*.2);ctx.lineTo(x+step*.2,y+step*.2);ctx.moveTo(x+step*.2,y-step*.2);ctx.lineTo(x-step*.2,y+step*.2);ctx.stroke()}for(const[r,c]of a.visual?.atari||[]){ctx.strokeStyle='#ef7f1a';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(pad+c*step,pad+r*step,radius*.72,0,Math.PI*2);ctx.stroke()}}}
 function pointFromEvent(e){const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top,{pad,step}=boardMetrics(),col=Math.round((x-pad)/step),row=Math.round((y-pad)/step);if(!inside(row,col))return null;const px=pad+col*step,py=pad+row*step;if(Math.hypot(x-px,y-py)>step*.52)return null;return{row,col}}
@@ -81,6 +115,55 @@ canvas.addEventListener('pointerup',e=>{if(gameOver||aiThinking||(mode==='ai'&&c
 window.EDUNIBadukEngine={EMPTY,BLACK,WHITE,LEVELS,get SIZE(){return boardSize},get KOMI(){return komi},get LEVEL_ID(){return levelId},get LEVEL(){return profile()},createBoard,cloneBoard,boardKey,groupAt,tryMove,legalMoves,scoreBoard,aiPickMove,analyzeMove,getState:()=>({board:cloneBoard(board),boardSize,levelId,currentPlayer,previousPosition,captures:{...captures},moveCount,gameOver,aiThinking,mode}),setLevel:id=>{if(!LEVELS[id])return false;levelSelect.value=id;applyLevel(id);resetGame();return true}};
 function confirmRestart(){return gameOver||!moveCount||window.confirm('진행 중인 판을 끝내고 새 대국을 시작할까요?')}
 mode=modeSelect.value;applyLevel(levelSelect.value);resizeCanvas();resetGame();
+})();
+</script>
+
+<script>
+(() => {
+  const compact = matchMedia('(max-width:1024px),(pointer:coarse)');
+  const sidebar = document.querySelector('.side-card');
+  const dialog = document.createElement('dialog');
+  dialog.id = 'gameTools';
+  dialog.setAttribute('aria-label','대국 메뉴');
+  dialog.innerHTML = '<header><strong>대국 메뉴</strong><button class="btn" aria-label="메뉴 닫기">닫기</button></header>';
+  document.body.append(dialog);
+  const menu = document.createElement('button');
+  menu.id = 'mobileMenu'; menu.className = 'btn'; menu.textContent = '☰';
+  menu.setAttribute('aria-label','대국 메뉴 열기'); menu.setAttribute('aria-haspopup','dialog');
+  document.querySelector('.topbar').append(menu);
+  menu.onclick = () => dialog.showModal();
+  dialog.querySelector('button').onclick = () => dialog.close();
+  const slots = [];
+  const icons = {newGame:'＋',pass:'↷',resign:'⚑',undo:'↶',hint:'?',rulesHelp:'ⓘ'};
+  function layout() {
+    if (compact.matches) {
+      for (const el of [...sidebar.children]) {
+        if (el.id === 'coachCard') continue;
+        const slot = document.createComment('game tool');
+        el.before(slot); slots.push([slot,el]); dialog.append(el);
+      }
+      for (const btn of dialog.querySelectorAll('.button-grid button')) {
+        if (btn.querySelector('.tool-symbol')) continue;
+        const symbol = document.createElement('span');
+        symbol.className='tool-symbol';symbol.setAttribute('aria-hidden','true');
+        symbol.textContent=icons[btn.id] || '•'; btn.prepend(symbol);
+      }
+    } else {
+      if(dialog.open) dialog.close();
+      for(const [slot,el] of slots.splice(0)) slot.replaceWith(el);
+      dialog.querySelectorAll('.tool-symbol').forEach(el=>el.remove());
+      sidebar.querySelectorAll('.tool-symbol').forEach(el=>el.remove());
+    }
+  }
+  dialog.addEventListener('click', e => {
+    const btn = e.target.closest('.button-grid button');
+    if (btn && btn.id !== 'rulesHelp' && dialog.open) dialog.close();
+  });
+  const coach=document.querySelector('#coachCard');
+  const dismiss=document.createElement('button');dismiss.className='btn';dismiss.textContent='설명 닫기';
+  dismiss.onclick=()=>coach.classList.remove('active');coach.append(dismiss);
+  layout();compact.addEventListener('change',layout);
+  new ResizeObserver(()=>window.dispatchEvent(new Event('resize'))).observe(document.querySelector('#board'));
 })();
 </script>
 </body></html>

@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { deriveFieldStory, FIELD_STORY } from '../portal_app/jungle_static/explore-20261005/src/explore/field_story.js';
+import { deriveProgression } from '../portal_app/jungle_static/explore-20261005/src/explore/progression.js';
+import { MAP_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/map_content.js';
+import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
+import { getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
+import { createInput } from '../portal_app/jungle_static/explore-20261005/src/explore/input.js';
+
+const fresh = () => ({
+  maps: MAP_IDS.map(id => ({ id, animalCaptured: false, visitedIds: [], discoveryCount: 0 })),
+  journal: { version: 1, mapStamps: [], photoIds: [] },
+  collected: {},
+});
+const progress = save => deriveFieldStory(deriveProgression(save.maps, save.journal), save.collected);
+
+test('all six cards point to existing playable targets in their own region', () => {
+  assert.deepEqual(FIELD_STORY.map(card => card.mapId), MAP_IDS);
+  assert.equal(new Set(FIELD_STORY.map(card => card.report)).size, 6);
+  for (const { mapId, kind, target } of FIELD_STORY) {
+    const region = MAPS[mapId].region;
+    if (kind === 'discovery') assert.ok(region.landmarks[target], target);
+    else if (kind === 'animal') assert.equal(region.bird.id, target);
+    else assert.ok(getLearningBirds(region).some(bird => bird.id === target), target);
+  }
+});
+
+test('old records work out of order without replay, writes or duplicate rewards', () => {
+  const save = fresh();
+  assert.equal(progress(save).next.mapId, 'river-meadow');
+  save.maps[5].visitedIds = ['windChime'];
+  assert.equal(progress(save).count, 1);
+  assert.equal(progress(save).next.mapId, 'river-meadow');
+  save.maps[0].visitedIds = ['riverTracks'];
+  save.maps[1].animalCaptured = true;
+  assert.equal(deriveProgression(save.maps, save.journal).cameraOwned, true);
+  assert.equal(progress(save).next.mapId, 'waterfall');
+  save.journal.photoIds = ['egret'];
+  save.maps[3].visitedIds = ['glowTrail'];
+  save.collected.woodpecker = { observedCount: 3 };
+  const before = structuredClone(save);
+  const ending = progress(save);
+  assert.equal(ending.count, 6);
+  assert.equal(ending.next, null);
+  assert.deepEqual(ending.cards.map(card => card.mapId), MAP_IDS);
+  assert.deepEqual(progress(save), ending);
+  assert.deepEqual(save, before);
+});
+
+test('other landmarks, map stamps, a picture of a different bird and a review do not substitute', () => {
+  const save = fresh();
+  save.maps[0].visitedIds = ['lookout'];
+  save.maps[2].animalCaptured = true;
+  save.maps[3].visitedIds = ['echoCrystal'];
+  save.maps[5].visitedIds = ['windRibbon'];
+  save.journal.mapStamps = MAP_IDS.slice();
+  save.journal.photoIds = ['mandarin', 'woodpecker'];
+  save.collected.egret = { observedCount: 1 };
+  save.collected.woodpecker = { observedCount: 0, reviewCount: 1 };
+  assert.equal(progress(save).count, 0);
+});
+
+test('standard Y opens once, waits for neutral on reconnect and never advances a modal', () => {
+  const events = [];
+  const pad = { index: 0, connected: true, mapping: 'standard', axes: [0, 0], buttons: [] };
+  const input = createInput({ gamepadProvider: () => [pad], onStory: () => events.push('story'),
+    onInteract: modal => events.push(modal ? 'confirm' : 'interact'), onClose: () => events.push('close') });
+  const frame = (buttons, modal = false) => {
+    pad.buttons = Array.from({ length: 16 }, (_, index) => ({ pressed: buttons.includes(index) }));
+    input.pollGamepad({ modal });
+  };
+  frame([3]); frame([3]); frame([]); frame([3]); frame([3]);
+  frame([0, 3], true); frame([0], true); frame([], true); frame([3], true);
+  frame([], true); frame([0], true); frame([], true); frame([1], true);
+  frame([3]); frame([]); frame([0, 3]); frame([]);
+  pad.connected = false; frame([]);
+  pad.connected = true; frame([3]); frame([]); frame([3]);
+  assert.deepEqual(events, ['story', 'confirm', 'close', 'interact', 'story']);
+  pad.mapping = ''; frame([]); frame([3]);
+  assert.equal(events.length, 5);
+  input.dispose();
+});

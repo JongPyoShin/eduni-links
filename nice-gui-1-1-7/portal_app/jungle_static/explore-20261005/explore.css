@@ -100,8 +100,21 @@ body.tool-mode .controls, body.tool-mode .hint, body.tool-mode #adventure-progre
 #reload { border: none; padding: 13px 22px; border-radius: 15px; background: #426847; color: white; }
 @media (max-width: 600px) { .hud { left: 14px; right: 14px; top: max(14px, env(safe-area-inset-top)); } .place { padding: 10px 13px; max-width: calc(100% - 155px); } .hud-actions { width: 140px; } .avatar-picker { width: 100%; padding: 8px; } h1 { font-size: 19px; } .eyebrow { letter-spacing: .08em; font-size: 9px; } .glass { padding: 10px; font-size: 12px; } .controls { left: 20px; right: 22px; } #toast { top: 126px; } .quick-actions { width: calc(100vw - 28px); } .quick-actions button { font-size: 12px; } .card { padding: 22px 16px 18px; } #panel[data-cards="true"] .card { padding: 22px 12px 18px; } #panel-cards { gap: 6px; } .panel-card { grid-template-columns: 30px minmax(0, 1fr); min-height: 70px; padding: 7px; } .panel-card-title { font-size: 11px; } .panel-card-detail { font-size: 9px; } }
 @media (max-height: 500px) { .eyebrow, .hint { display: none; } .place { padding: 8px 12px; } h1 { margin: 0 0 4px; font-size: 17px; } .controls { bottom: 16px; } #stick { width: 100px; height: 100px; } .stick-thumb { left: 29px; top: 29px; } #interact { width: 72px; height: 72px; } #toast { top: 85px; } }
-#adventure-progress { position: absolute; z-index: 1; top: max(252px, calc(238px + env(safe-area-inset-top))); left: 14px; right: 14px; max-width: 780px; margin: 0 auto; padding: 7px 10px; border: 1px solid #fff9; border-radius: 12px; background: #f7faeddf; box-shadow: 0 4px 14px #123c2314; color: #234e39; text-align: center; font-size: 11px; line-height: 1.4; font-weight: 800; pointer-events: none; }
+#adventure-progress { margin: 7px 0; color: #345842; font-size: 12px; line-height: 1.5; }
 #adventure-progress span { display: block; }
-body.hud-detail-open #adventure-progress { visibility: hidden; }
+#field-story-button { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 9px; width: min(260px, calc(100% - 110px)); min-height: 48px; padding: 6px 10px; border: 1px solid #d6c893; border-radius: 13px; background: #fff7dff5; color: #254836; text-align: left; pointer-events: auto; touch-action: manipulation; box-shadow: 0 3px 10px #253b2624; }
+#field-story-button .radio-icon { font-size: 22px; }
+#field-story-title, #field-story-goal { display: block; line-height: 1.35; word-break: keep-all; }
+#field-story-title { font-size: 12px; color: #546448; }
+#field-story-goal { font-weight: 750; font-size: 14px; }
+#field-album:not([hidden]) { display: flex; gap: 5px; justify-content: center; padding: 0; margin: 10px 0; list-style: none; }
+#field-album li { display: grid; place-items: center; width: 34px; height: 34px; border: 1px dashed #a2ab9b; border-radius: 11px; background: #eef1e8; filter: grayscale(1); }
+#field-album li.earned { filter: none; border: 1px solid #c7a94e; background: #fff0b8; }
+#field-album li[aria-current] { outline: 2px solid #346445; outline-offset: 1px; }
+body.hud-detail-open #field-story-button, body.tool-mode #field-story-button { visibility: hidden; }
+@media (min-width: 610px) and (max-height: 500px) { .quick-actions { top: 58px; width: 260px; } }
 body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, env(safe-area-inset-bottom)) + 100px); }
 @media (max-width: 600px) { body.eduni-jungle #eduni-companion-launch { right: 36px; bottom: calc(max(35px, env(safe-area-inset-bottom)) + 100px); } }
+@media (orientation: landscape) and (max-height: 500px) {
+  body.eduni-jungle #eduni-companion-launch { right: max(114px, calc(100px + env(safe-area-inset-right))); bottom: max(16px, env(safe-area-inset-bottom)); }
+}

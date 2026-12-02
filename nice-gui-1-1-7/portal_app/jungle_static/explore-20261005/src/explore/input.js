@@ -1,10 +1,10 @@
-export function createInput({ stick, interact, onInteract = () => {}, onCodex = () => {}, onClose = () => {}, onNavigate = () => {}, gamepadProvider } = {}) {
+export function createInput({ stick, interact, onInteract = () => {}, onCodex = () => {}, onClose = () => {}, onNavigate = () => {}, onStory = () => {}, gamepadProvider } = {}) {
   const held = new Set();
   const listeners = [];
   let pointerId = null;
   let stickDirection = { x: 0, y: 0 };
   let disposed = false;
-  let gamepadIndex = null, gamepadButtons = { a: false, b: false }, gamepadNavAt = 0;
+  let gamepadIndex = null, gamepadButtons = {}, gamepadNavAt = 0;
   let gamepadNeedsNeutral = false;
   let previousModal = null;
   let companionOpen = false;
@@ -51,9 +51,10 @@ export function createInput({ stick, interact, onInteract = () => {}, onCodex = 
     const pad = gamepadIndex === null ? [...(pads || [])].find(item => item?.connected) : pads?.[gamepadIndex];
     if (!pad?.connected) {
       if (gamepadIndex !== null) gamepadNeedsNeutral = true;
-      gamepadIndex = null; gamepadDirection = { x: 0, y: 0 }; gamepadButtons = { a: false, b: false }; gamepadNavAt = 0;
+      gamepadIndex = null; gamepadDirection = { x: 0, y: 0 }; gamepadButtons = {}; gamepadNavAt = 0;
       return;
     }
+    const newlyConnected = gamepadIndex === null;
     gamepadIndex = pad.index;
     const finiteAxis = value => Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0;
     let x = finiteAxis(pad.axes?.[0]), y = finiteAxis(pad.axes?.[1]);
@@ -64,9 +65,11 @@ export function createInput({ stick, interact, onInteract = () => {}, onCodex = 
     const left = pressed(14), right = pressed(15), up = pressed(12), down = pressed(13);
     if (!x) x = Number(right) - Number(left);
     if (!y) y = Number(down) - Number(up);
-    const a = pressed(0), b = pressed(1), neutral = !a && !b && !left && !right && !up && !down && magnitude <= deadzone;
-    if (!enabled) { gamepadNeedsNeutral = true; gamepadDirection = { x: 0, y: 0 }; gamepadButtons = { a, b }; return; }
-    if (gamepadNeedsNeutral) { if (neutral) gamepadNeedsNeutral = false; gamepadDirection = { x: 0, y: 0 }; gamepadButtons = { a, b }; return; }
+    const a = pressed(0), b = pressed(1), story = pad.mapping === 'standard' && pressed(3);
+    const neutral = !a && !b && !story && !left && !right && !up && !down && magnitude <= deadzone;
+    if (story && newlyConnected) gamepadNeedsNeutral = true;
+    if (!enabled) { gamepadNeedsNeutral = true; gamepadDirection = { x: 0, y: 0 }; gamepadButtons = { a, b, story }; return; }
+    if (gamepadNeedsNeutral) { if (neutral) gamepadNeedsNeutral = false; gamepadDirection = { x: 0, y: 0 }; gamepadButtons = { a, b, story }; return; }
     gamepadDirection = { x, y };
     if (modal) {
       const nav = Math.abs(x) >= Math.abs(y) ? Math.sign(x) : Math.sign(y);
@@ -75,7 +78,8 @@ export function createInput({ stick, interact, onInteract = () => {}, onCodex = 
       if (a && !gamepadButtons.a) onInteract(true);
       if (b && !gamepadButtons.b) onClose();
     } else if (a && !gamepadButtons.a) onInteract(false);
-    gamepadButtons = { a, b };
+    else if (story && !gamepadButtons.story && !a && !b) onStory();
+    gamepadButtons = { a, b, story };
   };
   const releaseGamepad = () => { gamepadNeedsNeutral = true; gamepadDirection = { x: 0, y: 0 }; gamepadNavAt = 0; };
   const movementKeys = new Map([

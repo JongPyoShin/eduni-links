@@ -1,8 +1,8 @@
 import { MAPS, getMap } from './region.js?v=maps-20261011e';
 import { createWorld } from './world.js?v=maps-20261011f';
 import { movePlayer } from './movement.js';
-import { createInput } from './input.js?v=jungle-play-20261015';
-import { createMinimap } from './minimap.js?v=birds-20261011';
+import { createInput } from './input.js?v=field-story-20261202';
+import { createMinimap } from './minimap.js?v=field-story-20261202';
 import { createCamera } from './camera.js?v=progression-20261015';
 import { createScene } from './scene.js?v=jungle-play-20261015';
 import { createUI } from './ui.js?v=progression-20261015';
@@ -17,6 +17,7 @@ import { BIRD_LEARNING_KEY, birdSessionVersion, buildBirdSession, canStartBirdSe
 import { LEARNING_BIRDS } from './bird_learning_content.js?v=learning-20261015';
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=progression-20261015';
 import { Vector3 } from 'three';
+import { deriveFieldStory, FIELD_STORY_TITLE } from './field_story.js?v=field-story-20261202';
 
 const ROUTE_PARAMS = new URLSearchParams(location.search);
 const MAP = getMap(ROUTE_PARAMS.get('map'));
@@ -36,6 +37,10 @@ const loading = document.querySelector('#loading');
 const interact = document.querySelector('#interact');
 const codex = document.querySelector('#codex-button');
 const worldmapButton = document.querySelector('#worldmap-button');
+const storyButton = document.querySelector('#field-story-button');
+const storyHeading = document.querySelector('#field-story-title');
+const storyGoal = document.querySelector('#field-story-goal');
+const storyAlbum = document.querySelector('#field-album');
 const equipmentButton = document.querySelector('#equipment-button');
 const guideButton = document.querySelector('#guide-button');
 const discoveryCount = document.querySelector('#discovery-count');
@@ -107,6 +112,8 @@ function boot() {
   let learningSave = loadedLearning.save;
   let progressionJournal = loadedProgression.save;
   let progression = null;
+  let story, localCard, storyTarget;
+  let storyOpen = false, broadcastPage = null;
   let selectedTargetId = null;
   let guideOpen = false;
   let discoveryPanel = null;
@@ -119,12 +126,14 @@ function boot() {
   let state = legacyMap ? createExploreState(loaded.save) : createMapEncounterState(loaded.save, MAP);
   const ui = createUI(dispatch);
   const input = createInput({ stick: document.querySelector('#stick'), interact,
+    onStory: () => { if (!companionOpen) dispatch({ type: 'OPEN_STORY' }); },
     onInteract: modal => {
       if (companionOpen) return;
+      if (modal === true && toolMode === 'camera') { dispatch({ type: 'PHOTO_SHUTTER' }); return; }
       if (modal === true) document.activeElement?.closest?.('#panel-actions button')?.click();
       else dispatch({type:'INTERACT'});
     },
-    onClose: () => { if (!companionOpen && !document.querySelector('#panel').hidden) dispatch({type:'CLOSE'}); },
+    onClose: () => { if (!companionOpen && (toolMode || !document.querySelector('#panel').hidden)) dispatch({type:'CLOSE'}); },
     onNavigate: direction => {
       if (companionOpen) return;
       const buttons = [...document.querySelectorAll('#panel-actions button:not(:disabled)')];
@@ -170,7 +179,7 @@ function boot() {
     avatarSelect.value = presentation.actor.selectedCharacterId;
     avatarStatus.textContent = `현재 표시: ${characterLabels[presentation.actor.effectiveCharacterId]}`;
   }
-  const isExploring = () => state.mode === 'exploring' && !guideOpen && !discoveryPanel && !learningPanel && !mapPanel && !equipmentPanel && !toolMode && !companionOpen;
+  const isExploring = () => state.mode === 'exploring' && !guideOpen && !discoveryPanel && !learningPanel && !mapPanel && !equipmentPanel && !storyOpen && !toolMode && !companionOpen;
   const syncAvatarControl = () => { setDisabled(avatarSelect, !isExploring()); setDisabled(mapSelect, !isExploring()); };
   const onAvatarFocus = () => { if (isExploring()) clearAvatarInteraction(); };
   function onAvatarChange() {
@@ -199,7 +208,7 @@ function boot() {
   document.title = `${MAP.title} — 초록빛 탐험`;
   document.querySelector('#game').setAttribute('aria-label', MAP.title.endsWith('탐험') ? MAP.title : `${MAP.title} 탐험`);
   canvas.setAttribute('aria-label', `${MAP.title}. 방향키나 조이스틱으로 이동하세요`);
-  document.querySelector('#minimap').setAttribute('aria-label', `탐험 지도: ${MAP.title}, 파란 점은 현재 위치, 갈색 선은 길, 노란 점은 발견 장소, 주황 점은 새`);
+  document.querySelector('#minimap').setAttribute('aria-label', `탐험 지도: ${MAP.title}, 파란 점은 내 위치, 금색 고리는 취재 장소, 갈색 선은 길, 노란 점은 발견 장소, 주황 점은 새`);
   codex.firstChild.textContent = '📖 도감 ';
   document.querySelector('#map-title').textContent = MAP.title;
   document.querySelector('#objective').textContent = MAP.objective;
@@ -224,7 +233,7 @@ function boot() {
       const saved = current ? state.save : map.id === 'river-meadow' ? loadExploreSave(storage).save : loadMapSave(storage, map).save;
       const captured = map.id === 'river-meadow' ? !!saved.captured?.[map.region.bird.id]?.captured : !!saved.captured;
       const discoveryCount = discoveries.visitedIds.length;
-      return { id: map.id, title: map.title, animalName: map.animal.name, discoveryCount,
+      return { id: map.id, title: map.title, animalName: map.animal.name, discoveryCount, visitedIds: discoveries.visitedIds,
         discoveryTotal: discoveryConfig(map.id).ids.length, animalCaptured: captured,
         complete: discoveryCount === discoveryConfig(map.id).ids.length && captured,
         visited: discoveryCount > 0 || captured || !!saved.activeQuiz || (saved.bestScore || 0) > 0, current };
@@ -232,7 +241,18 @@ function boot() {
   }
   function refreshProgression() {
     progression = deriveProgression(readMapProgress(), progressionJournal);
+    refreshStory();
     return progression;
+  }
+  function refreshStory() {
+    const previouslyEarned = localCard?.earned;
+    story = deriveFieldStory(progression, learningSave.collected);
+    localCard = story.cards.find(card => card.mapId === MAP.id);
+    storyTarget = localCard.earned ? null : REGION.landmarks[localCard.target]
+      || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === localCard.target) || REGION.bird;
+    setText(storyHeading, `${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length} ›`);
+    setText(storyGoal, !story.next ? '완성! 방송 시작하기' : localCard.earned ? `${localCard.card} ✓ · 다음 소식 보기` : localCard.goal);
+    if (previouslyEarned === false && localCard.earned) notify(`방송 카드 획득! ${localCard.card}`);
   }
   function persistToolJournal(next) {
     const result = saveProgressionJournal(next, storage);
@@ -384,6 +404,27 @@ function boot() {
     return null;
   }
   function activePanelView() {
+    if (storyOpen) {
+      if (broadcastPage !== null) {
+        const card = story.cards[broadcastPage], last = broadcastPage === story.cards.length - 1;
+        return { icon: card.icon, title: card.card, kicker: `숲의 아침 방송 ON AIR · ${broadcastPage + 1} / ${story.cards.length}`,
+          body: `${broadcastPage === 0 ? '여기는 숲속 방송국! 비가 갠 숲의 소식을 전할게요.\n\n' : ''}${card.report}${last ? '\n\n여섯 소식을 모두 전했어요. 오늘의 숲 특파원은 바로 너야!' : ''}`,
+          actions: [{ label: last ? '자유 탐험으로' : '다음 소식 보기', action: { type: last ? 'CLOSE' : 'BROADCAST_NEXT' }, primary: true },
+            ...(broadcastPage > 0 ? [{ label: '앞 소식 보기', action: { type: 'BROADCAST_PREV' } }] : [])] };
+      }
+      const next = story.next;
+      const cameraLocked = localCard.kind === 'photo' && !progression.cameraOwned && !localCard.earned;
+      const canFrameBird = localCard.kind === 'photo' && storyTarget && progression.cameraOwned && targetDirection(localCard.target).distance <= MAX_PHOTO_DISTANCE;
+      return { icon: localCard.earned ? localCard.icon : '📻', title: next ? localCard.card : '숲의 아침 방송 완성!',
+        kicker: `${FIELD_STORY_TITLE} · 소식 ${story.count} / ${story.cards.length}장`,
+        body: !next ? '비가 갠 숲에서 소식 여섯 장을 모았어. 이제 네 방송을 시작해 봐!'
+          : localCard.earned ? `${localCard.report}\n\n다음 취재 장소는 ${MAPS[next.mapId].title}!`
+          : `${story.count === 0 ? '비가 그쳤어! 숲 특파원이 되어 소식 여섯 장을 모아 줘.\n\n' : ''}${localCard.lead}\n${cameraLocked ? '먼저 캠프에서 파랑새를 관찰하면 게임 카메라가 열려요.' : localCard.how}`,
+        actions: !next ? [{ label: '방송 시작하기', action: { type: 'BROADCAST_PLAY' }, primary: true }, { label: '자유 탐험', action: { type: 'CLOSE' } }]
+          : localCard.earned || cameraLocked ? [{ label: `${MAPS[cameraLocked ? 'camp' : next.mapId].title} 가기`, action: { type: 'SELECT_MAP', mapId: cameraLocked ? 'camp' : next.mapId }, primary: true }, { label: '여기서 더 탐험하기', action: { type: 'CLOSE' } }]
+          : [...(canFrameBird ? [{ label: '쇠백로에 카메라 맞추기', action: { type: 'STORY_CAMERA' }, primary: true }] : []),
+            { label: '취재하러 가기', action: { type: 'CLOSE' }, primary: !canFrameBird }] };
+    }
     if (mapPanel) {
       const cards = progression.maps.map(item => {
         const map = MAPS[item.id], [icon, tint] = MAP_ART[item.id];
@@ -551,6 +592,19 @@ function boot() {
   function renderPanel() {
     const view = activePanelView();
     ui.render(view);
+    storyAlbum.hidden = !storyOpen;
+    if (storyOpen) {
+      const stamps = story.cards.map((card, index) => {
+        const stamp = document.createElement('li');
+        stamp.textContent = card.icon;
+        stamp.classList.toggle('earned', card.earned);
+        const selected = broadcastPage === null ? card.mapId === MAP.id : index === broadcastPage;
+        if (selected) stamp.setAttribute('aria-current', 'step');
+        stamp.setAttribute('aria-label', `${card.card} · ${card.earned ? '모음' : '아직 모으기 전'}`);
+        return stamp;
+      });
+      storyAlbum.replaceChildren(...stamps);
+    }
     const provided = view?.companionContext;
     const context = { activity: 'jungle', question: String(provided?.question || '').slice(0, 600),
       choices: Array.isArray(provided?.choices) ? provided.choices.slice(0, 10).map(choice => String(choice).slice(0, 60)) : [],
@@ -582,6 +636,7 @@ function boot() {
     setDisabled(guideButton, !canExplore);
     setDisabled(codex, !canExplore);
     setDisabled(worldmapButton, !canExplore);
+    setDisabled(storyButton, !canExplore);
     setDisabled(equipmentButton, !canExplore);
     setDisabled(learningDifficulty, !canExplore || !!learningSave.activeSession);
     setDisabled(interact, !canExplore || !nearby);
@@ -613,6 +668,26 @@ function boot() {
     if (disposed || contextLost || !action) return;
     const now=Date.now();
     const encountered = action.type === 'INTERACT' ? nearestEncounter() : null;
+    if (action.type === 'OPEN_STORY' && isExploring()) {
+      refreshProgression(); storyOpen = true; broadcastPage = null; pause(); syncHud(); renderPanel(); return;
+    }
+    if (storyOpen && action.type !== 'SYNC_CAPTURE') {
+      if (action.type === 'CLOSE') { storyOpen = false; broadcastPage = null; pause(); syncHud(); renderPanel(); return; }
+      if (action.type === 'STORY_CAMERA' && localCard.kind === 'photo' && progression.cameraOwned && !localCard.earned &&
+          targetDirection(localCard.target).distance <= MAX_PHOTO_DISTANCE) {
+        const bird = presentation.learningBirds.find(item => item.data.id === localCard.target);
+        if (!bird) return;
+        storyOpen = false; openCamera(); camera.setFocus(bird.group.position, 1.4); return;
+      }
+      if (!story.next) {
+        if (action.type === 'BROADCAST_PLAY') broadcastPage = 0;
+        else if (action.type === 'BROADCAST_NEXT' && broadcastPage !== null && broadcastPage < story.cards.length - 1) broadcastPage++;
+        else if (action.type === 'BROADCAST_PREV' && broadcastPage > 0) broadcastPage--;
+        else return;
+        playCue('collection'); renderPanel(); return;
+      }
+      if (action.type !== 'SELECT_MAP') return;
+    }
     if (action.type === 'CLOSE' && toolMode) { closeToolView(); return; }
     if (action.type === 'CLOSE' && (mapPanel || equipmentPanel)) {
       mapPanel = false; equipmentPanel = null; pause(); syncHud(); renderPanel(); return;
@@ -720,6 +795,7 @@ function boot() {
         learningSave = next;
         const expected = birdSessionVersion(previous);
         if (!saveBirdLearning(learningSave, storage, expected)) notify('새 학습 기록을 저장하지 못해 이 화면에서만 유지돼요');
+        refreshStory();
         const effectTarget = LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === previous.birdId) || position;
         if (action.type === 'LEARN_ANSWER' && getBirdQuestion(previous.questionIds[previous.index]).answerId === action.choiceId) feedbackAt('correct', effectTarget, { fallbackIfFar: true });
         if (action.type === 'LEARN_CONTINUE' && next.activeSession?.status === 'complete') feedbackAt('collection', effectTarget, { fallbackIfFar: true });
@@ -804,6 +880,7 @@ function boot() {
   const onCodex = () => dispatch({type:'OPEN_CODEX'});
   const onGuide = () => dispatch({type:'GUIDE_OPEN'});
   const onWorldmap = () => dispatch({ type: 'OPEN_MAP' });
+  const onStory = () => dispatch({ type: 'OPEN_STORY' });
   const onEquipment = () => dispatch({ type: 'OPEN_EQUIPMENT' });
   const onToolClose = () => dispatch({ type: 'CLOSE' });
   const onShutter = () => dispatch({ type: 'PHOTO_SHUTTER' });
@@ -822,6 +899,7 @@ function boot() {
   };
   codex.addEventListener('click', onCodex);
   worldmapButton.addEventListener('click', onWorldmap);
+  storyButton.addEventListener('click', onStory);
   equipmentButton.addEventListener('click', onEquipment);
   toolViewClose.addEventListener('click', onToolClose);
   toolViewShutter.addEventListener('click', onShutter);
@@ -938,9 +1016,9 @@ function boot() {
       else if (latest.warning) notify(latest.warning);
     }
     const anyMapKey = event.key === null || Object.values(MAPS).some(map => event.key === (map.id === 'river-meadow' ? EXPLORE_SAVE_KEY : mapEncounterKey(map)) || event.key === discoveryConfig(map.id).key);
-    if (anyMapKey || event.key === PROGRESSION_SAVE_KEY) {
+    if (anyMapKey || event.key === PROGRESSION_SAVE_KEY || event.key === BIRD_LEARNING_KEY) {
       refreshProgression();
-      if (mapPanel || equipmentPanel || ['collection', 'bird-detail', 'animal-detail'].includes(learningPanel?.kind)) renderPanel();
+      if (storyOpen || mapPanel || equipmentPanel || ['collection', 'bird-detail', 'animal-detail'].includes(learningPanel?.kind)) renderPanel();
     }
   };
   window.addEventListener('resize',onResize); window.addEventListener('blur',onBlur); window.addEventListener('focus',onFocus);
@@ -995,7 +1073,7 @@ function boot() {
       const simulationEnd=qaEnabled?performance.now():0;
       const near=isNear(), captured=animalCaptured(), nearby=nearestEncounter();
       syncHud();
-      minimap.update(position, timestamp);
+      minimap.update(position, timestamp, storyTarget);
       presentation.actor.update(position,groundY,velocity,dt,elapsed);
       camera.update(position,groundY,dt); presentation.update(dt,elapsed,near,captured,nearby?.kind === 'learning-bird' ? nearby.id : null); presentation.render(camera.camera); updateToolView();
       if(qaEnabled) {
@@ -1011,7 +1089,8 @@ function boot() {
         qa.dataset.renderProfile=renderProfile;
         qa.dataset.state=JSON.stringify({mapId:MAP.id,mapComplete:mapComplete(),animalCaptured:animalCaptured(),position,groundY,mode:state.mode,panelKind:learningPanel?.kind||discoveryPanel?.kind||(guideOpen?'guide':state.mode==='exploring'?'none':state.mode),companionOpen,learningDifficulty:learningSave.difficulty,learningCollectedBirdIds:Object.keys(learningSave.collected).filter(id=>learningSave.collected[id].observedCount>0),learningSession:learningSave.activeSession?{id:learningSave.activeSession.id,birdId:learningSave.activeSession.birdId,index:learningSave.activeSession.index,status:learningSave.activeSession.status,questionId:learningSave.activeSession.questionIds[learningSave.activeSession.index],choiceOrder:learningSave.activeSession.choiceOrder[learningSave.activeSession.index]}:null,learningBirdScreens,learningBirdAnimation:presentation.learningBirdAnimation?.(),effects:presentation.effectStats?.(),near,captured,nearestEncounter:nearby?{kind:nearby.kind,id:nearby.id,distance:nearby.distance}:null,bounds:REGION.bounds,landmarkGroundScreens,visitedDiscoveryIds:discoverySave.visitedIds,selectedTargetId,selectedLearningBirdId,focused:document.hasFocus(),visibility:document.visibilityState,gpu,renderProfile,timing:{simulationMs:simulationEnd-workStart,presentationMs:renderEnd-simulationEnd,totalWorkMs:renderEnd-workStart},diagnostics:diagnosticsSample,selectedCharacterId:presentation.actor.selectedCharacterId,effectiveCharacterId:presentation.actor.effectiveCharacterId,artStatus:presentation.actor.artStatus,actorAssetStatus:presentation.actor.assetStatus,actorAnimation:presentation.actor.animationState,environmentStatus:presentation.environmentStatus,drawCalls:presentation.renderer.info.render.calls,triangles:presentation.renderer.info.render.triangles,frames:frameTimes.length,frameMetrics:{...frameMetrics,longFrames,maxFrameMs},frameClock:{steps:framePlan.steps,droppedSeconds:framePlan.droppedSeconds,remainder:framePlan.remainder},birdGroundScreen:screenPoint(new Vector3(REGION.bird.x,world.sampleSurface(REGION.bird.x,REGION.bird.z).height,REGION.bird.z)),birdScreen:screenPoint(presentation.bird.position.clone()),css:{width:canvas.clientWidth,height:canvas.clientHeight},buffer:{width:canvas.width,height:canvas.height}});
         const qaState = JSON.parse(qa.dataset.state);
-        Object.assign(qaState, { panelKind: mapPanel ? 'map' : equipmentPanel ? 'equipment' : qaState.panelKind,
+        Object.assign(qaState, { panelKind: storyOpen ? 'field-story' : mapPanel ? 'map' : equipmentPanel ? 'equipment' : qaState.panelKind,
+          fieldStory: { count: story.count, nextMap: story.next?.mapId || null, localEarned: localCard.earned, broadcastPage },
           progression: { mapStamps: progression.mapStamps, photoIds: progression.photoIds, binocularsOwned: progression.binocularsOwned, cameraOwned: progression.cameraOwned,
             maps: progression.maps.map(({ id, status, stamped, complete }) => ({ id, status, stamped, complete })) }, toolMode,
           photoCandidate: photoCandidate ? { id: photoCandidate.id, distance: photoCandidate.distance, x: photoCandidate.x, y: photoCandidate.y, z: photoCandidate.z } : null,
@@ -1026,6 +1105,7 @@ function boot() {
   rafId=requestAnimationFrame(frame);
   function dispose() {
     if(disposed)return; disposed=true; cancelAnimationFrame(rafId); input.dispose(); ui.dispose();
+    storyButton.removeEventListener('click', onStory);
     window.removeEventListener('resize',onResize); window.removeEventListener('blur',onBlur); window.removeEventListener('focus',onFocus);
     document.removeEventListener('keydown', onToolKeydown);
     avatarSelect.removeEventListener('focus',onAvatarFocus);

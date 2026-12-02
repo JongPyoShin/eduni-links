@@ -4,9 +4,12 @@ on:
   push:
     branches:
       - release/reading-tag-chips-20261202
+      - release/jungle-field-story-20261202
     paths:
       - 'nice-gui-1-1-7/Dockerfile'
       - 'nice-gui-1-1-7/requirements.lock.txt'
+      - 'nice-gui-1-1-7/portal_app/jungle_static/explore-20261005/**'
+      - 'nice-gui-1-1-7/portal_app/routes.py'
       - '.github/workflows/eduni-hashtags-candidate.yml'
 
 permissions:

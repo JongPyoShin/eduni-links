@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eduni-explore-app-shell-v3';
+const CACHE_NAME = 'eduni-explore-app-shell-v4';
 const CACHE_PREFIX = 'eduni-explore-app-shell-';
 const APP_SCOPE = new URL(self.registration.scope);
 const OFFLINE_PAGE = new URL('offline.html', APP_SCOPE);

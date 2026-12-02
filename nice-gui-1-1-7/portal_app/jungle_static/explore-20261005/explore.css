@@ -125,6 +125,8 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
 #bridge-slots li { min-height:32px; display:grid; place-items:center; border:1px dashed #347579; border-radius:4px; color:#174b51; font-weight:800; }
 #bridge-slots li.laid { color:#442708; border:1px solid #946532; background:repeating-linear-gradient(0deg,#dfaa70 0 6px,#d19a5d 7px 8px); }
 #bridge-slots li.log-start { border-left:4px solid #755028; }
+#bridge-slots[data-joint] { position:relative; margin-top:20px; }
+#bridge-slots[data-joint]::after { content:attr(data-joint); position:absolute; left:50%; top:0; transform:translate(-50%,-60%); border-radius:50%; padding:2px; background:#fff8dc; font-size:16px; pointer-events:none; }
 .bridge-puzzle #panel-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .bridge-puzzle #panel-actions button { min-height:44px; }
 #bridge-slots button { width:100%; min-height:44px; color:inherit; background:transparent; border:0; border-radius:4px; cursor:pointer; font:inherit; }

@@ -1,11 +1,11 @@
-import { buildMixedQuestionSet } from './bird_learning.js?v=learning-20261015';
-import { LEARNING_QUESTIONS } from './bird_learning_content.js?v=learning-20261015';
+import { buildMixedQuestionSet } from './bird_learning.js?v=field-clues-20261202';
+import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=field-clues-20261202';
 
 const keyFor = map => `eduni.explore.encounter.${map.id}.v1`;
 export const mapEncounterKey = keyFor;
 const GENERAL_FORMAT = 'general-v1';
-const generalQuestions = new Map(LEARNING_QUESTIONS.map(question => [question.id, question]));
-const generalSubjects = new Set(LEARNING_QUESTIONS.map(question => question.subject));
+const generalQuestions = new Map(MIXED_QUESTIONS_WITH_LEGACY.map(question => [question.id, question]));
+const generalSubjects = new Set(MIXED_QUESTIONS_WITH_LEGACY.map(question => question.subject));
 const empty = map => ({ version: 1, regionId: map.id, captured: false, bestScore: 0, capturedAt: null, activeQuiz: null, recentQuestionIds: [], recentSubjects: [] });
 const record = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 
@@ -180,7 +180,7 @@ export function mapEncounterView(state,map) {
     const general=quiz.format===GENERAL_FORMAT;
     if (state.feedback&&!general) return {title:state.feedback.correct?'잘 관찰했어요!':'다시 살펴봐요',body:state.feedback.explanation,icon:state.feedback.correct?'✨':'🌱',kicker:'동물 관찰',actions:[{label:'다음 문제',action:{type:'NEXT',questionIndex:state.feedback.questionIndex,questionId:state.feedback.questionId},primary:true}]};
     const selected=general&&state.feedback?.questionId===question.id?quiz.firstAnswers[index]:'';
-    if (state.feedback) return {title:state.feedback.correct?'잘 풀었어요!':'괜찮아요, 다시 해봐요',body:`${state.feedback.explanation}${state.feedback.correct?'':`\n\n힌트: ${state.feedback.hint}`}`,icon:state.feedback.correct?'✨':'🌱',kicker:`${quiz.difficulty==='easy'?'7세 준비':'초1 도전'} · ${question.subject} · ${index+1} / 3`,companionContext:{activity:'jungle',question:question.prompt,choices:question.choices.map(choice=>choice.text),selected:question.choices.find(choice=>choice.id===selected)?.text||''},actions:[{label:state.feedback.correct?'다음 문제':'다시 풀기',action:{type:state.feedback.correct?'NEXT':'RETRY',sessionId:state.feedback.sessionId,questionId:question.id,questionIndex:index},primary:true}]};
+    if (state.feedback) return {title:state.feedback.correct?'잘 풀었어요!':'괜찮아요, 다시 해봐요',body: state.feedback.correct ? state.feedback.explanation : `단서 · ${state.feedback.hint}`,icon:state.feedback.correct?'✨':'🌱',kicker:`${quiz.difficulty==='easy'?'7세 준비':'초1 도전'} · ${question.subject} · ${index+1} / 3`,companionContext:{activity:'jungle',question:question.prompt,choices:question.choices.map(choice=>choice.text),selected:question.choices.find(choice=>choice.id===selected)?.text||''},actions:[{label:state.feedback.correct?'다음 문제':'다시 풀기',action:{type:state.feedback.correct?'NEXT':'RETRY',sessionId:state.feedback.sessionId,questionId:question.id,questionIndex:index},primary:true}]};
     return {question:true,title:general?`${map.animal.name}와 함께 배우기`:`${map.animal.name} 관찰 퀴즈`,body:`${question.prompt}${general&&quiz.hintShown?`\n\n힌트: ${question.hint}`:''}`,icon:map.animal.icon,kicker:general?`${quiz.difficulty==='easy'?'7세 준비':'초1 도전'} · ${question.subject} · 문제 ${index+1} / 3`:`문제 ${index+1} / 3`,companionContext:{activity:'jungle',question:question.prompt,choices:question.choices.map(choice=>choice.text),selected:''},actions:[...(general?quiz.choiceOrders[question.id]:question.choices.map(choice=>choice.id)).map(id=>{const choice=question.choices.find(item=>item.id===id);return {label:choice.text,action:{type:'ANSWER',sessionId:quiz.sessionId,questionId:question.id,questionIndex:index,choiceId:id}}}),...(general&&!quiz.hintShown?[{label:'힌트 보기',action:{type:'HINT',sessionId:quiz.sessionId,questionId:question.id,questionIndex:index}}]:[])]};
   }
   if (state.mode==='result' && state.result) {

@@ -26,7 +26,7 @@ from .thinking_lab import recent_thinking_progress
 HANJA_URL = "/hanja"
 EDUNI_LINK_URL = "/link"
 EDUNI_OMOK_URL = "/omok"
-EDUNI_JUNGLE_URL = "/jungle-static/explore-20261005/explore-app/index.html?v=river-bridge-20261202"
+EDUNI_JUNGLE_URL = "/jungle-static/explore-20261005/explore-app/index.html?v=field-clues-20261202"
 EDUNI_SPACE_URL = "/space"
 EDUNI_READING_URL = "/reading"
 EDUNI_SURVIVAL_URL = "/survival"

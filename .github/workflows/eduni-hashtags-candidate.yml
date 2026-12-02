@@ -6,6 +6,7 @@ on:
       - release/reading-tag-chips-20261202
       - release/jungle-field-story-20261202
       - release/jungle-bridge-20261202
+      - release/jungle-clues-20261202
     paths:
       - 'nice-gui-1-1-7/Dockerfile'
       - 'nice-gui-1-1-7/requirements.lock.txt'

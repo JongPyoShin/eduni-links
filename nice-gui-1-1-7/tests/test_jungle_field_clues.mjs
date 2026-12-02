@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBirdSession, getBirdQuestion, loadBirdLearning, normalizeBirdLearningSave } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
+import { LEARNING_QUESTIONS, MIXED_QUESTIONS } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning_content.js';
+import { discoveryConfig, canRecordDiscovery } from '../portal_app/jungle_static/explore-20261005/src/explore/discoveries.js';
+import { MAP_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/map_content.js';
+import { createBridgeQuest } from '../portal_app/jungle_static/explore-20261005/src/explore/river_bridge.js';
+
+test('new rounds draw clue questions across seven subjects at both levels; old rounds still resume', () => {
+  for (const difficulty of ['easy', 'challenge']) {
+    const questions = LEARNING_QUESTIONS.filter(q => q.difficulty === difficulty);
+    assert.equal(new Set(questions.map(q => q.subject)).size, 7);
+    for (const q of questions) {
+      assert.ok(q.id.startsWith('clue-') && q.hint && q.explanation);
+      assert.equal(q.choices.filter(c => c.id === q.answerId).length, 1);
+      assert.equal(new Set(q.choices.map(c => c.text)).size, 3);
+    }
+    const save = { ...loadBirdLearning(null).save, difficulty };
+    const next = buildBirdSession(save, 'mallard', 'river-meadow');
+    assert.ok(next.activeSession.questionIds.every(id => id.startsWith('clue-')));
+    const old = next.activeSession.questionIds.map(id => MIXED_QUESTIONS.find(q => q.difficulty === difficulty && q.subject === getBirdQuestion(id).subject));
+    const legacy = { ...next, activeSession: { ...next.activeSession, questionIds: old.map(q => q.id), choiceOrder: old.map(q => q.choices.map(c => c.id)) } };
+    assert.deepEqual(normalizeBirdLearningSave(legacy).save.activeSession, legacy.activeSession);
+  }
+});
+
+test('new discoveries require the correct inference, while previously recorded places remain available', () => {
+  for (const map of MAP_IDS) for (const mission of discoveryConfig(map).missions) {
+    assert.ok(mission.hint && mission.hint !== mission.explanation);
+    for (const choice of mission.choices) {
+      assert.equal(canRecordDiscovery(map, mission, choice.id, { visitedIds: [] }), choice.id === mission.answerId);
+      assert.ok(canRecordDiscovery(map, mission, choice.id, { visitedIds: [mission.id] }));
+    }
+  }
+});
+
+test('bridge plans reject a fitting but misplaced joint and preserve an existing real crossing', () => {
+  const original = JSON.stringify({version:1, pieces:[{start:0,length:2},{start:2,length:2}]});
+  const storage = { getItem: () => original, setItem: () => assert.fail('draft wrote to storage') };
+  let opened = 0;
+  const quest = createBridgeQuest(storage, { openRiverBridge: () => opened++ }, { finish() {} }, () => {});
+  const place = (start, length) => { quest.handle('BRIDGE_PICK',length); quest.handle('BRIDGE_PLACE',start); };
+  quest.handle('BRIDGE_RADIO'); quest.handle('BRIDGE_PLAN',0);
+  place(0,2); place(2,2);
+  assert.equal(quest.q.mode,'build');
+  assert.equal(quest.q.draft.length,1);
+  quest.handle('BRIDGE_UNDO'); place(0,1); place(1,3);
+  assert.equal(quest.q.mode,'approved');
+  quest.handle('BRIDGE_PLAN',1); place(0,2); place(2,2);
+  assert.equal(quest.q.mode,'approved');
+  assert.equal(opened,1);
+  assert.deepEqual(quest.q.pieces,JSON.parse(original).pieces);
+});

@@ -1,4 +1,4 @@
-import { LEARNING_BIRDS, LEARNING_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=learning-20261015';
+import { LEARNING_BIRDS, LEARNING_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=field-clues-20261202';
 
 export const BIRD_LEARNING_KEY = 'eduni.explore.birdLearning.v1';
 const birdById = new Map(LEARNING_BIRDS.map(bird => [bird.id, bird]));
@@ -140,11 +140,12 @@ export function buildBirdSession(save, birdId, mapId, { random = Math.random, se
   const bird = birdById.get(birdId);
   if (!bird || bird.mapId !== mapId || save.activeSession) return null;
   const difficulty = save.difficulty;
-  const previousIds = save.recentQuestionIds[birdId] || [];
+  const lastBird = Object.keys(save.collected).sort((a, b) => save.collected[b].lastAt - save.collected[a].lastAt)[0];
+  const previousIds = [...(save.recentQuestionIds[birdId] || []), ...(save.recentQuestionIds[lastBird] || [])];
   const questionSet = buildMixedQuestionSet(difficulty, {
     random,
     previousIds,
-    previousSubjects: save.recentSubjects[birdId] || [],
+    previousSubjects: save.recentSubjects[lastBird] || save.recentSubjects[birdId] || [],
   });
   if (!questionSet) return null;
   const id = sessionId || `blr-${Date.now().toString(36)}-${Math.floor(random() * 0xffffff).toString(36)}`;

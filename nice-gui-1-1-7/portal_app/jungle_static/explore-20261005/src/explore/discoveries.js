@@ -1,11 +1,11 @@
-import { MAP_CONTENT } from './map_content.js?v=maps-20261011e';
+import { MAP_CONTENT } from './map_content.js?v=field-clues-20261202';
 
 export const DISCOVERY_SAVE_KEY = 'eduni.explore.discoveries.v1';
 export const DISCOVERY_IDS = Object.freeze(['fernGrove', 'riverTracks', 'lookout']);
 export const DISCOVERY_MISSIONS = Object.freeze([
-  { id: 'fernGrove', prompt: '잎사귀 숲의 작은 잎은 줄기 둘레로 어떻게 보이나요?', answerId: 'around-stems', explanation: '작은 잎들이 줄기 주변으로 퍼져 있어요. 가까이에서 모양을 살펴봤어요.', choices: [{id:'around-stems',text:'여러 잎이 줄기 둘레로 퍼져 있어요'},{id:'single-leaf',text:'큰 잎 한 장이 땅에 붙어 있어요'}] },
-  { id: 'riverTracks', prompt: '강가 발자국은 어느 쪽으로 이어지나요?', answerId: 'toward-water', explanation: '발자국은 물이 있는 방향으로 이어져요. 길을 따라 흔적을 살펴봤어요.', choices: [{id:'toward-water',text:'물이 있는 쪽으로 이어져요'},{id:'toward-forest',text:'물과 반대쪽 숲으로 이어져요'}] },
-  { id: 'lookout', prompt: '전망 언덕에서 주변을 살펴보면 무엇이 보이나요?', answerId: 'nearby-forest-paths', explanation: '전망 언덕 주변으로 이어진 숲과 오솔길을 살펴볼 수 있어요.', choices: [{id:'nearby-forest-paths',text:'주변 숲과 오솔길이 보여요'},{id:'distant-water',text:'멀리 떨어진 물가 전체가 보여요'}] },
+  { id: 'fernGrove', prompt: '고사리 옆 두 화분에 같은 양의 물을 줬어. 구멍 난 화분 밑에만 물이 고였어. 물은 어디로 나왔을까?', answerId: 'solve', hint: '두 화분에서 달랐던 곳을 찾아봐.', explanation: '밑구멍이 있는 화분에서만 아래로 물이 빠졌어.', choices: [{"id":"solve","text":"화분 밑구멍"},{"id":"other","text":"잎 끝"},{"id":"another","text":"화분 위 테두리"}] },
+  { id: 'riverTracks', prompt: '큰 발자국의 가장자리를 작은 발자국이 눌러 덮었어. 누가 나중에 지나갔을까?', answerId: 'solve', hint: '겹친 곳에서 어느 자국의 가장자리가 눌렸지?', explanation: '큰 발자국이 먼저 있어야 작은 발이 그 위를 누를 수 있어.', choices: [{"id":"other","text":"큰 발의 동물"},{"id":"another","text":"둘이 꼭 동시에"},{"id":"solve","text":"작은 발의 동물"}] },
+  { id: 'lookout', prompt: '언덕에서 빨간 지붕 둘이 보여. 친구는 “다리 옆, 나무 뒤”에 있대. 어느 지붕으로 갈까?', answerId: 'solve', hint: '다리와 나무 단서를 따로 맞춰 봐.', explanation: '친구가 준 두 단서를 모두 만족하는 곳은 다리 옆 나무 뒤야.', choices: [{"id":"another","text":"다리 먼 쪽 나무 뒤"},{"id":"solve","text":"다리 옆 나무 뒤"},{"id":"other","text":"다리 옆 나무 앞"}] },
 ]);
 
 export function discoveryConfig(mapId = 'river-meadow') {
@@ -16,7 +16,7 @@ export function discoveryConfig(mapId = 'river-meadow') {
 }
 
 export function canRecordDiscovery(mapId, mission, choiceId, save) {
-  return mapId === 'river-meadow' || save?.visitedIds?.includes(mission?.id) || choiceId === mission?.answerId;
+  return save?.visitedIds?.includes(mission?.id) || choiceId === mission?.answerId;
 }
 
 const isRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));

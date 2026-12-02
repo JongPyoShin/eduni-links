@@ -1,3 +1,5 @@
+import { FIELD_CLUE_ROWS } from './field_clues.js?v=field-clues-20261202';
+
 export const LEARNING_BIRDS = Object.freeze([
   { id: 'mallard', name: '청둥오리', icon: '🦆', mapId: 'river-meadow', color: 0x4c8b57, shape: 'dabbling', description: '물가에서 먹이를 찾는 오리예요. 이 모형은 수컷 청둥오리의 번식 깃 색을 단순화했어요.', facts: [
     q('mallard-easy', '관찰', '수컷 청둥오리의 번식 깃에서 초록빛으로 보이는 곳은 어디일까요?', '머리', ['부리', '발'], '초록빛은 수컷의 머리에서 보여요.', '청둥오리는 번식할 때 수컷의 머리가 초록빛으로 보일 수 있어요.'),
@@ -168,7 +170,11 @@ export const LEGACY_MATH_QUESTIONS = Object.freeze(mixed('수학', [
   ['math-c-6','challenge','돌 2개, 깃털 3개, 도토리 2개를 모았어요. 모두 몇 개일까요?','7개',['6개','8개'],'2+3부터 계산해요.','2+3+2는 7이에요.'],
 ]));
 
-export const MIXED_QUESTIONS_WITH_LEGACY = Object.freeze([...MIXED_QUESTIONS, ...LEGACY_MATH_QUESTIONS]);
+export const LEARNING_QUESTIONS = Object.freeze(
+  Object.entries(FIELD_CLUE_ROWS).flatMap(([subject, rows]) => mixed(subject, rows)),
+);
 
-// Old observation IDs stay readable for saved rounds, but are never selected for new rounds.
-export const LEARNING_QUESTIONS = Object.freeze(MIXED_QUESTIONS.filter(question => question.subject !== '관찰'));
+// Old questions remain available by ID for interrupted rounds and stored histories.
+export const MIXED_QUESTIONS_WITH_LEGACY = Object.freeze([
+  ...LEARNING_QUESTIONS, ...MIXED_QUESTIONS, ...LEGACY_MATH_QUESTIONS,
+]);

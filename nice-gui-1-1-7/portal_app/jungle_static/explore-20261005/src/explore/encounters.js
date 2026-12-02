@@ -1,5 +1,5 @@
-import { buildMixedQuestionSet } from './bird_learning.js?v=learning-20261015';
-import { LEARNING_QUESTIONS } from './bird_learning_content.js?v=learning-20261015';
+import { buildMixedQuestionSet } from './bird_learning.js?v=field-clues-20261202';
+import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=field-clues-20261202';
 
 export const EXPLORE_SAVE_KEY = "eduni.explore.save.v1";
 const SAVE_VERSION = 1;
@@ -49,8 +49,8 @@ const QUESTIONS = [
 const QUESTION_BY_ID = new Map(QUESTIONS.map((question) => [question.id, question]));
 const QUESTION_IDS = QUESTIONS.map((question) => question.id);
 const GENERAL_FORMAT = 'general-v1';
-const GENERAL_QUESTIONS = new Map(LEARNING_QUESTIONS.map(question => [question.id, question]));
-const GENERAL_SUBJECTS = new Set(LEARNING_QUESTIONS.map(question => question.subject));
+const GENERAL_QUESTIONS = new Map(MIXED_QUESTIONS_WITH_LEGACY.map(question => [question.id, question]));
+const GENERAL_SUBJECTS = new Set(MIXED_QUESTIONS_WITH_LEGACY.map(question => question.subject));
 const isRecord = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 
 function emptySave() {
@@ -410,7 +410,7 @@ export function getView(state) {
         selected: question.choices.find(choice => choice.id === selectedId)?.text || '' };
       if (state.feedback) return {
         title: state.feedback.correct ? '잘 풀었어요!' : '괜찮아요, 다시 해봐요',
-        body: `${state.feedback.explanation}${state.feedback.correct ? '' : `\n\n힌트: ${state.feedback.hint}`}`,
+        body: state.feedback.correct ? state.feedback.explanation : `단서 · ${state.feedback.hint}`,
         icon: state.feedback.correct ? '✨' : '🌱', kicker: `${quiz.difficulty === 'easy' ? '7세 준비' : '초1 도전'} · ${question.subject} · ${index + 1} / 3`, companionContext,
         actions: [{ label: state.feedback.correct ? '다음 문제' : '다시 풀기', action: { type: state.feedback.correct ? 'NEXT' : 'RETRY',
           sessionId: quiz.sessionId, questionId: question.id, questionIndex: index }, primary: true }],

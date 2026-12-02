@@ -1,21 +1,21 @@
-import { MAPS, getMap } from './region.js?v=maps-20261011e';
+import { MAPS, getMap } from './region.js?v=field-clues-20261202';
 import { createWorld } from './world.js?v=river-bridge-20261202';
-import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=river-bridge-20261202';
+import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202';
 import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=field-story-20261202';
 import { createCamera } from './camera.js?v=progression-20261015';
 import { createScene } from './scene.js?v=river-bridge-20261202';
 import { createUI } from './ui.js?v=progression-20261015';
-import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-play-20261015';
-import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-play-20261015';
+import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=field-clues-20261202';
+import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=field-clues-20261202';
 import { loadAvatarSelection, saveAvatarSelection } from './actor.js';
-import { canRecordDiscovery, discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=maps-20261011e';
+import { canRecordDiscovery, discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=field-clues-20261202';
 import { createFrameClock } from './frame_clock.js';
 import { createFrameDiagnostics } from './frame_diagnostics.js';
 import { classifyCanvasSize, isPrimaryCanvasTap, ownsCanvasTap } from './mobile_events.js';
-import { BIRD_LEARNING_KEY, birdSessionVersion, buildBirdSession, canStartBirdSession, getBirdQuestion, getLearningBirds, loadBirdLearning, reduceBirdLearning, saveBirdLearning, setBirdDifficulty } from './bird_learning.js?v=learning-20261015';
-import { LEARNING_BIRDS } from './bird_learning_content.js?v=learning-20261015';
+import { BIRD_LEARNING_KEY, birdSessionVersion, buildBirdSession, canStartBirdSession, getBirdQuestion, getLearningBirds, loadBirdLearning, reduceBirdLearning, saveBirdLearning, setBirdDifficulty } from './bird_learning.js?v=field-clues-20261202';
+import { LEARNING_BIRDS } from './bird_learning_content.js?v=field-clues-20261202';
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=progression-20261015';
 import { Vector3 } from 'three';
 import { deriveFieldStory, FIELD_STORY_TITLE } from './field_story.js?v=field-story-20261202';
@@ -26,7 +26,10 @@ const REGION = MAP.region;
 const LEARNING_BIRDS_FOR_MAP = getLearningBirds(REGION);
 const LEARNING_BIRD_BY_ID = new Map(LEARNING_BIRDS.map(bird => [bird.id, bird]));
 const INITIAL_GUIDE_BIRD = LEARNING_BIRD_BY_ID.get(ROUTE_PARAMS.get('bird'))?.mapId === MAP.id ? ROUTE_PARAMS.get('bird') : null;
-const DISCOVERY_MISSIONS = discoveryConfig(MAP.id).missions;
+const DISCOVERY_MISSIONS = discoveryConfig(MAP.id).missions.map(mission => {
+  const offset = Math.floor(Math.random() * mission.choices.length);
+  return { ...mission, choices: [...mission.choices.slice(offset), ...mission.choices.slice(0, offset)] };
+});
 const DISCOVERY_KEY = discoveryConfig(MAP.id).key;
 const MAP_ART = {
   'river-meadow': ['🌊', '#d9eee5'], camp: ['🏕️', '#e5efd1'], waterfall: ['💧', '#dcebf4'],
@@ -398,7 +401,7 @@ function boot() {
       if (session.status === 'feedback') {
         const selected = question.choices.find(choice => choice.id === session.lastChoiceId);
         const correct = question.answerId === session.lastChoiceId;
-        return { title: correct ? '잘 풀었어요!' : '괜찮아요, 다시 해봐요', body: `${selected?.text || ''}\n\n${correct ? '맞았어요!' : '이번에는 다른 답을 골랐어요. 힌트를 보고 다시 도전해요.'}\n${question.explanation}${correct ? '' : `\n힌트: ${question.hint}`}`,
+        return { title: correct ? '잘 풀었어요!' : '괜찮아요, 다시 해봐요', body: correct ? question.explanation : `단서를 다시 볼까?\n${question.hint}`,
           icon: correct ? '✨' : '🌱', kicker: `${bird.name} · ${session.index + 1} / 3`, companionContext: { activity: 'jungle', question: question.prompt,
             choices: session.choiceOrder[session.index].map(id => question.choices.find(choice => choice.id === id).text), selected: selected?.text || '' }, actions: [
             { label: correct ? session.index === 2 ? '마치기' : '다음 문제' : '다시 풀기', action: { type: correct ? 'LEARN_CONTINUE' : 'LEARN_RETRY', sessionId: session.id, questionId: question.id, index: session.index }, primary: true },
@@ -481,7 +484,7 @@ function boot() {
       const alreadyVisited = discoverySave.visitedIds.includes(mission.id);
       return {
         title: correct ? '잘 살펴봤어요!' : '함께 다시 살펴봐요',
-        body: `${choice?.text || ''}\n\n${mission.explanation}${alreadyVisited ? '\n\n이 장소는 이미 기록했어요.' : ''}`,
+        body: `${choice?.text || ''}\n\n${correct ? mission.explanation : mission.hint}${alreadyVisited ? '\n\n이 장소는 이미 기록했어요.' : ''}`,
         icon: correct ? '✨' : '🌱',
         kicker: '관찰 결과',
         companionContext: { activity: 'jungle', question: mission.prompt, choices: mission.choices.map(item => item.text), selected: choice?.text || '' },
@@ -610,9 +613,13 @@ function boot() {
     const slots = document.querySelector('#bridge-slots');
     slots.hidden = bridge?.q.mode !== 'build';
     if (!slots.hidden) {
+      const plan = bridge.q.plan;
+      if (plan === null) delete slots.dataset.joint;
+      else slots.dataset.joint = plan === 0 ? '🌊' : '🪨';
+      slots.setAttribute('aria-label', plan === null ? '강 위의 네 칸' : `2번과 3번 사이에 ${plan === 0 ? '급류' : '받침돌'}가 있는 네 칸`);
       const items = Array.from({length:4},(_,i) => {
         const slot = document.createElement('li');
-        const piece = bridge.q.pieces.find(p => i >= p.start && i < p.start+p.length);
+        const piece = bridge.currentPieces().find(p => i >= p.start && i < p.start+p.length);
         if (bridge.q.selected === null) slot.textContent = String(i+1);
         else {
           const target=document.createElement('button');

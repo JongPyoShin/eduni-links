@@ -5,7 +5,7 @@ import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=field-story-20261202';
 import { createCamera } from './camera.js?v=progression-20261015';
-import { createScene } from './scene.js?v=rigged-20261202-starters';
+import { createScene } from './scene.js?v=jungle-evolution-20261202';
 import { createUI } from './ui.js?v=progression-20261015';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=field-clues-20261202';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=field-clues-20261202';
@@ -19,6 +19,8 @@ import { LEARNING_BIRDS } from './bird_learning_content.js?v=field-clues-2026120
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=progression-20261015';
 import { Vector3 } from 'three';
 import { deriveFieldStory, FIELD_STORY_TITLE } from './field_story.js?v=field-story-20261202';
+
+import { EVOLUTION_THRESHOLDS, evolutionPoints, readEvolutionStage, resolvePokemon, saveEvolution } from './pokemon_evolution.js?v=jungle-evolution-20261202';
 
 const ROUTE_PARAMS = new URLSearchParams(location.search);
 const MAP = getMap(ROUTE_PARAMS.get('map'));
@@ -46,6 +48,11 @@ const storyHeading = document.querySelector('#field-story-title');
 const storyGoal = document.querySelector('#field-story-goal');
 const storyAlbum = document.querySelector('#field-album');
 const equipmentButton = document.querySelector('#equipment-button');
+const mobileMenu = document.querySelector('#mobile-menu-button');
+const evolutionButton = document.querySelector('#evolution-button');
+const evolutionLabel = document.querySelector('#evolution-label');
+const evolutionCount = document.querySelector('#evolution-count');
+const evolutionHelp = document.querySelector('#evolution-help');
 const guideButton = document.querySelector('#guide-button');
 const discoveryCount = document.querySelector('#discovery-count');
 const learningCount = document.querySelector('#learning-count');
@@ -77,13 +84,15 @@ catch (error) {
 function boot() {
   let storage;
   try { storage = window.localStorage; } catch { storage = null; }
+  let pokemon = resolvePokemon(ROUTE_PARAMS.get('pokemonPreview'), storage, ROUTE_PARAMS.get('earned') === '1');
+  let points = 0, evolving = false;
   const loadedAvatar = loadAvatarSelection(storage);
   const world = createWorld(REGION);
   const requestedQuality = new URLSearchParams(location.search).get('quality') || document.documentElement.dataset.renderQuality || 'standard';
   const renderProfile = requestedQuality === 'tablet' ? 'tablet' : 'standard';
   const presentation = createScene(canvas, world, {
     quality: renderProfile,
-    pokemonPreviewId: ROUTE_PARAMS.get('pokemonPreview'),
+    pokemonPreviewId: pokemon.id,
   });
   const bridge = createBridgeQuest(storage,world,presentation.riverBridge,notify);
   const radio = document.querySelector('#bridge-radio');
@@ -242,11 +251,11 @@ function boot() {
   const mapComplete = () => discoveryComplete() && animalCaptured();
   const animalRecordCount = () => legacyMap ? Object.keys(state.save.captured).length : Number(state.save.captured);
   const nextMapId = () => { const ids=Object.keys(MAPS); return ids[ids.indexOf(MAP.id)+1] || null; };
-  function readMapProgress() {
+  function readMapProgress({ persisted = false } = {}) {
     return Object.values(MAPS).map(map => {
       const current = map.id === MAP.id;
-      const discoveries = current ? discoverySave : loadDiscoveries(storage, map.id).save;
-      const saved = current ? state.save : map.id === 'river-meadow' ? loadExploreSave(storage).save : loadMapSave(storage, map).save;
+      const discoveries = current && !persisted ? discoverySave : loadDiscoveries(storage, map.id).save;
+      const saved = current && !persisted ? state.save : map.id === 'river-meadow' ? loadExploreSave(storage).save : loadMapSave(storage, map).save;
       const captured = map.id === 'river-meadow' ? !!saved.captured?.[map.region.bird.id]?.captured : !!saved.captured;
       const discoveryCount = discoveries.visitedIds.length;
       return { id: map.id, title: map.title, animalName: map.animal.name, discoveryCount, visitedIds: discoveries.visitedIds,
@@ -257,8 +266,71 @@ function boot() {
   }
   function refreshProgression() {
     progression = deriveProgression(readMapProgress(), progressionJournal);
+    if (pokemon.family) {
+      points = persistedEvolutionPoints();
+      syncEvolution();
+    }
     refreshStory();
     return progression;
+  }
+  function persistedEvolutionPoints() {
+    return evolutionPoints(deriveProgression(readMapProgress({ persisted: true }), loadProgressionJournal(storage).save));
+  }
+  function syncEvolution() {
+    if (!evolutionButton || !pokemon.family) return;
+    const { family, stage } = pokemon;
+    const needed = EVOLUTION_THRESHOLDS[stage];
+    const ready = needed !== undefined && points >= needed;
+    evolutionButton.hidden = false;
+    setDisabled(evolutionButton, !ready || evolving || !isExploring());
+    if (mobileMenu) setText(mobileMenu, ready && !evolving ? '☰ 메뉴 · 진화 가능' : '☰ 메뉴');
+    setText(evolutionLabel, evolving ? '진화하는 중' : ready ? '진화하기' : family.names[stage]);
+    setText(evolutionCount, needed === undefined ? '최종 진화' : ready ? family.names[stage + 1] : `진화 ${points}/${needed}`);
+    evolutionHelp.hidden = false;
+    setText(evolutionHelp, needed === undefined
+      ? `${family.names[stage]} · 최종 진화를 마쳤어요!`
+      : `${family.names[stage]} → ${family.names[stage + 1]} · ${Math.min(points, needed)}/${needed}점. 새 장소 발견, 동물 기록, 지도 도장마다 1점씩 얻어요.`);
+  }
+  async function onEvolve() {
+    const needed = EVOLUTION_THRESHOLDS[pokemon.stage];
+    if (!pokemon.family || needed === undefined || evolving || !isExploring()) return;
+    points = persistedEvolutionPoints();
+    if (points < needed) { syncEvolution(); return; }
+    const { family, stage } = pokemon;
+    evolving = true;
+    syncEvolution();
+    let targetStage = Math.max(stage + 1, readEvolutionStage(storage, family));
+    let alreadyEarned = false;
+    const loadStage = () => presentation.evolvePokemon(family.ids[targetStage], () => {
+      const savedStage = readEvolutionStage(storage, family);
+      if (savedStage > targetStage) return false;
+      alreadyEarned = savedStage === targetStage;
+      return alreadyEarned || saveEvolution(storage, pokemon, persistedEvolutionPoints());
+    });
+    let result = await loadStage();
+    // Another tab can finish the final stage while this tab is loading the middle form.
+    const latestStage = readEvolutionStage(storage, family);
+    if (!disposed && result === 'storage' && latestStage > targetStage) {
+      targetStage = latestStage;
+      result = await loadStage();
+    }
+    if (disposed) return;
+    evolving = false;
+    if (result === 'evolved') {
+      pokemon = { id: family.ids[targetStage], family, stage: targetStage };
+      const url = new URL(location.href);
+      url.searchParams.set('pokemonPreview', family.ids[0]);
+      url.searchParams.delete('earned');
+      history.replaceState(history.state, '', url);
+      if (mobileMenu?.getAttribute('aria-expanded') === 'true') mobileMenu.click();
+      notify(alreadyEarned ? `저장된 진화 모습 · ${family.names[targetStage]}` : `진화 완료! ${family.names[targetStage]}`);
+    } else {
+      notify(result === 'storage' ? '진화 기록을 저장하지 못했어요. 다시 시도해 주세요.' : '진화한 모습을 불러오지 못했어요. 다시 시도해 주세요.');
+    }
+    refreshProgression();
+    if (result === 'evolved' && isExploring() && [document.body, evolutionButton, mobileMenu].includes(document.activeElement)) {
+      canvas.focus({ preventScroll: true });
+    }
   }
   function refreshStory() {
     const previouslyEarned = localCard?.earned;
@@ -687,6 +759,7 @@ function boot() {
     setDisabled(storyButton, !canExplore);
     setDisabled(radio, !canExplore);
     setDisabled(equipmentButton, !canExplore);
+    if (evolutionButton && pokemon.family) setDisabled(evolutionButton, !canExplore || evolving || !(points >= EVOLUTION_THRESHOLDS[pokemon.stage]));
     setDisabled(learningDifficulty, !canExplore || !!learningSave.activeSession);
     setDisabled(interact, !canExplore || !nearby);
     setText(interact, nearby?.kind === 'bridge' ? '다리 고치기' : nearby?.kind === 'bird' || nearby?.kind === 'learning-bird' ? '새 관찰' : nearby ? '발견 관찰' : '관찰하기');
@@ -962,6 +1035,7 @@ function boot() {
   worldmapButton.addEventListener('click', onWorldmap);
   storyButton.addEventListener('click', onStory);
   equipmentButton.addEventListener('click', onEquipment);
+  evolutionButton?.addEventListener('click', onEvolve);
   toolViewClose.addEventListener('click', onToolClose);
   toolViewShutter.addEventListener('click', onShutter);
   guideButton.addEventListener('click', onGuide);
@@ -1155,6 +1229,8 @@ function boot() {
         qa.dataset.state=JSON.stringify({mapId:MAP.id,mapComplete:mapComplete(),animalCaptured:animalCaptured(),position,groundY,mode:state.mode,panelKind:learningPanel?.kind||discoveryPanel?.kind||(guideOpen?'guide':state.mode==='exploring'?'none':state.mode),companionOpen,learningDifficulty:learningSave.difficulty,learningCollectedBirdIds:Object.keys(learningSave.collected).filter(id=>learningSave.collected[id].observedCount>0),learningSession:learningSave.activeSession?{id:learningSave.activeSession.id,birdId:learningSave.activeSession.birdId,index:learningSave.activeSession.index,status:learningSave.activeSession.status,questionId:learningSave.activeSession.questionIds[learningSave.activeSession.index],choiceOrder:learningSave.activeSession.choiceOrder[learningSave.activeSession.index]}:null,learningBirdScreens,learningBirdAnimation:presentation.learningBirdAnimation?.(),effects:presentation.effectStats?.(),near,captured,nearestEncounter:nearby?{kind:nearby.kind,id:nearby.id,distance:nearby.distance}:null,bounds:REGION.bounds,landmarkGroundScreens,visitedDiscoveryIds:discoverySave.visitedIds,selectedTargetId,selectedLearningBirdId,focused:document.hasFocus(),visibility:document.visibilityState,gpu,renderProfile,timing:{simulationMs:simulationEnd-workStart,presentationMs:renderEnd-simulationEnd,totalWorkMs:renderEnd-workStart},diagnostics:diagnosticsSample,selectedCharacterId:presentation.actor.selectedCharacterId,effectiveCharacterId:presentation.actor.effectiveCharacterId,artStatus:presentation.actor.artStatus,actorAssetStatus:presentation.actor.assetStatus,actorAnimation:presentation.actor.animationState,environmentStatus:presentation.environmentStatus,drawCalls:presentation.renderer.info.render.calls,triangles:presentation.renderer.info.render.triangles,frames:frameTimes.length,frameMetrics:{...frameMetrics,longFrames,maxFrameMs},frameClock:{steps:framePlan.steps,droppedSeconds:framePlan.droppedSeconds,remainder:framePlan.remainder},birdGroundScreen:screenPoint(new Vector3(REGION.bird.x,world.sampleSurface(REGION.bird.x,REGION.bird.z).height,REGION.bird.z)),birdScreen:screenPoint(presentation.bird.position.clone()),css:{width:canvas.clientWidth,height:canvas.clientHeight},buffer:{width:canvas.width,height:canvas.height}});
         const qaState = JSON.parse(qa.dataset.state);
         qaState.pokemon = presentation.pokemonState;
+        if (pokemon.family) qaState.evolution = { family: pokemon.family.ids[0], stage: pokemon.stage,
+          points, threshold: EVOLUTION_THRESHOLDS[pokemon.stage] ?? null };
         Object.assign(qaState, { panelKind: storyOpen ? 'field-story' : mapPanel ? 'map' : equipmentPanel ? 'equipment' : qaState.panelKind,
           fieldStory: { count: story.count, nextMap: story.next?.mapId || null, localEarned: localCard.earned, broadcastPage },
           progression: { mapStamps: progression.mapStamps, photoIds: progression.photoIds, binocularsOwned: progression.binocularsOwned, cameraOwned: progression.cameraOwned,
@@ -1176,6 +1252,7 @@ function boot() {
   function dispose() {
     if(disposed)return; disposed=true; cancelAnimationFrame(rafId); input.dispose(); ui.dispose();
     storyButton.removeEventListener('click', onStory);
+    evolutionButton?.removeEventListener('click', onEvolve);
     radio.removeEventListener('click',onRadio);
     window.removeEventListener('resize',onResize); window.removeEventListener('blur',onBlur); window.removeEventListener('focus',onFocus);
     document.removeEventListener('keydown', onToolKeydown);

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#173f35">
   <title>캐릭터 선택 · 정글 새탐험</title>
   <link rel="manifest" href="./manifest.json">
-  <script type="module" src="./pwa.js?v=jungle-starters-20261202"></script>
+  <script type="module" src="./pwa.js?v=jungle-evolution-20261202"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -23,6 +23,9 @@
     main { width: min(100%, 47rem); margin-inline: auto; }
     header { text-align: center; }
     header p { margin: 0; color: #d5eed6; font-weight: 700; }
+    .instructions { max-width: 34rem; margin: -.35rem auto .85rem; font-size: .9rem; line-height: 1.5; }
+    .character small { font-size: .68em; color: #435e41; }
+    #earned-heading { font-size: 1rem; margin: 1.35rem 0 .55rem; }
     h1 { margin: .18rem 0 clamp(.8rem, 3vmin, 1.5rem); font-size: clamp(1.35rem, 5vmin, 2.2rem); }
     .characters {
       display: grid;
@@ -89,43 +92,81 @@
     <header>
       <p>정글 새탐험</p>
       <h1>캐릭터를 골라요</h1>
+      <p class="instructions">이상해씨, 파이리, 꼬부기로 시작해요. 새 장소 발견, 동물 기록, 지도 도장으로 점수를 모으면 3점과 8점에서 진화할 수 있어요.</p>
     </header>
     <ul class="characters">
       <li>
-        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=1">
+        <a class="character" href="./index.html?v=jungle-evolution-20261202&amp;pokemonPreview=1">
           <img class="bulbasaur" src="../assets/pokemon/bulbasaur-front-hd.png" width="96" height="96" alt="">
           이상해씨
         </a>
       </li>
       <li>
-        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=2">
+        <a class="character" href="./index.html?v=jungle-evolution-20261202&amp;pokemonPreview=2">
           <img src="../assets/pokemon/ivysaur-front-hd.png" width="96" height="96" alt="">
-          이상해풀
+          이상해풀 <small>미리 체험</small>
         </a>
       </li>
       <li>
-        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=3">
+        <a class="character" href="./index.html?v=jungle-evolution-20261202&amp;pokemonPreview=3">
           <img src="../assets/pokemon/venusaur-front-hd.png" width="96" height="96" alt="">
-          이상해꽃
+          이상해꽃 <small>미리 체험</small>
         </a>
       </li>
       <li>
-        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=4">
+        <a class="character" href="./index.html?v=jungle-evolution-20261202&amp;pokemonPreview=4">
           <img src="../assets/pokemon/charmander-front-hd.png" width="96" height="96" alt="">
           파이리
         </a>
       </li>
       <li>
-        <a class="character" href="./index.html?v=jungle-starters-20261202&amp;pokemonPreview=7">
+        <a class="character" href="./index.html?v=jungle-evolution-20261202&amp;pokemonPreview=7">
           <img src="../assets/pokemon/squirtle-front-hd.png" width="96" height="96" alt="">
           꼬부기
         </a>
       </li>
     </ul>
+    <section id="earned-characters" aria-labelledby="earned-heading" hidden>
+      <h2 id="earned-heading">진화해서 만난 친구들</h2>
+      <ul class="characters"></ul>
+    </section>
     <nav aria-label="탐험 메뉴">
       <a href="/portal/games">게임 목록으로</a>
-      <a href="./index.html?v=jungle-starters-20261202">기본 탐험가로 시작</a>
+      <a href="./index.html?v=jungle-evolution-20261202">기본 탐험가로 시작</a>
     </nav>
   </main>
+  <script type="module">
+    import { POKEMON_FAMILIES, readEvolutionStage } from '../src/explore/pokemon_evolution.js?v=jungle-evolution-20261202';
+
+    let storage;
+    try { storage = window.localStorage; } catch { /* Preview links still work. */ }
+    const section = document.querySelector('#earned-characters');
+    const list = section.querySelector('ul');
+    const familiarPortraits = { '2': 'ivysaur-front-hd.png', '3': 'venusaur-front-hd.png' };
+    function showEarnedForms() {
+      const cards = [];
+      for (const family of POKEMON_FAMILIES) {
+        const stage = readEvolutionStage(storage, family);
+        for (let index = 1; index <= stage; index++) {
+          const id = family.ids[index];
+          const item = document.createElement('li');
+          const link = document.createElement('a');
+          const image = document.createElement('img');
+          link.className = 'character';
+          link.href = `./index.html?v=jungle-evolution-20261202&pokemonPreview=${id}&earned=1`;
+          image.src = `../assets/pokemon/${familiarPortraits[id] || id + '.png'}`;
+          image.alt = '';
+          image.width = image.height = 96;
+          link.append(image, family.names[index]);
+          item.append(link);
+          cards.push(item);
+        }
+      }
+      list.replaceChildren(...cards);
+      section.hidden = !cards.length;
+    }
+    showEarnedForms();
+    window.addEventListener('pageshow', event => { if (event.persisted) showEarnedForms(); });
+  </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js';
-import { createPokemonPreview } from './pokemon_preview.js?v=rigged-20261202-starters';
+import { createPokemonPreview } from './pokemon_preview.js?v=jungle-evolution-20261202';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 
@@ -381,10 +381,11 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
   createMeadowPlants(scene, world, grass);
   if (world.region.id === 'river-meadow') createLandmarkDetails(scene, world); else createMapLandmarks(scene, world);
   const actor = createActor(); scene.add(actor.root);
-  const pokemonPreview = createPokemonPreview(
+  let pokemonPreview = createPokemonPreview(
     pokemonPreviewId, scene, actor.root,
     smallerPokemon ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1,
   );
+  let pendingPokemon;
   const birdData = world.region.bird;
   const perchY = (world.sampleSurface(birdData.x,birdData.z)?.height||0) + 1.45;
   const bird = new THREE.Group(); bird.position.set(birdData.x,perchY,birdData.z); scene.add(bird);
@@ -441,7 +442,24 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   return {
     renderer, scene, actor, ground, bird, riverBridge, learningBirds: learningBirds.birds,
-    pokemonState: pokemonPreview?.state,
+    get pokemonState() { return pokemonPreview?.state; },
+    async evolvePokemon(id, save) {
+      pendingPokemon = createPokemonPreview(id, scene, actor.root);
+      const next = pendingPokemon;
+      if (!next) return 'unavailable';
+      const loaded = await next.ready;
+      if (pendingPokemon !== next) return 'unavailable';
+      pendingPokemon = null;
+      const saved = loaded && save();
+      if (!saved) {
+        next.dispose();
+        return loaded ? 'storage' : 'unavailable';
+      }
+      pokemonPreview?.dispose();
+      pokemonPreview = next;
+      pokemonPreview.react();
+      return 'evolved';
+    },
     emitFeedback(kind, x, y, z) { pokemonPreview?.react(); feedbackEffects.emit(kind, x, y, z); },
     effectStats: feedbackEffects.stats,
     learningBirdAnimation: learningBirds.animationStats,
@@ -488,6 +506,8 @@ export function createScene(canvas, world, { quality = 'standard', pokemonPrevie
     dispose() {
       motionPreference?.removeEventListener?.('change', onMotionPreference);
       environment.dispose();
+      pendingPokemon?.dispose();
+      pendingPokemon = null;
       pokemonPreview?.dispose();
       actor.dispose();
       disposeSceneResources(scene); sunlight.shadow.dispose(); renderer.dispose();

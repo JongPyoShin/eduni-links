@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const heights = { '1': 1.52, '2': 1.78, '3': 1.95, '4': 1.66, '7': 1.52 };
+const heights = { '1': 1.52, '2': 1.78, '3': 1.95, '4': 1.66, '5': 1.87, '6': 2.20, '7': 1.52, '8': 1.78, '9': 2.10 };
 
 function release(model) {
   const resources = new Set();
@@ -18,13 +18,15 @@ function release(model) {
 
 export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
   if (!Object.hasOwn(heights, id)) return null;
-  const biped = id === '4' || id === '7';
+  const biped = Number(id) >= 4;
   const holder = new THREE.Group();
   const clips = {};
   const joints = [];
   const rotation = new THREE.Quaternion();
   let model, mixer, active, disposed = false, phase = 0, reaction = 0;
   const state = { id, status: 'loading', action: 'idle', yaw: 0 };
+  let settle;
+  const ready = new Promise(resolve => { settle = resolve; });
   scene.add(holder);
   new GLTFLoader().load(new URL('../../assets/pokemon/' + id + '.glb', import.meta.url).href, gltf => {
     if (disposed) { release(gltf.scene); return; }
@@ -81,10 +83,14 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
       }
     }
     state.status = 'ready';
-  }, undefined, () => { if (!disposed) state.status = 'fallback'; });
+    settle(true);
+  }, undefined, () => {
+    if (!disposed) state.status = 'fallback';
+    settle(false);
+  });
 
   return {
-    state,
+    state, ready,
     react() { reaction = .65; },
     update(dt, walking, reduced) {
       if (!model) return;
@@ -113,6 +119,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1) {
     },
     dispose() {
       disposed = true;
+      settle(false);
       scene.remove(holder);
       mixer?.stopAllAction();
       if (model) { mixer.uncacheRoot(model); release(model); }

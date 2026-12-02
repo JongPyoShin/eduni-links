@@ -27,7 +27,7 @@ HANJA_URL = "/hanja"
 EDUNI_LINK_URL = "/link"
 EDUNI_OMOK_URL = "/omok"
 JUNGLE_APP_PATH = "/jungle-static/explore-20261005/explore-app"
-EDUNI_JUNGLE_URL = f"{JUNGLE_APP_PATH}/choose.html?v=jungle-starters-20261202"
+EDUNI_JUNGLE_URL = f"{JUNGLE_APP_PATH}/choose.html?v=jungle-evolution-20261202"
 JUNGLE_REVALIDATE_PATHS = {
     f"{JUNGLE_APP_PATH}/{entry}"
     for entry in ("choose.html", "index.html", "manifest.json", "sw.js")

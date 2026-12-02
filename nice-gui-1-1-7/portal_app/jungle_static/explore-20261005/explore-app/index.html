@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>초록빛 탐험 — 숲과 물가</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="../explore.css?v=field-clues-20261202">
+  <link rel="stylesheet" href="../explore.css?v=jungle-evolution-20261202">
   <link rel="stylesheet" href="/sudoku-assets/eduni_companion.css?v=progression-20261015">
   <link rel="stylesheet" href="../mobile_view.css?v=mobile-view-20261202">
   <style>
@@ -27,6 +27,7 @@
       <div id="mobile-menu-body">
       <details name="explore-hud" class="hud-panel hud-place"><summary aria-label="탐험 정보 열기 또는 닫기">🌿</summary><div class="place"><span class="eyebrow">작은 발견, 커다란 모험</span><h1 id="map-title">숲과 물가</h1><p id="objective">물소리를 따라 숲을 걸어 보자</p>
         <p id="adventure-progress" aria-live="off"><span id="adventure-counts"></span><span id="adventure-target"></span></p>
+        <p id="evolution-help" hidden></p>
         <div class="install-tools"><button id="install-app" type="button">설치 방법</button><p id="install-help" role="status" aria-live="polite" hidden></p></div>
       </div></details>
       <details name="explore-hud" class="hud-panel hud-tools"><summary aria-label="탐험 설정 열기 또는 닫기">🎒</summary><div class="hud-actions">
@@ -51,6 +52,7 @@
         <button id="codex-button" type="button" aria-label="새와 동물 도감">📖 도감 <span id="learning-count">0 / 12 기록</span></button>
         <button id="bridge-radio" type="button" hidden>📻 무전</button>
         <button id="equipment-button" type="button" aria-label="탐험 장비">🎒 장비</button>
+        <button id="evolution-button" type="button" hidden disabled><strong id="evolution-label"></strong><span id="evolution-count"></span></button>
       </nav>
       </div>
     </header>
@@ -72,7 +74,7 @@
     <output id="qa" hidden></output>
   </main>
   <script defer src="/sudoku-assets/eduni_companion.js?v=progression-20261015"></script>
-  <script type="module" src="../src/explore/main.js?v=rigged-20261202-starters"></script>
+  <script type="module" src="../src/explore/main.js?v=jungle-evolution-20261202"></script>
   <script type="module" src="./mobile_view.js?v=mobile-view-20261202"></script>
   <script type="module" src="./pwa.js?v=jungle-starters-20261202"></script>
 </body>

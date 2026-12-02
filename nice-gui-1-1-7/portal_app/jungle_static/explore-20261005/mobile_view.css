@@ -46,7 +46,7 @@
   .stick-thumb { width: 32px; height: 32px; top: calc(50% - 16px); left: calc(50% - 16px); }
   .stick-ring { inset: 10px; }
   .stick-label, .hint { display: none; }
-  #interact { width: 64px; height: 64px; font-size: 13px; }
+  #interact { width: 64px; height: 64px; padding: 2px; font-size: 13px; overflow-wrap: anywhere; }
   body.eduni-jungle #eduni-companion-launch {
     width: 44px; height: 44px; font-size: 24px;
     right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); bottom: auto;

@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POKEMON_DEX_ENTRIES } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_dex.js';
+import { POKEMON_3D_MODEL_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_3d_models.js';
+import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
+import { getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
 import {
   HABITAT_POOLS, POKEMON_ENCOUNTER_KEY, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballStock,
   caughtRole, continuePokemonAttempt, encounterTargets, loadPokemonEncounters,
-  resetPokemonDex, savePokemonEncounters, startPokemonAttempt, throwPokemonBall,
+  resetPokemonDex, savePokemonEncounters, startPokemonAttempt, throwPokemonBall, WILD_ENCOUNTER_POOLS,
 } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 
 const map = { id: 'camp', region: { bird: { id: 'bluebird', x: 1, z: 2, radius: 2 },
@@ -30,7 +33,7 @@ test('habitats assign and rotate through the full local Dex roster', () => {
         `${mapId} avoids same-family lineups on day ${day}`);
     }
   }
-  assert.deepEqual(seenSpecies, new Set(speciesIds));
+  assert.deepEqual(seenSpecies, POKEMON_3D_MODEL_IDS);
   const bonusDay = encounterTargets(map, birds, 0);
   assert.equal(bonusDay.length, 4);
   assert.equal(bonusDay[3].role, 'bonus');
@@ -43,6 +46,81 @@ test('habitats assign and rotate through the full local Dex roster', () => {
     assert.equal(targets.length, 3);
     assert.deepEqual(targets.map(target => target.sourceId), ['bluebird', 'sparrow', 'magpie']);
   }
+});
+
+test('wild encounter rotations use only matching local 3D models and keep stable IDs', () => {
+  const seen = new Set();
+  for (const [mapId, pool] of Object.entries(WILD_ENCOUNTER_POOLS)) {
+    const assigned = HABITAT_POOLS[mapId].filter(id => POKEMON_3D_MODEL_IDS.has(id));
+    assert.equal(pool.length, assigned.length, `${mapId} keeps every eligible species`);
+    assert.deepEqual(new Set(pool), new Set(assigned), `${mapId} preserves its habitat assignment`);
+    for (let day = 0; day < pool.length; day++) {
+      const at = day * 86400000;
+      const first = encounterTargets({ ...map, id: mapId }, birds, at);
+      const repeated = encounterTargets({ ...map, id: mapId }, birds, at);
+      assert.deepEqual(first.map(target => target.id), repeated.map(target => target.id));
+      const lineup = first.slice(0, 3);
+      assert.equal(lineup.length, 3);
+      assert.ok(lineup.every(target => POKEMON_3D_MODEL_IDS.has(String(target.speciesId))));
+      const familyKeys = lineup.map(target => Math.min(...POKEMON_DEX_ENTRIES.find(species =>
+        String(species.id) === String(target.speciesId)).evolutionIds.map(Number)));
+      assert.equal(new Set(familyKeys).size, 3, `${mapId} keeps daily roles on separate families`);
+      lineup.forEach(target => seen.add(String(target.speciesId)));
+    }
+  }
+  assert.deepEqual(seen, POKEMON_3D_MODEL_IDS);
+});
+
+test('every authored region bonus anchor gets a distinct eligible encounter on bonus days', () => {
+  for (const [mapId, area] of Object.entries(MAPS)) {
+    assert.ok(area.region.storyCue, `${mapId} has a readable spawn cue`);
+    assert.ok(area.region.bonusEncounterAt, `${mapId} has an authored bonus anchor`);
+    const birdsInMap = getLearningBirds(area.region);
+    for (const day of [0, 3, 6, 9]) {
+      const targets = encounterTargets(area, birdsInMap, day * 86400000);
+      assert.equal(targets.length, 4, `${mapId} day ${day} includes its bonus encounter`);
+      const [animal, ...rest] = targets;
+      const bonus = targets[3];
+      assert.equal(bonus.role, 'bonus');
+      assert.equal(bonus.sourceId, area.region.bonusEncounterAt.id);
+      assert.ok(targets.every(target => POKEMON_3D_MODEL_IDS.has(String(target.speciesId))));
+      const baseFamilies = new Set(targets.slice(0, 3).map(target => Math.min(...
+        POKEMON_DEX_ENTRIES.find(species => String(species.id) === String(target.speciesId)).evolutionIds.map(Number))));
+      const bonusFamily = Math.min(...POKEMON_DEX_ENTRIES.find(species =>
+        String(species.id) === String(bonus.speciesId)).evolutionIds.map(Number));
+      assert.ok(!baseFamilies.has(bonusFamily), `${mapId} bonus adds an evolution family`);
+      assert.notEqual(bonus.speciesId, animal.speciesId);
+      const occupiedIds = new Set(targets.slice(0, 3).map(target => String(target.speciesId)));
+      const hasUnoccupiedCommon = WILD_ENCOUNTER_POOLS[mapId].some(id => {
+        const species = POKEMON_DEX_ENTRIES.find(entry => String(entry.id) === id);
+        const family = Math.min(...species.evolutionIds.map(Number));
+        return species.rarity === 'common' && !occupiedIds.has(id) && !baseFamilies.has(family);
+      });
+      const bonusSpecies = POKEMON_DEX_ENTRIES.find(species => String(species.id) === String(bonus.speciesId));
+      assert.equal(bonusSpecies.rarity === 'common', hasUnoccupiedCommon,
+        `${mapId} prefers common bonus models and falls back only when none remain`);
+      assert.deepEqual(rest.slice(0, 2).map(target => target.sourceId), birdsInMap.map(bird => bird.id));
+    }
+  }
+});
+
+test('legacy active encounters keep their saved role slot after roster filtering', () => {
+  const legacyId = HABITAT_POOLS.camp.find(id => !POKEMON_3D_MODEL_IDS.has(id));
+  assert.ok(legacyId, 'camp retains legacy Dex species outside the 3D encounter roster');
+  const legacySpecies = POKEMON_DEX_ENTRIES.find(species => String(species.id) === legacyId);
+  const target = { id: `camp:animal:${legacyId}:0`, mapId: 'camp', role: 'animal', speciesId: legacySpecies.id,
+    name: legacySpecies.name, x: 1, z: 2, radius: 2, day: 0 };
+  const records = new Map();
+  const storage = { getItem: key => records.get(key), setItem: (key, value) => records.set(key, value) };
+  const active = startPokemonAttempt(loadPokemonEncounters(storage), target, set, 1000);
+  assert.equal(savePokemonEncounters(storage, active), true);
+  const restored = loadPokemonEncounters(storage);
+  assert.equal(restored.active.target.id, target.id);
+  const nextTarget = encounterTargets(map, birds, 86400000)[0];
+  assert.ok(POKEMON_3D_MODEL_IDS.has(String(nextTarget.speciesId)));
+  assert.equal(startPokemonAttempt(restored, nextTarget, set, 2000), null,
+    'different daily species cannot replace the existing active role slot');
+  assert.equal(restored.active.target.id, target.id);
 });
 
 test('three first answers set the ball odds; escape survives reload and blocks immediate retry', () => {

@@ -1,5 +1,6 @@
 import { POKEMON_DEX_ENTRIES } from './pokemon_dex.js?v=national-dex-1025';
 import { HABITAT_POOLS } from './pokemon_habitats.js?v=jungle-habitat-roster-20261202';
+import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 
 export const POKEMON_ENCOUNTER_KEY = 'eduni.explore.pokemonEncounters.v1';
 export const ENCOUNTER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
@@ -12,6 +13,31 @@ export { HABITAT_POOLS };
 
 const speciesById = new Map(POKEMON_DEX_ENTRIES.map(species => [String(species.id), species]));
 const hoveringSpecies = new Set(['92', '93', '129', '130', '149', '333', '334', '349', '350', '468']);
+const encounterShuffleSeeds = Object.freeze({
+  'river-meadow': 1, camp: 4, waterfall: 5, cave: 121, 'giant-tree': 345, 'sky-ridge': 144,
+});
+const familyKey = species => {
+  const relatives = species.evolutionIds?.map(Number).filter(Number.isFinite) || [];
+  return relatives.length ? Math.min(...relatives) : Number(species.id);
+};
+function eligibleHabitatPool(mapId, sourcePool) {
+  const pool = sourcePool.filter(id => POKEMON_3D_MODEL_IDS.has(String(id)));
+  let state = encounterShuffleSeeds[mapId] ?? 1;
+  const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 0x100000000);
+  for (let index = pool.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1));
+    [pool[index], pool[other]] = [pool[other], pool[index]];
+  }
+  for (let day = 0; day < pool.length; day += 1) {
+    const familyIds = [0, 1, 2].map(offset => familyKey(speciesById.get(pool[(day * 3 + offset) % pool.length])));
+    if (new Set(familyIds).size !== familyIds.length)
+      throw new Error(`3D encounter order ${mapId} needs a new shuffle seed`);
+  }
+  return Object.freeze(pool);
+}
+export const WILD_ENCOUNTER_POOLS = Object.freeze(Object.fromEntries(
+  Object.entries(HABITAT_POOLS).map(([mapId, pool]) => [mapId, eligibleHabitatPool(mapId, pool)]),
+));
 const empty = () => ({ version: 1, caught: {}, seen: {}, roles: {}, cooldowns: {}, active: null,
   balls: { ...STARTER_BALLS }, rewardedSpecies: {}, recentQuestionIds: [], recentSubjects: [] });
 export const ballStock = save => Object.fromEntries(BALL_TYPES.map(type => [type, Math.max(0, Number(save.balls?.[type]) || 0)]));
@@ -34,7 +60,8 @@ export const caughtRole = (save, mapId, role) => !!save.roles[mapId]?.includes(r
 export const availableTarget = (save, target, now) => !(save.cooldowns[encounterSlot(target)] > now);
 
 export function encounterTargets(map, birds, now = Date.now()) {
-  const pool = HABITAT_POOLS[map.id] || [];
+  const pool = WILD_ENCOUNTER_POOLS[map.id] || [];
+  if (pool.length < 3) return [];
   const day = encounterDay(now);
   const placements = [map.region.bird, ...birds];
   const targets = placements.map((place, index) => {
@@ -48,10 +75,14 @@ export function encounterTargets(map, birds, now = Date.now()) {
   });
   if (day % 3 !== 0 || !map.region.bonusEncounterAt) return targets;
   const occupied = new Set(targets.map(target => target.speciesId));
-  const common = pool.map(id => speciesById.get(id)).filter(species => species.rarity === 'common' && !occupied.has(species.id));
-  if (!common.length) return targets;
+  const occupiedFamilies = new Set(targets.map(target => familyKey(speciesById.get(String(target.speciesId)))));
+  const remaining = pool.map(id => speciesById.get(id)).filter(species => !occupied.has(species.id) &&
+    !occupiedFamilies.has(familyKey(species)));
+  const common = remaining.filter(species => species.rarity === 'common');
+  const bonusPool = common.length ? common : remaining;
+  if (!bonusPool.length) return targets;
   const place = map.region.bonusEncounterAt;
-  const species = common[Math.floor(day / 3) % common.length];
+  const species = bonusPool[Math.floor(day / 3) % bonusPool.length];
   const locomotion = species.types.includes('비행') || hoveringSpecies.has(String(species.id)) ? 'fly' : 'walk';
   return [...targets, { id: `${map.id}:bonus:${species.id}:${day}`, mapId: map.id, role: 'bonus',
     speciesId: species.id, name: species.name, sourceId: place.id, locomotion, x: place.x, z: place.z, radius: place.radius, day }];

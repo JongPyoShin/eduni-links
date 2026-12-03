@@ -36,6 +36,11 @@ test('wild Pokémon patrol short walkable routes in every map and stay within in
       for (let frame = 0; frame < 90; frame += 1) moved = patrol.update(1 / 60, farPlayer);
       assert.ok(distance(start, moved) > .15, `${map.id}:${target.role} visibly patrols`);
       assert.ok(moved.distanceFromAnchor <= 1.6);
+      if (moved.paused === 'gait') {
+        const resting = moved;
+        for (let frame = 0; frame < 60 && !moved.walking; frame++) moved = patrol.update(1 / 60, farPlayer);
+        assert.ok(distance(resting, moved) > 0, 'voluntary rest ends with a step');
+      }
       assert.ok(moved.walking || moved.flying);
     }
   }

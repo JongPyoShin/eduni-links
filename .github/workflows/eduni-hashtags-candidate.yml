@@ -16,6 +16,7 @@ on:
       - release/jungle-animation-20261202
       - release/jungle-hd-20261202
       - release/jungle-roaming-20261203
+      - release/jungle-species-motion-20261203
     paths:
       - 'nice-gui-1-1-7/Dockerfile'
       - 'nice-gui-1-1-7/requirements.lock.txt'

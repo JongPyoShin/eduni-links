@@ -3,9 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { pokemonDexEntry } from './pokemon_dex.js?v=national-dex-1025';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 import { portraitMotion } from './pokemon_roaming.js?v=jungle-roaming-patrol-20261203';
+import { approach, selectPokemonClips, turnToward } from './pokemon_motion.js?v=jungle-wild-motion-20261203';
+import { pokemonMotionPose, pokemonMotionProfile } from './pokemon_motion_profiles.js?v=jungle-species-motion-20261203';
 
 const heights = { '1': 1.52, '2': 1.78, '3': 1.95, '4': 1.66, '5': 1.87, '6': 2.20, '7': 1.52, '8': 1.78, '9': 2.10 };
-const hovering = new Set(['92', '93', '129', '130', '149', '333', '334', '349', '350', '468']);
 
 function release(model) {
   const resources = new Set();
@@ -28,9 +29,11 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
   holder.add(motionRoot);
   const clips = {};
   const joints = [];
+  const appendages = [];
   const rotation = new THREE.Quaternion();
-  let model, mixer, active, fallbackSprite, disposed = false, phase = 0, reaction = 0, motionKind = 'upright';
+  let model, mixer, active, fallbackSprite, disposed = false, phase = 0, reaction = 0, activity = 0, headingReady = false;
   const state = { id, status: 'loading', renderer: null, locomotion, action: 'idle', yaw: 0 };
+  const motionProfile = pokemonMotionProfile(id);
   let settle;
   const ready = new Promise(resolve => { settle = resolve; });
   scene.add(holder);
@@ -63,14 +66,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     model = gltf.scene;
     motionRoot.add(model);
     mixer = new THREE.AnimationMixer(model);
-    for (const [key, suffix, pattern] of [
-      ['idle', 'idle', /defaultwait\d*(?:_loop)?$/i],
-      ['walk', 'walk', /walk\d*(?:_loop)?$/i],
-      ['fly', 'fly', /(?:fly|wing).*?(?:_loop)?$/i],
-      ['observe', 'fight_b', /battlewait\d*(?:_loop)?$/i],
-    ]) {
-      const clip = gltf.animations.find(animation => animation.name.endsWith(suffix))
-        || gltf.animations.find(animation => pattern.test(animation.name));
+    for (const [key, clip] of Object.entries(selectPokemonClips(gltf.animations))) {
       if (clip) clips[key] = mixer.clipAction(clip);
     }
     if (clips.idle) { active = clips.idle; active.play(); mixer.update(0); }
@@ -85,7 +81,6 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
       return;
     }
     const scale = (heights[id] || 1.7) / Math.max(size.y, size.x / 1.3, size.z / 1.3);
-    motionKind = locomotion === 'fly' || hovering.has(id) ? 'hover' : size.y < Math.max(size.x, size.z) * .8 ? 'low' : 'upright';
     model.scale.multiplyScalar(scale);
     model.position.y -= bounds.min.y * scale;
     model.updateMatrixWorld(true);
@@ -113,6 +108,13 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
       model.position.z -= center.z;
       model.updateMatrixWorld(true);
     }
+    // Additive appendage accents are only used when no authored walk clip exists.
+    // This keeps GLB-authored animation authoritative while giving static rigs life.
+    if (!clips.walk) model.traverse(part => {
+      if (!part.isBone || !/(wing|flipper|fin|tail)/i.test(part.name)) return;
+      const inverse = part.getWorldQuaternion(new THREE.Quaternion()).invert();
+      appendages.push({ part, rest: part.quaternion.clone(), axis: new THREE.Vector3(0, 0, 1).applyQuaternion(inverse), sign: /left|l_/i.test(part.name) ? 1 : -1 });
+    });
     // The models without locomotion clips use their original skeletons.
     if (!clips.walk) {
       for (const [name, sign] of Object.entries({ LArm: 1, RArm: -1, LThigh: -1, RThigh: 1, Head: 0 })) {
@@ -137,6 +139,11 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     state, ready,
     react() { reaction = .65; },
     update(dt, walking, reduced) {
+      if (!headingReady) { holder.rotation.y = actorRoot.rotation.y; headingReady = true; }
+      else holder.rotation.y = turnToward(holder.rotation.y, actorRoot.rotation.y, dt);
+      state.yaw = holder.rotation.y;
+      holder.position.copy(actorRoot.position);
+      holder.scale.copy(actorRoot.scale);
       if (!model) {
         if (fallbackSprite) {
           phase += reduced ? 0 : dt * (walking ? 9 : 1.8);
@@ -144,8 +151,6 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
           state.action = motion.action;
           fallbackSprite.position.y = .76 + motion.bob;
           fallbackSprite.material.rotation = motion.lean;
-          holder.position.copy(actorRoot.position);
-          holder.rotation.y = state.yaw = actorRoot.rotation.y;
           actorRoot.visible = false;
         }
         return;
@@ -153,7 +158,14 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
       reaction = Math.max(0, reaction - dt);
       state.action = reduced ? 'idle' : reaction > 0 ? 'observe' : walking ? (locomotion === 'fly' ? 'fly' : 'walk') : 'idle';
       const next = state.action === 'fly' ? (clips.fly || clips.idle) : clips[state.action] || clips.idle;
-      if (next !== active) {
+      if (reduced) {
+        if (active !== clips.idle) {
+          mixer.stopAllAction();
+          active = clips.idle;
+          active?.reset().play();
+        }
+        mixer.setTime(0);
+      } else if (next !== active) {
         if (next) {
           next.reset().play();
           if (active) active.crossFadeTo(next, .12, false);
@@ -161,8 +173,11 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
         active = next;
       }
       mixer.update(reduced ? 0 : dt);
-      if (!reduced) phase += dt * (walking ? 9 : 2.4);
-      const gait = !reduced && walking ? Math.sin(phase) : 0;
+      activity = reduced ? 0 : approach(activity, walking ? 1 : 0, dt);
+      // phase is elapsed seconds; the species profile owns its own cycle frequency.
+      if (!reduced) phase += Math.max(0, dt);
+      const pose = pokemonMotionPose(motionProfile, phase, activity, reduced);
+      const gait = pose.stride;
       const nod = !reduced && reaction > 0 ? Math.sin(reaction / .65 * Math.PI) : 0;
       for (const { part, sign, rest, axis } of joints) {
         const angle = part.name.startsWith('Tail1')
@@ -170,33 +185,19 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
           : sign ? gait * .26 * sign : nod * .22 + (reduced ? 0 : .03 * Math.sin(phase));
         part.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, angle));
       }
-      // Whole-body motion covers models without usable clips or named joints.
-      motionRoot.position.y = 0;
-      motionRoot.rotation.set(0, 0, 0);
-      if (!reduced && state.action === 'fly' && !clips.fly) {
-        motionRoot.position.y = .09 * Math.sin(phase * .9);
-        motionRoot.rotation.z = .045 * Math.sin(phase * .72);
-        motionRoot.rotation.x = .04 * Math.cos(phase * .65);
-      } else if (!reduced && !clips[state.action]) {
-        if (state.action === 'walk') {
-          const bounce = motionKind === 'hover' ? .035 * Math.sin(phase * .5)
-            : (motionKind === 'low' ? .022 : .045) * Math.abs(gait) * (joints.length ? .5 : 1);
-          motionRoot.position.y = bounce;
-          motionRoot.rotation.z = (motionKind === 'low' ? .018 : .035) * gait;
-          motionRoot.rotation.x = (motionKind === 'hover' ? .018 : .025) * Math.cos(phase);
-        } else if (state.action === 'observe') {
-          motionRoot.position.y = (motionKind === 'hover' ? .04 : .022) * nod;
-          motionRoot.rotation.x = -.07 * nod;
-          motionRoot.rotation.y = .06 * nod;
-        } else {
-          motionRoot.position.y = (motionKind === 'hover' ? .035 : motionKind === 'low' ? .008 : .015) * Math.sin(phase * .5);
-          motionRoot.rotation.z = (motionKind === 'low' ? .008 : .018) * Math.sin(phase * .32);
+      if (!clips.walk) {
+        const fin = pose.fin || 0;
+        for (const { part, rest, axis, sign } of appendages) {
+          part.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, fin * sign));
         }
       }
-      holder.position.copy(actorRoot.position);
-      holder.scale.copy(actorRoot.scale);
-      if (joints.length) holder.position.y += .045 * Math.abs(gait);
-      holder.rotation.y = state.yaw = actorRoot.rotation.y;
+      // An authored action already contains its own body mechanics.
+      motionRoot.position.set(0, 0, 0);
+      motionRoot.rotation.set(0, 0, 0);
+      if (!reduced && !clips[state.action]) {
+        motionRoot.position.set(pose.sway, pose.bob, 0);
+        motionRoot.rotation.set(pose.pitch - .07 * nod, .06 * nod, pose.roll);
+      }
       actorRoot.visible = false;
     },
     dispose() {

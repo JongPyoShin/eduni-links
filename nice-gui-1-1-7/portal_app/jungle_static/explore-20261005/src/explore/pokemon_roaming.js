@@ -1,7 +1,24 @@
+import { pokemonMotionProfile } from './pokemon_motion_profiles.js?v=jungle-species-motion-20261203';
+
 const DEFAULT_BODY_RADIUS = .16;
 const MAX_HOME_OFFSET = .45;
 const MAX_PATROL_RADIUS = 1.1;
 const FLYING_HEIGHT = .62;
+
+const patrolRhythms = {
+  planted: { kind: 'heavy', speed: .44, active: 2.4, rest: .25 },
+  'quadruped-trot': { kind: 'trot', speed: 1.02, active: 1.65, rest: .48 },
+  'two-foot-hop': { kind: 'bound', speed: 1.18, active: .53, rest: .30 },
+  'serpent-undulation': { kind: 'slither', speed: .64, active: 2.8, rest: .20 },
+  'fish-flop': { kind: 'bound', speed: .90, active: .57, rest: .35 },
+  'flapping-bird': { kind: 'soar', speed: 1.02, active: Infinity, rest: 0 },
+  'ghost-float': { kind: 'ghost', speed: .45, active: 2.7, rest: .44 },
+  'biped-step': { kind: 'cautious', speed: .74, active: 1.55, rest: .50 },
+};
+export function speciesPatrolProfile(target = {}) {
+  return patrolRhythms[pokemonMotionProfile(target.speciesId).gait]
+    ?? { kind: 'steady', speed: target.locomotion === 'fly' ? 1.02 : .68, active: Infinity, rest: 0 };
+}
 
 const finite = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -72,6 +89,8 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
   let yaw = phase;
   let walking = false;
   let paused = null;
+  const profile = speciesPatrolProfile(target);
+  let gaitClock = 0;
   const pauseRadius = clamp(finite(target?.radius, 2.05) - .12, 1.7, 2.25);
 
   function update(dtSeconds, playerPosition, locked = false) {
@@ -86,6 +105,14 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
     }
 
     paused = null;
+    gaitClock += clamp(finite(dtSeconds), 0, .08);
+    const gaitCycle = profile.active + profile.rest;
+    const gaitActive = profile.active >= 99 || (gaitClock % gaitCycle) < profile.active;
+    if (!gaitActive) {
+      walking = false;
+      paused = 'gait';
+      return snapshot();
+    }
     const goal = route[waypoint];
     const dx = goal.x - position.x, dz = goal.z - position.z;
     const distance = Math.hypot(dx, dz);
@@ -94,7 +121,7 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
       waypoint = (waypoint + 1) % route.length;
       walking = false;
     } else {
-      const speed = flying ? 1.02 : .68;
+      const speed = profile.speed;
       const step = Math.min(distance, speed * clamp(finite(dtSeconds), 0, .08));
       const delta = { x: dx / distance * step, z: dz / distance * step };
       if (flying) {
@@ -110,7 +137,13 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
         walking = moved > 1e-4;
         if (!walking) waypoint = (waypoint + 1) % route.length;
       }
-      if (walking) yaw = Math.atan2(delta.x, delta.z);
+      if (walking) {
+        yaw = Math.atan2(delta.x, delta.z);
+        // Ghosts drift with a gentle lateral sway; soaring species arc their
+        // heading continuously while still following the validated route.
+        if (profile.kind === 'ghost') yaw += .12 * Math.sin(gaitClock * 2.2);
+        if (profile.kind === 'soar') yaw += .16 * Math.sin(gaitClock * .85);
+      }
     }
     return snapshot();
   }

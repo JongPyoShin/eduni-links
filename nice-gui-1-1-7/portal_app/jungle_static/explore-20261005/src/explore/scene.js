@@ -2,8 +2,8 @@ import { addFieldEquipment } from './field_equipment.js';
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js?v=jungle-scout-glb-20261203';
-import { createPokemonPreview } from './pokemon_preview.js?v=jungle-roaming-patrol-20261203';
-import { createPokemonPatrol } from './pokemon_roaming.js?v=jungle-roaming-patrol-20261203';
+import { createPokemonPreview } from './pokemon_preview.js?v=jungle-species-motion-20261203';
+import { createPokemonPatrol } from './pokemon_roaming.js?v=jungle-species-motion-20261203';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 

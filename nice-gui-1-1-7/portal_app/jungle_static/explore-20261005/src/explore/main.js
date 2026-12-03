@@ -6,7 +6,7 @@ import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=jungle-roaming-patrol-20261203';
 import { createCamera } from './camera.js?v=progression-20261015';
-import { createScene } from './scene.js?v=jungle-species-motion-20261203';
+import { createScene } from './scene.js?v=jungle-facing-20261203';
 import { createUI } from './ui.js?v=jungle-field-notebook-20261203';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=field-clues-20261202';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=field-clues-20261202';
@@ -23,7 +23,7 @@ import { deriveFieldStory, FIELD_STORY_TITLE } from './field_story.js?v=jungle-c
 import { POKEMON_ENCOUNTER_KEY, BALL_TYPES, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballName, ballStock, caughtRole,
   continuePokemonAttempt, encounterTargets, loadPokemonEncounters, savePokemonEncounters,
   resetPokemonDex, startPokemonAttempt, throwPokemonBall } from './pokemon_encounters.js?v=jungle-wild-motion-20261203';
-import { livePokemonTarget } from './pokemon_roaming.js?v=jungle-species-motion-20261203';
+import { livePokemonTarget } from './pokemon_roaming.js?v=jungle-facing-20261203';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry } from './pokemon_dex.js?v=national-dex-1025';
 import { dexFieldNotes } from './dex_field_notes.js?v=jungle-field-notes-20261203';
 import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-20261202';

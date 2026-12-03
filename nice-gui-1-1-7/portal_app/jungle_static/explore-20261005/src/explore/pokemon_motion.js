@@ -4,6 +4,27 @@ export function turnToward(current, target, dt, speed = 4.2) {
   return current + Math.sign(difference) * step;
 }
 
+// Corrections are measured against the three-view GLB atlas (camera at +Z, +X, -Z).
+// They are added after the skeletal head/rear alignment, where that alignment exists.
+export const POKEMON_FACING_OVERRIDES = Object.freeze({
+  '25': { pitch: -Math.PI / 2 },
+  '63': { yaw: Math.PI },
+  '66': { yaw: Math.PI },
+  '92': { yaw: Math.PI },
+  '94': { yaw: -Math.PI / 2 },
+  '136': { yaw: -Math.PI / 4 },
+  '159': { yaw: Math.PI },
+  '181': { yaw: -Math.PI / 2 },
+  '259': { yaw: Math.PI },
+  '280': { yaw: Math.PI / 2 },
+  '281': { yaw: -Math.PI / 2 },
+  '349': { yaw: Math.PI },
+});
+
+export function facingYawFromVector(x, z) {
+  return -Math.atan2(x, z);
+}
+
 export function approach(current, target, dt, speed = 9) {
   return current + (target - current) * (1 - Math.exp(-Math.max(0, dt) * speed));
 }

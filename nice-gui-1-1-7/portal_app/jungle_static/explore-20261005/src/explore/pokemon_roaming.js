@@ -1,4 +1,5 @@
 import { pokemonMotionProfile } from './pokemon_motion_profiles.js?v=jungle-species-motion-20261203';
+import { turnToward } from './pokemon_motion.js?v=jungle-facing-20261203';
 
 const DEFAULT_BODY_RADIUS = .16;
 const MAX_HOME_OFFSET = .45;
@@ -86,7 +87,7 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
   const route = flying ? flightRoute(world, home, phase) : walkRoute(world, home, radius, phase);
   let position = { ...home };
   let waypoint = route.length > 1 ? 1 : 0;
-  let yaw = phase;
+  let yaw = route.length > 1 ? Math.atan2(route[1].x - home.x, route[1].z - home.z) : phase;
   let walking = false;
   let paused = null;
   const profile = speciesPatrolProfile(target);
@@ -100,7 +101,8 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
     if (locked || nearPlayer || route.length < 2) {
       walking = false;
       paused = locked ? 'throw' : nearPlayer ? 'player' : 'route-unavailable';
-      if (nearPlayer) yaw = Math.atan2(playerX - position.x, playerZ - position.z);
+      if (nearPlayer && !locked) yaw = turnToward(yaw,
+        Math.atan2(playerX - position.x, playerZ - position.z), clamp(finite(dtSeconds), 0, .08));
       return snapshot();
     }
 
@@ -117,18 +119,27 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
     const dx = goal.x - position.x, dz = goal.z - position.z;
     const distance = Math.hypot(dx, dz);
     if (distance < .035) {
-      position = { ...goal };
       waypoint = (waypoint + 1) % route.length;
       walking = false;
     } else {
+      const heading = Math.atan2(dx, dz);
+      const turned = turnToward(yaw, heading, clamp(finite(dtSeconds), 0, .08));
+      const remaining = Math.atan2(Math.sin(heading - turned), Math.cos(heading - turned));
+      yaw = turned;
+      if (Math.abs(remaining) > .18) {
+        walking = false;
+        paused = 'turn';
+        return snapshot();
+      }
       const speed = profile.speed;
       const step = Math.min(distance, speed * clamp(finite(dtSeconds), 0, .08));
       const delta = { x: dx / distance * step, z: dz / distance * step };
+      const previous = position;
       if (flying) {
         const bounds = world.region.bounds;
         const next = { x: clamp(position.x + delta.x, bounds.minX + .25, bounds.maxX - .25),
           z: clamp(position.z + delta.z, bounds.minZ + .25, bounds.maxZ - .25) };
-        if (world.sampleSurface(next.x, next.z)) { position = next; walking = step > 1e-4; }
+        if (world.sampleSurface(next.x, next.z)) { position = next; walking = Math.hypot(next.x - previous.x, next.z - previous.z) > 1e-4; }
         else { waypoint = (waypoint + 1) % route.length; walking = false; }
       } else {
         const result = world.resolveMove(position, delta, radius);
@@ -138,7 +149,7 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
         if (!walking) waypoint = (waypoint + 1) % route.length;
       }
       if (walking) {
-        yaw = Math.atan2(delta.x, delta.z);
+        yaw = Math.atan2(position.x - previous.x, position.z - previous.z);
         // Ghosts drift with a gentle lateral sway; soaring species arc their
         // heading continuously while still following the validated route.
         if (profile.kind === 'ghost') yaw += .12 * Math.sin(gaitClock * 2.2);

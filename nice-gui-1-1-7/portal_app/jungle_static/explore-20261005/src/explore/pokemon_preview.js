@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { pokemonDexEntry } from './pokemon_dex.js?v=national-dex-1025';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 import { portraitMotion } from './pokemon_roaming.js?v=jungle-roaming-patrol-20261203';
-import { approach, selectPokemonClips, turnToward } from './pokemon_motion.js?v=jungle-wild-motion-20261203';
+import { approach, facingYawFromVector, POKEMON_FACING_OVERRIDES, selectPokemonClips } from './pokemon_motion.js?v=jungle-facing-20261203';
 import { pokemonMotionPose, pokemonMotionProfile } from './pokemon_motion_profiles.js?v=jungle-species-motion-20261203';
 
 const heights = { '1': 1.52, '2': 1.78, '3': 1.95, '4': 1.66, '5': 1.87, '6': 2.20, '7': 1.52, '8': 1.78, '9': 2.10 };
@@ -31,7 +31,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
   const joints = [];
   const appendages = [];
   const rotation = new THREE.Quaternion();
-  let model, mixer, active, fallbackSprite, disposed = false, phase = 0, reaction = 0, activity = 0, headingReady = false;
+  let model, mixer, active, fallbackSprite, disposed = false, phase = 0, reaction = 0, activity = 0;
   const state = { id, status: 'loading', renderer: null, locomotion, action: 'idle', yaw: 0 };
   const motionProfile = pokemonMotionProfile(id);
   let settle;
@@ -99,8 +99,25 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     const rear = biped ? parts.Tail1 : pelvis;
     if (head && rear) {
       const direction = head.getWorldPosition(new THREE.Vector3()).sub(rear.getWorldPosition(new THREE.Vector3()));
-      model.rotation.y -= Math.atan2(direction.x, direction.z);
+      model.rotation.y += facingYawFromVector(direction.x, direction.z);
       model.updateMatrixWorld(true);
+    }
+    const facing = POKEMON_FACING_OVERRIDES[id];
+    if (facing) {
+      model.rotation.y += facing.yaw || 0;
+      model.rotation.x += facing.pitch || 0;
+      model.updateMatrixWorld(true);
+      if (facing.pitch) {
+        const aligned = new THREE.Box3().setFromObject(model, true);
+        const alignedHeight = aligned.max.y - aligned.min.y;
+        if (alignedHeight > 0) model.scale.multiplyScalar((heights[id] || 1.7) / alignedHeight);
+        model.updateMatrixWorld(true);
+        const fitted = new THREE.Box3().setFromObject(model, true);
+        model.position.x -= (fitted.min.x + fitted.max.x) / 2;
+        model.position.y -= fitted.min.y;
+        model.position.z -= (fitted.min.z + fitted.max.z) / 2;
+        model.updateMatrixWorld(true);
+      }
     }
     if (biped && pelvis) {
       const center = pelvis.getWorldPosition(new THREE.Vector3());
@@ -139,8 +156,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     state, ready,
     react() { reaction = .65; },
     update(dt, walking, reduced) {
-      if (!headingReady) { holder.rotation.y = actorRoot.rotation.y; headingReady = true; }
-      else holder.rotation.y = turnToward(holder.rotation.y, actorRoot.rotation.y, dt);
+      holder.rotation.y = actorRoot.rotation.y;
       state.yaw = holder.rotation.y;
       holder.position.copy(actorRoot.position);
       holder.scale.copy(actorRoot.scale);

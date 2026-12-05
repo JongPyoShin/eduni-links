@@ -1,5 +1,5 @@
-import { MAP_IDS } from './map_content.js?v=maps-20261011e';
-import { LEARNING_BIRDS } from './bird_learning_content.js?v=learning-20261015';
+import { MAP_IDS } from './map_content.js?v=jungle-discovery-20261205';
+import { LEARNING_BIRDS } from './bird_learning_content.js?v=jungle-discovery-20261205';
 
 export const PROGRESSION_SAVE_KEY = 'eduni.explore.progression.v1';
 export const MAX_PHOTO_DISTANCE = 10;

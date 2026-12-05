@@ -95,8 +95,10 @@ export function createUI(onAction) {
         const heading = document.createElement('h3'); heading.textContent = '진화 경로'; evolution.append(heading);
         const makeForm = form => {
           const item = document.createElement('button'); item.type = 'button'; item.className = 'dex-evolution-form'; item.textContent = form.name;
-          if (portrait(form.image)) {
-            const img = document.createElement('img'); img.src = portrait(form.image); img.alt = ''; img.loading = 'lazy'; img.width = img.height = 52; item.prepend(img);
+          const image = /^\d+-\d+\.webp$/.test(form.formImage || '')
+            ? `../assets/pokemon-forms/${form.formImage}` : portrait(form.image);
+          if (image) {
+            const img = document.createElement('img'); img.src = image; img.alt = ''; img.loading = 'lazy'; img.width = img.height = 52; item.prepend(img);
           }
           item.disabled = !form.id;
           item.addEventListener('click', () => onAction({ type:'POKEMON_DEX_SELECT', id:form.id }));

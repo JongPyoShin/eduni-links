@@ -7,9 +7,11 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>초록빛 탐험 — 숲과 물가</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="../explore.css?v=jungle-field-ball-20261204">
+  <link rel="stylesheet" href="../explore.css?v=jungle-expedition-20261205">
   <link rel="stylesheet" href="/sudoku-assets/eduni_companion.css?v=progression-20261015">
-  <link rel="stylesheet" href="../mobile_view.css?v=jungle-quiz-readability-20261204">
+  <link rel="stylesheet" href="../mobile_view.css?v=jungle-expedition-20261205">
+  <link rel="stylesheet" href="../care_scene.css?v=1">
+  <link rel="stylesheet" href="../battle_arena.css?v=battle-matchups-20261205">
   <style>
     .install-tools { margin-top: 7px; pointer-events: auto; }
     .install-tools button { min-height: 44px; padding: 5px 9px; border: 1px solid #bfcdb3; border-radius: 9px; background: #fffdf0; color: #234e39; font: inherit; font-size: 11px; font-weight: 700; touch-action: manipulation; }
@@ -42,6 +44,7 @@
         <button id="worldmap-button" type="button" aria-label="탐험 지도">🗺️ 지도</button>
         <button id="codex-button" type="button" aria-label="포켓몬 도감">📖 도감 <span id="learning-count"></span></button>
         <button id="bridge-radio" type="button" hidden>📻 무전</button>
+        <button id="shop-button" type="button">🏕️ 상점</button>
         <button id="equipment-button" type="button" aria-label="탐험 장비">🎒 장비</button>
       </nav>
       </div>
@@ -54,7 +57,7 @@
     </div>
     <p class="hint">방향키 · WASD · 조이스틱 · 땅을 눌러 이동</p>
     <section id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title" aria-describedby="panel-body">
-      <div class="card"><button id="panel-close" type="button" aria-label="닫기">×</button><span id="panel-icon" class="panel-icon">🌿</span><p id="panel-kicker"></p><h2 id="panel-title"></h2><ol id="field-album" aria-label="방송 소식 모음" hidden></ol><ol id="bridge-slots" aria-label="강 위의 네 칸" hidden></ol><p id="panel-body"></p><div id="panel-types" hidden></div><div id="panel-tabs" aria-label="도감 종류" hidden></div><div id="panel-search" hidden></div><div id="panel-cards" hidden></div><div id="panel-notes" hidden></div><div id="panel-evolutions" hidden></div><div id="panel-stats" hidden></div><div id="panel-forms" hidden></div><div id="panel-actions"></div></div>
+      <div class="card"><button id="panel-close" type="button" aria-label="닫기">×</button><span id="panel-icon" class="panel-icon">🌿</span><p id="panel-kicker"></p><h2 id="panel-title"></h2><div id="care-stage" hidden></div><ol id="field-album" aria-label="방송 소식 모음" hidden></ol><ol id="bridge-slots" aria-label="강 위의 네 칸" hidden></ol><p id="panel-body"></p><div id="panel-types" hidden></div><div id="panel-tabs" aria-label="도감 종류" hidden></div><div id="panel-search" hidden></div><div id="panel-cards" hidden></div><div id="panel-notes" hidden></div><div id="panel-evolutions" hidden></div><div id="panel-stats" hidden></div><div id="panel-forms" hidden></div><div id="panel-actions"></div></div>
     </section>
     <section id="tool-view" hidden role="dialog" aria-modal="true" aria-label="탐험 도구 보기">
       <div class="viewfinder-reticle" aria-hidden="true"><span></span></div>
@@ -65,7 +68,7 @@
     <output id="qa" hidden></output>
   </main>
   <script defer src="/sudoku-assets/eduni_companion.js?v=progression-20261015"></script>
-  <script type="module" src="../src/explore/main.js?v=jungle-field-ball-20261204"></script>
+  <script type="module" src="../src/explore/main.js?v=dex-wooper-1"></script>
   <script type="module" src="./mobile_view.js?v=mobile-view-20261202"></script>
   <script type="module" src="./pwa.js?v=jungle-starters-20261202"></script>
 </body>

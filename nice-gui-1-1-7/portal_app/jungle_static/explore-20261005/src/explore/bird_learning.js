@@ -1,4 +1,4 @@
-import { LEARNING_BIRDS, LEARNING_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=jungle-capture-20261202';
+import { LEARNING_BIRDS, LEARNING_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=jungle-discovery-20261205';
 
 export const BIRD_LEARNING_KEY = 'eduni.explore.birdLearning.v1';
 const birdById = new Map(LEARNING_BIRDS.map(bird => [bird.id, bird]));

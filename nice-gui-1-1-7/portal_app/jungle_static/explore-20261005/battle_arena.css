@@ -1,0 +1,64 @@
+#panel[data-layout="battle-arena"] {
+  background: radial-gradient(ellipse at top,#254f56,#0d2736 68%);
+  align-items: center; justify-content: center; padding: max(6px,env(safe-area-inset-top)) 8px max(6px,env(safe-area-inset-bottom));
+}
+#panel[data-layout="battle-arena"] .card {
+  display: flex; flex-direction: column; box-sizing: border-box; width: min(100%,760px); max-height: 100%; padding: 14px;
+  border: 1px solid #689e93; border-radius: 20px; background: #102d36; color: #effcf4; box-shadow: 0 18px 65px #00181870;
+}
+#panel[data-layout="battle-arena"] .card > :is(#panel-icon,#panel-close,#panel-body,#panel-search,#panel-tabs,#panel-notes,#panel-forms,#panel-cards,#panel-evolutions,#panel-stats,#panel-types,#bridge-slots,#field-album) {display:none}
+#panel[data-layout="battle-arena"] #panel-title {margin:2px 0 10px; padding:0; font-size:clamp(20px,3.4vw,28px); color:#fff5cf}
+#panel[data-layout="battle-arena"] #panel-kicker {margin:0; color:#93dfce; font-size:13px}
+#battle-arena[hidden] {display:none}
+.arena-field {height:clamp(240px,51dvh,395px); position:relative; isolation:isolate; overflow:hidden; border-radius:14px;
+  background:radial-gradient(ellipse at 74% 8%,#fff6ad 0,transparent 25%),linear-gradient(#83d4cf,#e2f0b6 49%,#7cc096 50%,#3e9c7b 100%)}
+.arena-horizon {position:absolute;inset:24% -1% 44%;background:linear-gradient(160deg,#7fb9a6,#428879);
+  clip-path:polygon(0 39%,9% 25%,17% 49%,27% 9%,36% 44%,47% 29%,57% 54%,72% 0,79% 31%,87% 19%,100% 45%,100% 100%,0 100%)}
+.arena-court {position:absolute;left:-12%;right:-12%;top:49%;bottom:-18%;transform:rotate(-10deg);border-radius:50%;
+  border:3px solid #e5edac;box-shadow:inset 0 0 0 7px #64ad82,inset 0 0 0 9px #d3e99c;
+  background:repeating-linear-gradient(90deg,#acd28e 0 13%,#a2cc87 13% 26%)}
+.arena-court::after {content:'';position:absolute;left:45%;top:17%;width:14%;height:51%;border:2px solid #e0eeb1;border-radius:50%}
+.arena-fighter {position:absolute; width:43%;height:60%;pointer-events:none}
+.arena-fighter.wild {right:5%;top:4%;width:37%;height:54%}
+.arena-fighter.partner {left:2%;bottom:7%}
+.arena-shadow {position:absolute;bottom:4%;left:16%;width:68%;height:10%;border-radius:50%;background:#233f4c39;filter:blur(2px)}
+.arena-pose {position:absolute;inset:0}
+.arena-pose img {display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #244c614d);animation:arena-breathe 2.6s ease-in-out infinite alternate}
+.arena-fighter.partner img {scale:-1 1}
+.arena-status {position:absolute;text-align:left;background:#163b41ed;color:#fff;border-radius:10px;padding:6px 10px;min-width:clamp(91px,23%,150px);box-shadow:0 2px 8px #1c59532b}
+.arena-status.wild {top:3%;left:3%} .arena-status.partner {bottom:3%;right:3%}
+.arena-status small,.arena-status strong {display:block} .arena-status small {font-size:11px;color:#bbede2} .arena-status strong {font-size:clamp(16px,2.5vw,21px)}
+.arena-health {display:flex;gap:6px;align-items:center;white-space:nowrap}
+.arena-health span {font:700 12px system-ui;color:white}
+.arena-health meter {appearance:none;background:#345357;border:0;border-radius:6px;height:8px;width:clamp(45px,9vw,75px)}
+.arena-health meter::-webkit-meter-bar {background:#345357;border:none;border-radius:6px}
+.arena-health meter::-webkit-meter-optimum-value {background:#8ae99a}
+.arena-models,.arena-effects {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.arena-models {z-index:1}
+.arena-fighter {z-index:2}
+.arena-fighter[data-model="ready"] .arena-shadow,.arena-fighter[data-model="ready"] .arena-pose img {visibility:hidden}
+.arena-effects {z-index:3}
+.arena-status {z-index:5}
+.arena-damage {pointer-events:none;position:absolute;z-index:4;color:#fff6ce;line-height:1;font-size:clamp(24px,5.5vw,38px);font-weight:900;text-shadow:-2px 0 #543f38,2px 0 #543f38,0 2px #543f38,0 -2px #543f38;opacity:0}
+.arena-shield {position:absolute;inset:4% 1%;background:radial-gradient(ellipse at top left,#d5ffff5e,transparent 65%);border:3px solid #bcfff3;border-radius:50%;box-shadow:0 0 18px #acffef;opacity:0}
+.arena-call {color:#e5f4e8;font-size:clamp(14px,2vw,17px);min-height:1.5em;margin:10px 0 0}
+#battle-arena[data-beat="contact"] .arena-court {box-shadow:inset 0 0 0 7px #64ad82,inset 0 0 0 9px #d3e99c,0 0 21px var(--move-light,#d3e99c)}
+#battle-arena[data-outcome="won"] .wild .arena-pose,#battle-arena[data-outcome="lost"] .partner .arena-pose {opacity:.55;transform:translateY(5%) rotate(-8deg)}
+#panel[data-layout="battle-arena"] #panel-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:8px}
+#panel[data-layout="battle-arena"] #panel-actions button {flex:1 1 auto;min-height:46px;background:#c3f2dc;color:#143b39;border:0;border-radius:10px;font-size:15px;font-weight:800}
+#panel[data-layout="battle-arena"] #panel-actions button:first-child {background:#ffe39d}
+#panel[data-layout="battle-arena"] #panel-actions button:last-child:not(:only-child) {flex:0 1 auto;background:#254c52;color:#d8efea}
+#panel[data-layout="battle-arena"] #panel-actions button:disabled {opacity:.55}
+@keyframes arena-breathe {to{transform:translateY(-2.5%) rotate(-1deg)}}
+@media(max-height:480px) and (orientation:landscape) {
+  #panel[data-layout="battle-arena"] .card {width:min(100%,850px);padding:6px 12px}
+  #panel[data-layout="battle-arena"] #panel-title {font-size:17px;margin:0 0 3px}
+  #panel[data-layout="battle-arena"] #panel-kicker {font-size:11px}
+  .arena-field {height:clamp(120px,48dvh,220px)} .arena-call {margin:2px 0}
+  #panel[data-layout="battle-arena"] #panel-actions {margin-top:3px}
+}
+@media(prefers-reduced-motion:reduce) {
+  #battle-arena *,#battle-arena *::after {animation:none!important;transition:none!important}
+}
+
+.ball-wheel .ball-odds { display:block; font-size:12px; font-weight:800; color:#23473a; }

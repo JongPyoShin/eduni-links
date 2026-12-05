@@ -1,5 +1,5 @@
 import { buildMixedQuestionSet } from './bird_learning.js?v=field-clues-20261202';
-import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=field-clues-20261202';
+import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=jungle-discovery-20261205';
 
 export const EXPLORE_SAVE_KEY = "eduni.explore.save.v1";
 const SAVE_VERSION = 1;
@@ -23,7 +23,7 @@ const QUESTIONS = [
   },
   {
     id: "river-perch",
-    prompt: "가지에 앉아 물가를 살펴보면 어떤 점이 좋을까요?",
+    prompt: "작은 물고기를 찾는 새가 물가 위 나뭇가지에 앉았어요. 먹이를 찾는 데 어떤 도움이 될까요?",
     answerId: "spot-small-prey",
     explanation: "가지 위에서 물가를 살펴보면 물속의 작은 먹이를 발견할 수 있어요.",
     choices: [

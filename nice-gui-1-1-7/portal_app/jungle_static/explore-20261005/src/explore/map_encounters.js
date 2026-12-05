@@ -1,5 +1,5 @@
 import { buildMixedQuestionSet } from './bird_learning.js?v=field-clues-20261202';
-import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=field-clues-20261202';
+import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=jungle-discovery-20261205';
 
 const keyFor = map => `eduni.explore.encounter.${map.id}.v1`;
 export const mapEncounterKey = keyFor;

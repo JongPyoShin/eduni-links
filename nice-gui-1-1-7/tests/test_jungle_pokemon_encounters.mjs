@@ -1,20 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POKEMON_DEX_ENTRIES } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_dex.js';
+import { POKEMON_DEX_ENTRIES, POKEMON_DEX_FAMILIES } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_dex.js';
 import { POKEMON_3D_MODEL_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_3d_models.js';
 import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
 import { getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
 import {
-  HABITAT_POOLS, POKEMON_ENCOUNTER_KEY, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballStock,
-  caughtRole, continuePokemonAttempt, encounterTargets, loadPokemonEncounters,
+  BALL_TYPES, HABITAT_POOLS, POKEMON_ENCOUNTER_KEY, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballEligibility, ballStock,
+  battleCatchChance, caughtRole, continuePokemonAttempt, encounterTargets, loadPokemonEncounters, settleBattleCapture,
   startFieldEncounter, castFieldBall, resolveFieldAnswer, resetPokemonDex, savePokemonEncounters, startPokemonAttempt, throwPokemonBall, WILD_ENCOUNTER_POOLS,
 } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
+import { buyPokemonItem, SHOP_PRICES, supplyPoints } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_economy.js';
 
 const map = { id: 'camp', region: { bird: { id: 'bluebird', x: 1, z: 2, radius: 2 },
   bonusEncounterAt: { id: 'bonus', x: 7, z: 8, radius: 1.8 } } };
 const birds = [{ id: 'sparrow', x: 3, z: 4, radius: 2 }, { id: 'magpie', x: 5, z: 6, radius: 2 }];
 const questions = [0, 1, 2].map(index => ({ id: `q${index}`, answerId: 'yes', choices: [{ id: 'yes' }, { id: 'no' }] }));
 const set = { questionIds: questions.map(question => question.id), choiceOrder: questions.map(() => ['yes', 'no']) };
+const eligibleBall = (active, save, preferred) => [preferred, '하이퍼볼', '슈퍼볼', '넷볼', '몬스터볼']
+  .find(type => type && ballStock(save)[type] > 0 && ballEligibility(active, type).eligible);
 
 test('habitats assign and rotate through the full local Dex roster', () => {
   const pools = Object.values(HABITAT_POOLS).flat();
@@ -54,7 +57,7 @@ test('wild encounter rotations use only matching local 3D models and keep stable
     const assigned = HABITAT_POOLS[mapId].filter(id => POKEMON_3D_MODEL_IDS.has(id));
     assert.equal(pool.length, assigned.length, `${mapId} keeps every eligible species`);
     assert.deepEqual(new Set(pool), new Set(assigned), `${mapId} preserves its habitat assignment`);
-    for (let day = 0; day < pool.length; day++) {
+    for (let day = 0; day < 4 * pool.length; day++) {
       const at = day * 86400000;
       const first = encounterTargets({ ...map, id: mapId }, birds, at);
       const repeated = encounterTargets({ ...map, id: mapId }, birds, at);
@@ -141,10 +144,11 @@ test('three first answers set the ball odds; escape survives reload and blocks i
   }
   assert.equal(save.active.status, 'ball');
   assert.equal(ballChance(save.active), .65);
-  const threshold = ballCatchChance(save.active, '슈퍼볼');
-  assert.equal(throwPokemonBall(save, () => threshold, 2000).caught, false);
-  assert.equal(throwPokemonBall(save, () => threshold - .001, 2000).caught, true);
-  const escaped = throwPokemonBall(save, () => .99, 2000);
+  const ball = eligibleBall(save.active, save, '슈퍼볼');
+  const threshold = ballCatchChance(save.active, ball);
+  assert.equal(throwPokemonBall(save, () => threshold, 2000, ball).caught, false);
+  assert.equal(throwPokemonBall(save, () => threshold - .001, 2000, ball).caught, true);
+  const escaped = throwPokemonBall(save, () => .99, 2000, ball);
   assert.equal(savePokemonEncounters(storage, escaped.save), true);
   const reloaded = loadPokemonEncounters(storage);
   assert.equal(reloaded.active, null);
@@ -161,7 +165,7 @@ test('catch persists Pokémon dex and representative-animal map completion', () 
     save = continuePokemonAttempt(answerPokemonAttempt(save, 'yes', question));
   }
   assert.equal(ballChance(save.active), .9);
-  const result = throwPokemonBall(save, () => .1, 2000);
+  const result = throwPokemonBall(save, () => .1, 2000, eligibleBall(save.active, save, '하이퍼볼'));
   assert.equal(result.caught, true);
   assert.equal(result.save.caught[target.speciesId].count, 1);
   assert.equal(result.save.caught[target.speciesId].firstMapId, 'camp');
@@ -170,7 +174,7 @@ test('catch persists Pokémon dex and representative-animal map completion', () 
   assert.equal(availableTarget(result.save, target, 2001), false);
   let repeat = startPokemonAttempt(result.save, target, set, 2000 + 86400000);
   for (const question of questions) repeat = continuePokemonAttempt(answerPokemonAttempt(repeat, 'yes', question));
-  const twice = throwPokemonBall(repeat, () => .1, 2000 + 86400001);
+  const twice = throwPokemonBall(repeat, () => .1, 2000 + 86400001, eligibleBall(repeat.active, repeat, '하이퍼볼'));
   assert.equal(twice.save.caught[target.speciesId].count, 2);
   assert.equal(twice.save.caught[target.speciesId].firstAt, 2000);
   assert.equal(twice.save.caught[target.speciesId].firstBall, '하이퍼볼');
@@ -185,43 +189,47 @@ test('stale answer cannot overwrite a completed throw in storage', () => {
   const expected = JSON.stringify(save.active);
   const staleAnswer = answerPokemonAttempt(save, 'yes', questions[0]);
   for (const question of questions) save = continuePokemonAttempt(answerPokemonAttempt(save, 'yes', question));
-  const caught = throwPokemonBall(save, () => .1, 2000);
+  const caught = throwPokemonBall(save, () => .1, 2000, eligibleBall(save.active, save, '하이퍼볼'));
   savePokemonEncounters(storage, caught.save);
   assert.equal(savePokemonEncounters(storage, staleAnswer, expected), false);
   assert.equal(loadPokemonEncounters(storage).active, null);
   assert.equal(loadPokemonEncounters(storage).caught[target.speciesId].count, 1);
 });
 
-test('chosen balls are spent, first catches award supplies, and dex reset is scoped', () => {
-  const target = encounterTargets(map, birds, 0)[0];
+test('chosen balls are spent without routine pack rewards, and dex reset preserves economy', () => {
+  const target = { ...encounterTargets(map, birds, 0)[0], speciesId: '7' };
   let save = startPokemonAttempt(loadPokemonEncounters(null), target, set, 1000);
   for (const question of questions) save = continuePokemonAttempt(answerPokemonAttempt(save, 'yes', question));
   const result = throwPokemonBall(save, () => .1, 2000, '몬스터볼');
   assert.equal(result.ball, '몬스터볼');
   assert.equal(result.chance, ballCatchChance(save.active, '몬스터볼'));
-  assert.equal(result.rewardPack['슈퍼볼'], 1);
-  assert.deepEqual(ballStock(result.save), { 몬스터볼: 4, 슈퍼볼: 3, 하이퍼볼: 3, 넷볼: 2 });
+  assert.equal(result.rewards.points, 5);
+  assert.equal(result.rewardPack, undefined);
+  assert.deepEqual(ballStock(result.save), { 몬스터볼: 2 + Number(result.rewards.treasure), 슈퍼볼: 2, 하이퍼볼: 1, 넷볼: 1 });
   assert.equal(result.save.caught[target.speciesId].firstBall, '몬스터볼');
-  const reset = resetPokemonDex({ ...result.save, unrelated: { badge: true } });
+  const reset = resetPokemonDex({ ...result.save, items: { evolutionStone: 2 }, evolutionExam: { status: 'active' }, unrelated: { badge: true } });
   assert.deepEqual(reset.caught, {});
   assert.deepEqual(reset.seen, {});
   assert.deepEqual(reset.roles, result.save.roles);
   assert.deepEqual(reset.balls, result.save.balls);
   assert.deepEqual(reset.rewardedSpecies, result.save.rewardedSpecies);
   assert.equal(reset.active, null);
+  assert.equal(reset.points, result.save.points);
+  assert.deepEqual(reset.items, { evolutionStone: 2 });
+  assert.equal(reset.evolutionExam, null);
   assert.deepEqual(reset.unrelated, { badge: true });
 });
 
-test('quiz grants a stronger ball once and an old ball phase with empty stock stays playable', () => {
+test('quiz does not grant free balls and old ball-phase saves stay unchanged', () => {
   const target = encounterTargets(map, birds, 0)[0];
   let save = startPokemonAttempt({ ...loadPokemonEncounters(null), balls: { 몬스터볼: 0, 슈퍼볼: 0, 하이퍼볼: 0, 넷볼: 0 } }, target, set, 1000);
   for (const question of questions) save = continuePokemonAttempt(answerPokemonAttempt(save, 'yes', question));
-  assert.equal(save.active.earnedBall, '하이퍼볼');
-  assert.equal(ballStock(save)['하이퍼볼'], 1);
+  assert.equal(save.active.earnedBall, undefined);
+  assert.equal(ballStock(save)['하이퍼볼'], 0);
   assert.equal(continuePokemonAttempt(save), save);
   const records = new Map([[POKEMON_ENCOUNTER_KEY, JSON.stringify({ ...save, balls: { 몬스터볼: 0, 슈퍼볼: 0, 하이퍼볼: 0, 넷볼: 0 } })]]);
   const reloaded = loadPokemonEncounters({ getItem: key => records.get(key) });
-  assert.equal(ballStock(reloaded)['하이퍼볼'], 1);
+  assert.equal(ballStock(reloaded)['하이퍼볼'], 0);
 });
 
 test('Net Ball adds a type bonus for water Pokémon while species catch rate affects odds', () => {
@@ -229,6 +237,15 @@ test('Net Ball adds a type bonus for water Pokémon while species catch rate aff
   let save = startPokemonAttempt(loadPokemonEncounters(null), target, set, 1000);
   for (const question of questions) save = continuePokemonAttempt(answerPokemonAttempt(save, 'yes', question));
   assert.ok(ballCatchChance(save.active, '넷볼') > ballCatchChance(save.active, '몬스터볼'));
+  const middleWater = { target: { speciesId: '8' }, status: 'choose' };
+  assert.equal(ballEligibility(middleWater, '넷볼').eligible, true);
+  assert.equal(ballEligibility(middleWater, '몬스터볼').eligible, false);
+  assert.equal(ballEligibility({ target: { speciesId: '47' } }, '넷볼').eligible, true,
+    'Net Ball meets the middle form tier for a bug Pokémon');
+  assert.equal(ballEligibility({ target: { speciesId: '7' } }, '몬스터볼').eligible, true,
+    'base starter should not inherit its final form catch tier');
+  assert.equal(ballEligibility({ target: { speciesId: '9' } }, '몬스터볼').eligible, false);
+  assert.equal(ballEligibility({ target: { speciesId: '9' } }, '하이퍼볼').eligible, true);
   const result = throwPokemonBall(save, () => 0, 2000, '넷볼');
   assert.equal(result.ball, '넷볼');
   assert.equal(result.save.caught['7'].firstBall, '넷볼');
@@ -243,9 +260,10 @@ test('field encounter charges the selected ball once and a correct answer guaran
   assert.equal(ready.active.status, 'choose');
   assert.deepEqual(ready.balls, initial.balls);
   assert.equal(resolveFieldAnswer(ready, 'yes', questions[0], 1010), null);
-  const thrown = castFieldBall(ready, '슈퍼볼');
-  assert.equal(thrown.balls['슈퍼볼'], initial.balls['슈퍼볼'] - 1);
-  assert.equal(castFieldBall(thrown, '슈퍼볼'), null);
+  const ball = eligibleBall(ready.active, ready, '슈퍼볼');
+  const thrown = castFieldBall(ready, ball);
+  assert.equal(thrown.balls[ball], initial.balls[ball] - 1);
+  assert.equal(castFieldBall(thrown, ball), null);
   assert.equal(savePokemonEncounters(store, thrown), true);
   const wrong = resolveFieldAnswer(loadPokemonEncounters(store), 'no', questions[0], 1050);
   assert.equal(wrong.correct, false);
@@ -253,20 +271,124 @@ test('field encounter charges the selected ball once and a correct answer guaran
   assert.equal(startFieldEncounter(wrong.save, target, set, 1060), wrong.save);
   const result = resolveFieldAnswer(wrong.save, 'yes', questions[0], 1100);
   assert.equal(result.caught, true);
-  assert.equal(result.save.caught[target.speciesId].firstBall, '슈퍼볼');
+  assert.equal(result.save.caught[target.speciesId].firstBall, ball);
   assert.equal(result.save.caught[target.speciesId].count, 1);
   assert.equal(availableTarget(result.save, target, 1101), false);
   assert.equal(resolveFieldAnswer(result.save, 'yes', questions[0], 1102), null);
 });
 
-test('legacy interrupted quiz migrates at the same question and empty pack gets one usable ball', () => {
+test('legacy interrupted quiz migrates at the same question without injecting free stock', () => {
   const target = encounterTargets(map, birds, 0)[0];
   const legacy = startPokemonAttempt(loadPokemonEncounters(null), target, set, 1000);
   legacy.active.index = 2;
   legacy.balls = {};
   const ready = startFieldEncounter(legacy, target, set, 1001);
   assert.equal(ready.active.questionIds[0], 'q2');
-  assert.equal(ready.balls['몬스터볼'], 1);
+  assert.equal(ready.balls['몬스터볼'] || 0, 0);
   assert.equal(castFieldBall(ready, '넷볼'), null);
-  assert.equal(castFieldBall(ready, '몬스터볼').balls['몬스터볼'], 0);
+  assert.equal(castFieldBall(ready, '몬스터볼'), null);
+  const funded = supplyPoints(supplyPoints(ready));
+  const purchased = buyPokemonItem(funded, 'ball:몬스터볼');
+  assert.equal(purchased.save.balls['몬스터볼'], 1);
+  assert.equal(castFieldBall({ ...ready, ...purchased.save }, '몬스터볼').balls['몬스터볼'], 0);
+});
+
+test('battle capture previews ball and species effects, then persists one paid result', () => {
+  const water = { id: 'water', speciesId: '7', mapId: 'camp', role: 'animal' };
+  const bug = { speciesId: '10' };
+  const other = { speciesId: '4' };
+  const rare = { speciesId: '150' };
+  const chance = (target, ball) => battleCatchChance({ target, ball });
+  assert.ok(chance(water, '몬스터볼') < chance(water, '슈퍼볼'));
+  assert.ok(chance(water, '슈퍼볼') < chance(water, '하이퍼볼'));
+  assert.ok(chance(water, '넷볼') > chance(water, '몬스터볼'));
+  assert.ok(chance(bug, '넷볼') > chance(bug, '몬스터볼'));
+  assert.equal(chance(other, '넷볼'), chance(other, '몬스터볼'));
+  assert.ok(chance(rare, '하이퍼볼') < chance(water, '하이퍼볼'));
+  assert.equal(chance({ speciesId: '9' }, '몬스터볼'), 0);
+  for (const species of POKEMON_DEX_ENTRIES) for (const ball of BALL_TYPES) {
+    const active = { target: { speciesId: species.id } };
+    const odds = battleCatchChance(active, ball);
+    if (ballEligibility(active, ball).eligible) assert.ok(odds >= .15 && odds <= .90, `${species.id} ${ball}: ${odds}`);
+    else assert.equal(odds, 0);
+  }
+
+  const values = new Map();
+  const store = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
+  const initial = { ...loadPokemonEncounters(store), rewardLedger: { day: 0, count: 0, targets: [], treasure: true } };
+  const paid = castFieldBall(startFieldEncounter(initial, water, set, 1000), '넷볼');
+  const won = { ...paid, active: { ...paid.active, status: 'won', battle: { battleId: 'battle-1', status: 'won' } } };
+  assert.equal(settleBattleCapture(paid, 1010, assert.fail), null);
+  savePokemonEncounters(store, won);
+  const saved = loadPokemonEncounters(store);
+  const expected = JSON.stringify(saved.active);
+  const caught = settleBattleCapture(saved, 1010, () => 0);
+  const miss = settleBattleCapture(saved, 1010, () => battleCatchChance(saved.active));
+  assert.equal(caught.caught, true);
+  assert.equal(caught.save.caught['7'].count, 1);
+  assert.deepEqual(caught.rewards, { points: 5, treasure: false });
+  assert.equal(miss.caught, false);
+  assert.deepEqual(miss.rewards, { points: 0, treasure: false });
+  for (const result of [caught, miss]) {
+    assert.deepEqual(result.save.balls, paid.balls);
+    assert.equal(result.save.active, null);
+    assert.equal(availableTarget(result.save, water, 1011), false);
+    assert.equal(result.save.lastBattleCapture.battleId, 'battle-1');
+  }
+  assert.deepEqual(miss.save.caught, paid.caught);
+  assert.deepEqual(miss.save.roles, paid.roles);
+  assert.equal(miss.save.points, paid.points);
+  assert.ok(savePokemonEncounters(store, miss.save, expected));
+  assert.equal(savePokemonEncounters(store, caught.save, expected), false);
+  const reloaded = loadPokemonEncounters(store);
+  assert.deepEqual(reloaded.lastBattleCapture, miss.save.lastBattleCapture);
+  assert.equal(settleBattleCapture(reloaded, 1020, assert.fail), null);
+  assert.equal(settleBattleCapture({ ...reloaded, active: won.active }, 90000000, assert.fail), null);
+});
+
+
+test('two ordinary slots always offer a basic form; guests mix all evolution stages', () => {
+  const paths = POKEMON_DEX_FAMILIES.flatMap(family => family.paths);
+  for (const mapId of Object.keys(WILD_ENCOUNTER_POOLS)) {
+    const counts = [0, 0, 0];
+    for (let day = 0; day < 32; day++) {
+      const normal = encounterTargets({ ...map, id: mapId }, birds, day * 86400000).slice(0, 3);
+      normal.forEach(({ speciesId }, index) => {
+        const path = paths.find(path => path.includes(speciesId));
+        const stage = path[0] === speciesId ? 0 : path.at(-1) === speciesId ? 2 : 1;
+        if (index < 2) assert.equal(stage, 0);
+        counts[stage]++;
+      });
+    }
+    assert.deepEqual(counts, [72, 16, 8], mapId);
+  }
+});
+
+test('partner points stop at exam readiness and never register an evolution automatically', () => {
+  let save = loadPokemonEncounters(null);
+  let now = 86400000;
+  function catchOne(id) {
+    save = { ...save, balls: Object.fromEntries(BALL_TYPES.map(type => [type, 1])) };
+    const target = { id: 'catch-' + now, speciesId: id, mapId: 'camp', role: 'animal' };
+    let pending = startFieldEncounter(save, target, set, now);
+    pending = castFieldBall(pending, eligibleBall(pending.active, pending, '몬스터볼'));
+    const wrong = resolveFieldAnswer(pending, 'no', questions[0], now);
+    assert.deepEqual(wrong.save.partner, save.partner);
+    const result = resolveFieldAnswer(wrong.save, 'yes', questions[0], now);
+    assert.equal(resolveFieldAnswer(result.save, 'yes', questions[0], now), null);
+    save = loadPokemonEncounters({getItem: () => JSON.stringify(result.save)});
+    now += 86400001;
+    return result;
+  }
+  catchOne('7');
+  assert.deepEqual(save.partner, { id: '7', points: 0, needed: 3 });
+  catchOne('7'); catchOne('7'); catchOne('7');
+  assert.deepEqual(save.partner, { id: '7', points: 3, needed: 3 });
+  catchOne('7');
+  assert.deepEqual(save.partner, { id: '7', points: 3, needed: 3 });
+  assert.equal(save.caught['8'], undefined);
+  assert.equal(save.caught['7'].trained, undefined);
+  assert.equal(catchOne('9').evolved, '');
+  assert.equal(save.caught['9'].count, 1);
+  assert.equal(resetPokemonDex(save).partner, null);
 });

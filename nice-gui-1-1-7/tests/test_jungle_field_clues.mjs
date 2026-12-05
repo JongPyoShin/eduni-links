@@ -1,10 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBirdSession, getBirdQuestion, loadBirdLearning, normalizeBirdLearningSave } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
-import { LEARNING_QUESTIONS, MIXED_QUESTIONS } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning_content.js';
+import { LEARNING_QUESTIONS, MIXED_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning_content.js';
 import { discoveryConfig, canRecordDiscovery } from '../portal_app/jungle_static/explore-20261005/src/explore/discoveries.js';
-import { MAP_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/map_content.js';
+import { MAP_CONTENT, MAP_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/map_content.js';
 import { createBridgeQuest } from '../portal_app/jungle_static/explore-20261005/src/explore/river_bridge.js';
+
+test('every playable or resumable question has distinct choices and one keyed answer', () => {
+  const questions = [...MIXED_QUESTIONS_WITH_LEGACY, ...MAP_IDS.flatMap(id => [
+    ...MAP_CONTENT[id].animal.questions, ...discoveryConfig(id).missions,
+  ])];
+  for (const q of questions) {
+    assert.ok(q.prompt.trim() && q.explanation.trim(), q.id);
+    assert.ok(q.choices.length >= 2, q.id);
+    assert.equal(new Set(q.choices.map(c => c.id)).size, q.choices.length, q.id);
+    assert.equal(new Set(q.choices.map(c => c.text.trim())).size, q.choices.length, q.id);
+    assert.equal(q.choices.filter(c => c.id === q.answerId).length, 1, q.id);
+  }
+});
 
 test('new rounds draw clue questions across seven subjects at both levels; old rounds still resume', () => {
   for (const difficulty of ['easy', 'challenge']) {

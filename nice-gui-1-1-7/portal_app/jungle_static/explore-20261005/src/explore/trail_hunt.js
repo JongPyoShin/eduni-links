@@ -85,7 +85,7 @@ export function createTrailHunt(world, scene, storage) {
         const next = treasures.find(t => t.marker.visible);
         const nextTrail = next && world.region.trails[next.id];
         const hint = nextTrail ? '다음은 '+world.region.landmarks[nextTrail.id].name+' 가는 길!' : '';
-        reward(count === 3 ? badge+' 배지 완성!' : item+' '+count+'/3 · '+hint, marker.position);
+        reward(count === 3 ? badge+' 배지 완성!' : item+' '+count+'/3 · '+hint, marker.position, id);
       }
     },
   };

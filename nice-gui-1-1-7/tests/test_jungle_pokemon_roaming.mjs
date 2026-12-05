@@ -4,7 +4,7 @@ import { createWorld } from '../portal_app/jungle_static/explore-20261005/src/ex
 import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
 import { getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
 import { encounterTargets } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
-import { createPokemonPatrol, livePokemonTarget, portraitMotion } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_roaming.js';
+import { captureRadius, createPokemonPatrol, livePokemonTarget, portraitMotion } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_roaming.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -13,6 +13,7 @@ test('wild Pokémon patrol short walkable routes in every map and stay within in
     const world = createWorld(map.region);
     const targets = encounterTargets(map, getLearningBirds(map.region), 0).slice(0, 3);
     for (const target of targets) {
+      assert.equal(captureRadius(target), 7.5 * target.radius);
       const patrol = createPokemonPatrol(world, target);
       const start = patrol.snapshot();
       assert.ok(patrol.route.length > 1, `${map.id}:${target.role} has a patrol route`);

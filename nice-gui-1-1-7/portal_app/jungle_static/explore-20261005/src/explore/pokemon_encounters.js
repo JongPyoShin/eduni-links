@@ -1,4 +1,4 @@
-import { POKEMON_DEX_ENTRIES } from './pokemon_dex.js?v=national-dex-1025';
+import { POKEMON_DEX_ENTRIES, POKEMON_DEX_FAMILIES } from './pokemon_dex.js?v=dex-wooper-1';
 import { HABITAT_POOLS } from './pokemon_habitats.js?v=jungle-habitat-roster-20261202';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 
@@ -7,7 +7,7 @@ export const ENCOUNTER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const BALL_ODDS = [0.35, 0.35, 0.65, 0.9];
 export const BALL_TYPES = Object.freeze(['몬스터볼', '슈퍼볼', '하이퍼볼', '넷볼']);
 export const STARTER_BALLS = Object.freeze({ 몬스터볼: 3, 슈퍼볼: 2, 하이퍼볼: 1, 넷볼: 1 });
-export const CAPTURE_PACK = Object.freeze({ 몬스터볼: 2, 슈퍼볼: 1, 하이퍼볼: 1, 넷볼: 1 });
+import { awardEncounter } from './pokemon_economy.js';
 
 export { HABITAT_POOLS };
 
@@ -28,19 +28,67 @@ function eligibleHabitatPool(mapId, sourcePool) {
     const other = Math.floor(random() * (index + 1));
     [pool[index], pool[other]] = [pool[other], pool[index]];
   }
-  for (let day = 0; day < pool.length; day += 1) {
-    const familyIds = [0, 1, 2].map(offset => familyKey(speciesById.get(pool[(day * 3 + offset) % pool.length])));
-    if (new Set(familyIds).size !== familyIds.length)
-      throw new Error(`3D encounter order ${mapId} needs a new shuffle seed`);
-  }
   return Object.freeze(pool);
 }
 export const WILD_ENCOUNTER_POOLS = Object.freeze(Object.fromEntries(
   Object.entries(HABITAT_POOLS).map(([mapId, pool]) => [mapId, eligibleHabitatPool(mapId, pool)]),
 ));
+// Classify from the actual paths, not Dex numbers (Pichu evolves into Pikachu).
+const stageById = new Map();
+const nextForm = new Map();
+for (const family of POKEMON_DEX_FAMILIES) {
+  for (const path of family.paths) path.forEach((id, index) => {
+    const next = path[index + 1];
+    stageById.set(id, index === 0 ? 'base' : next ? 'middle' : 'final');
+    if (next && !nextForm.has(id)) nextForm.set(id, next);
+  });
+}
+
+function dailyLineup(pool, day) {
+  const bases = pool.filter(id => stageById.get(id) === 'base');
+  const guestStage = ['middle', 'final', 'base', 'middle'][day % 4];
+  const guests = pool.filter(id => stageById.get(id) === guestStage);
+  const cycle = Math.floor(day / 4);
+  const guestIndex = guestStage === 'middle' ? 2 * cycle + Number(day % 4 === 3) : cycle;
+  const guest = guests[guestIndex % guests.length] || bases[day % bases.length];
+  const occupied = new Set([familyKey(speciesById.get(guest))]);
+  const lineup = [];
+  for (let i = 0; i < bases.length && lineup.length < 2; i++) {
+    const id = bases[(day + i) % bases.length];
+    const family = familyKey(speciesById.get(id));
+    if (!occupied.has(family)) { occupied.add(family); lineup.push(id); }
+  }
+  return [...lineup, guest];
+}
+
+export function partnerProgress(save) {
+  const partner = save.partner;
+  if (!partner) return '';
+  if (partner.points >= partner.needed) return speciesById.get(partner.id).name + ' 진화 시험 준비 완료!';
+  return speciesById.get(partner.id).name + ' 키우는 중! 포켓몬을 ' +
+    (partner.needed - partner.points) + '번 더 잡으면 진화 시험에 도전할 수 있어요.';
+}
+
+function growPartner(save, caught) {
+  let partner = save.partner;
+  if (partner && caught[partner.id] && nextForm.has(partner.id)) {
+    partner = { ...partner, points: Math.min(partner.needed, partner.points + 1) };
+  } else partner = null;
+  if (!partner) {
+    const id = Object.keys(caught).find(id => !caught[id].trained && nextForm.has(id));
+    if (id) partner = { id, points: 0, needed: stageById.get(id) === 'base' ? 3 : 5 };
+  }
+  return { partner, evolved: '' };
+}
+
 const empty = () => ({ version: 1, caught: {}, seen: {}, roles: {}, cooldowns: {}, active: null,
-  balls: { ...STARTER_BALLS }, rewardedSpecies: {}, recentQuestionIds: [], recentSubjects: [] });
-export const ballStock = save => Object.fromEntries(BALL_TYPES.map(type => [type, Math.max(0, Number(save.balls?.[type]) || 0)]));
+  lastBattleCapture: null,
+  balls: { ...STARTER_BALLS }, points: 0, items: { evolutionStone: 0 }, claimedLoot: {}, rewardLedger: null,
+  rewardedSpecies: {}, recentQuestionIds: [], recentSubjects: [] });
+export const ballStock = save => Object.fromEntries(BALL_TYPES.map(type => {
+  const count = Number(save.balls?.[type]);
+  return [type, Number.isFinite(count) ? Math.max(0, count) : 0];
+}));
 export const ballCatchChance = (active, type) => {
   const base = ballChance(active);
   const tier = { 몬스터볼: 0, 슈퍼볼: 1, 하이퍼볼: 2, 넷볼: 0 };
@@ -52,7 +100,7 @@ export const ballCatchChance = (active, type) => {
   return Math.max(.05, Math.min(.98, (base + (tier[type] - tier[ballName(base)]) * .1 + bonus) * rarityFactor * specialFactor));
 };
 export function resetPokemonDex(save) {
-  return { ...save, caught: {}, seen: {}, active: null };
+  return { ...save, caught: {}, seen: {}, careBySpecies: {}, active: null, lastBattleCapture: null, partner: null, evolutionExam: null };
 }
 export const encounterDay = now => Math.floor(now / 86400000);
 export const encounterSlot = target => `${target.mapId}:${target.role}`;
@@ -63,9 +111,10 @@ export function encounterTargets(map, birds, now = Date.now()) {
   const pool = WILD_ENCOUNTER_POOLS[map.id] || [];
   if (pool.length < 3) return [];
   const day = encounterDay(now);
+  const lineup = dailyLineup(pool, day);
   const placements = [map.region.bird, ...birds];
   const targets = placements.map((place, index) => {
-    const speciesId = pool[(day * 3 + index) % pool.length];
+    const speciesId = lineup[index];
     const species = speciesById.get(speciesId);
     const role = index === 0 ? 'animal' : `bird${index}`;
     const locomotion = species.types.includes('비행') || hoveringSpecies.has(String(species.id)) ? 'fly' : 'walk';
@@ -79,7 +128,9 @@ export function encounterTargets(map, birds, now = Date.now()) {
   const remaining = pool.map(id => speciesById.get(id)).filter(species => !occupied.has(species.id) &&
     !occupiedFamilies.has(familyKey(species)));
   const common = remaining.filter(species => species.rarity === 'common');
-  const bonusPool = common.length ? common : remaining;
+  const candidates = common.length ? common : remaining;
+  const young = candidates.filter(species => stageById.get(species.id) === 'base');
+  const bonusPool = young.length ? young : candidates;
   if (!bonusPool.length) return targets;
   const place = map.region.bonusEncounterAt;
   const species = bonusPool[Math.floor(day / 3) % bonusPool.length];
@@ -93,9 +144,10 @@ export function loadPokemonEncounters(storage) {
     const saved = JSON.parse(storage?.getItem(POKEMON_ENCOUNTER_KEY) || 'null');
     if (saved?.version === 1 && saved.caught && saved.seen && saved.roles && saved.cooldowns) {
       const balls = saved.balls ? ballStock(saved) : { ...STARTER_BALLS };
-      if (saved.active?.status === 'ball' && BALL_TYPES.every(type => balls[type] === 0))
-        balls[ballName(ballChance(saved.active))] = 1;
-      return { ...empty(), ...saved, balls,
+      const exam = saved.evolutionExam;
+      const evolutionExam = exam?.status === 'active' && exam.fromId === '194' && exam.targetId === '980' ? null : exam;
+      return { ...empty(), ...saved, balls, items: { evolutionStone: 0, ...(saved.items || {}) },
+        evolutionExam,
         rewardedSpecies: saved.rewardedSpecies || Object.fromEntries(Object.keys(saved.caught).map(id => [id, true])),
         recentQuestionIds: Array.isArray(saved.recentQuestionIds) ? saved.recentQuestionIds : [],
         recentSubjects: Array.isArray(saved.recentSubjects) ? saved.recentSubjects : [] };
@@ -147,14 +199,28 @@ export function continuePokemonAttempt(save) {
   if (!active.lastCorrect) return { ...save, active: { ...active, status: 'question' } };
   const index = active.index + 1;
   if (index !== 3) return { ...save, active: { ...active, index, status: 'question' } };
-  const earnedBall = ballName(ballChance(active));
-  const balls = ballStock(save);
-  balls[earnedBall] += 1;
-  return { ...save, balls, active: { ...active, index, status: 'ball', earnedBall } };
+  return { ...save, active: { ...active, index, status: 'ball' } };
 }
 
 export const ballChance = active => BALL_ODDS[active.firstTry.filter(Boolean).length];
 export const ballName = chance => chance >= .9 ? '하이퍼볼' : chance >= .65 ? '슈퍼볼' : '몬스터볼';
+
+const ballTier = Object.freeze({ 몬스터볼: 0, 넷볼: 0, 슈퍼볼: 1, 하이퍼볼: 2 });
+export function ballEligibility(active, type) {
+  const species = speciesById.get(String(active?.target?.speciesId));
+  if (!active?.target || !species || !BALL_TYPES.includes(type))
+    return { eligible: false, requiredBall: '몬스터볼', reason: '포켓몬이나 볼 정보를 확인할 수 없어요.', chance: 0 };
+  const stage = stageById.get(String(species.id)) || 'single';
+  const total = Number(species.baseStatTotal) || 0;
+  const requiredTier = ['legendary', 'mythical', 'very-rare'].includes(species.rarity) || total >= 520
+    ? 2 : stage === 'final' || stage === 'middle' || (species.rarity === 'rare' && total >= 400) ? 1 : 0;
+  const requiredBall = requiredTier === 2 ? '하이퍼볼' : requiredTier === 1 ? '슈퍼볼' : '몬스터볼';
+  const netBonus = type === '넷볼' && species.types.some(item => item === '물' || item === '벌레');
+  const eligible = ballTier[type] + Number(netBonus) >= requiredTier;
+  return { eligible, requiredBall,
+    reason: eligible ? '' : `${species.name} 포획에는 ${requiredBall} 이상이 필요해요.`,
+    chance: active.status === 'ball' ? ballCatchChance(active, type) : 1 };
+}
 
 export function throwPokemonBall(save, random = Math.random, now = Date.now(), selectedBall) {
   const active = save.active;
@@ -162,6 +228,7 @@ export function throwPokemonBall(save, random = Math.random, now = Date.now(), s
   selectedBall ||= ballName(ballChance(active));
   const stock = ballStock(save);
   if (!BALL_TYPES.includes(selectedBall) || stock[selectedBall] < 1) return null;
+  if (!ballEligibility(active, selectedBall).eligible) return null;
   const { target } = active;
   const chance = ballCatchChance(active, selectedBall);
   const caught = random() < chance;
@@ -171,19 +238,20 @@ export function throwPokemonBall(save, random = Math.random, now = Date.now(), s
 function recordCatch(save, active, selectedBall, caught, chance, now, balls) {
   const { target } = active;
   const firstCatch = caught && !save.rewardedSpecies?.[target.speciesId];
-  if (firstCatch) for (const type of BALL_TYPES) balls[type] += CAPTURE_PACK[type];
   const roles = { ...save.roles };
   if (caught) roles[target.mapId] = [...new Set([...(roles[target.mapId] || []), target.role])];
-  return { caught, chance, ball: selectedBall, rewardPack: firstCatch ? CAPTURE_PACK : null, target, save: { ...save, active: null, roles, balls,
+  const previous = save.caught[target.speciesId];
+  const collection = caught ? { ...save.caught, [target.speciesId]: {
+    ...previous, count: (previous?.count || 0) + 1, firstAt: previous?.firstAt || now,
+    firstMapId: previous?.firstMapId || target.mapId, firstBall: previous?.firstBall || selectedBall,
+  } } : save.caught;
+  const growth = caught ? growPartner(save, collection) : { partner: save.partner, evolved: '' };
+  const rewards = caught ? awardEncounter({ ...save, balls }, target, now) : { save: { ...save, balls }, points: 0, treasure: false };
+  return { caught, chance, evolved: growth.evolved, ball: selectedBall, rewards: { points: rewards.points, treasure: rewards.treasure }, target, save: { ...rewards.save, active: null, roles,
     rewardedSpecies: firstCatch ? { ...save.rewardedSpecies, [target.speciesId]: true } : save.rewardedSpecies,
     recentQuestionIds: [...(save.recentQuestionIds || []), ...active.questionIds].slice(-18),
     recentSubjects: [...(save.recentSubjects || []), ...(active.subjects || [])].slice(-18),
-    caught: caught ? { ...save.caught, [target.speciesId]: {
-      count: (save.caught[target.speciesId]?.count || 0) + 1,
-      firstAt: save.caught[target.speciesId]?.firstAt || now,
-      firstMapId: save.caught[target.speciesId]?.firstMapId || target.mapId,
-      firstBall: save.caught[target.speciesId]?.firstBall || selectedBall,
-    } } : save.caught,
+    caught: collection, partner: growth.partner,
     cooldowns: { ...save.cooldowns, [encounterSlot(target)]: now + ENCOUNTER_COOLDOWN_MS } } };
 }
 
@@ -193,9 +261,7 @@ export function startFieldEncounter(save, target, set, now) {
   if (!next || next.active.fieldBallFlow) return next;
   const previous = next.active;
   const index = Math.min(previous.index || 0, previous.questionIds.length - 1);
-  const stock = ballStock(next);
-  if (!BALL_TYPES.some(type => stock[type] > 0)) stock['몬스터볼'] = 1;
-  return { ...next, balls: stock, active: { target, fieldBallFlow: true, status: 'choose', index: 0,
+  return { ...next, active: { target, fieldBallFlow: true, status: 'choose', index: 0,
     questionIds: [previous.questionIds[index]], choiceOrder: [previous.choiceOrder[index]],
     subjects: (previous.subjects || []).slice(index, index + 1) } };
 }
@@ -204,7 +270,40 @@ export function castFieldBall(save, ball) {
   const active = save.active;
   const stock = ballStock(save);
   if (!active?.fieldBallFlow || active.status !== 'choose' || !BALL_TYPES.includes(ball) || stock[ball] < 1) return null;
+  if (!ballEligibility(active, ball).eligible) return null;
   return { ...save, balls: { ...stock, [ball]: stock[ball] - 1 }, active: { ...active, ball, status: 'question' } };
+}
+
+export function battleCatchChance(active, ball = active?.ball) {
+  if (!ballEligibility(active, ball).eligible) return 0;
+  const species = speciesById.get(String(active?.target?.speciesId));
+  const catchRate = Math.max(0, Math.min(255, Number(species.captureRate) || 0));
+  const statFactor = Math.max(0, Math.min(1, (650 - species.baseStatTotal) / 470));
+  const netBonus = ball === '넷볼' && species.types.some(type => type === '물' || type === '벌레');
+  const ballBonus = netBonus ? .20 : ballTier[ball] * .095;
+  return Math.max(.15, Math.min(.90, .19 + .37 * catchRate / 255 + .14 * statFactor + ballBonus));
+}
+
+export function settleBattleCapture(save, now = Date.now(), random = Math.random) {
+  const active = save?.active;
+  const { target, ball, battle } = active || {};
+  if (!active?.fieldBallFlow || active.status !== 'won' || battle?.status !== 'won' ||
+      !target?.id || !Array.isArray(active.questionIds) || !availableTarget(save, target, now)) return null;
+  const battleId = battle.battleId || `legacy:${target.id}`;
+  if (save.lastBattleCapture?.battleId === battleId) return null;
+  const chance = battleCatchChance(active);
+  if (!chance) return null;
+  const result = recordCatch(save, active, ball, random() < chance, chance, now, ballStock(save));
+  const lastBattleCapture = { battleId, caught: result.caught, chance, evolved: result.evolved,
+    ball, rewards: result.rewards, target, settledAt: now };
+  return { ...result, save: { ...result.save, lastBattleCapture } };
+}
+
+export function useEvolutionItem(save, speciesId) {
+  const id = String(speciesId);
+  if (!save.caught?.[id] || !nextForm.has(id)) return { ok: false, reason: '진화할 포켓몬을 확인할 수 없어요.', save };
+  if ((Number(save.items?.evolutionStone) || 0) < 1) return { ok: false, reason: '진화의 돌이 없어요.', save };
+  return { ok: true, save: { ...save, items: { ...save.items, evolutionStone: save.items.evolutionStone - 1 } } };
 }
 
 export function resolveFieldAnswer(save, choice, question, now) {

@@ -168,6 +168,10 @@ export function createPokemonPatrol(world, target, { seed = target?.speciesId ||
   return { update, snapshot, route: route.map(point => ({ ...point })), anchor: { ...anchor }, home: { ...home }, pauseRadius };
 }
 
+export function captureRadius(target) {
+  return target.radius * 7.5;
+}
+
 export function livePokemonTarget(target, wildPokemon) {
   const actor = wildPokemon?.find(item => item.target.id === target.id);
   if (!actor?.position) return target;

@@ -1,0 +1,16 @@
+#panel[data-layout="pet-care"] #panel-icon,#care-stage[hidden]{display:none}
+#care-stage{position:relative;isolation:isolate;width:100%;height:clamp(96px,20dvh,172px);overflow:hidden;border-radius:16px;background:radial-gradient(ellipse at 50% 88%,#c4db96 0 22%,transparent 23%),linear-gradient(#e6f4e5 58%,#d6e8b6 59%)}
+#care-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#care-stage img{position:absolute;left:50%;bottom:8%;height:82%;width:auto;transform:translateX(-50%);object-fit:contain}
+#care-stage .care-caption{position:absolute;top:5px;left:8px;font-size:.8rem;font-weight:bold;color:#29452c}
+.care-dish{position:absolute;left:55%;bottom:5%;width:1.9em;text-align:center;border-radius:50%;background:#eed4a0;border-bottom:3px solid #ad8155;font-size:1.25rem;line-height:1.2;opacity:0}
+#care-stage:is([data-phase="ready"],[data-phase="eating"]) .care-dish{opacity:1}
+#care-stage[data-phase="eating"] .care-dish{animation:care-bites 1.65s ease-in forwards}
+#care-stage[data-phase="eating"] img{animation:care-peck .55s ease-in-out 3}
+#care-stage[data-phase="happy"] img{animation:care-hop .5s ease-in-out 3}
+@keyframes care-bites{0%,22%{transform:translate(0,0) scale(1)}42%{transform:translate(-50%,-20%) scale(.78)}75%{transform:translate(-75%,-45%) scale(.53)}100%{transform:translate(-95%,-75%) scale(0)}}
+@keyframes care-peck{50%{transform:translate(-48%,4%) rotate(6deg)}}
+@keyframes care-hop{50%{transform:translate(-50%,-9%)}}
+#care-stage[data-phase="question"]{height:clamp(54px,10dvh,88px)}
+@media(max-height:470px){#care-stage{height:64px}#care-stage[data-phase="question"]{display:none}}
+@media(prefers-reduced-motion:reduce){#care-stage *,#care-stage img{animation:none!important}}

@@ -1,4 +1,4 @@
-import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=field-clues-20261202';
+import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=jungle-discovery-20261205';
 
 const TRAIL_POINTS = [
   { x: -8, z: 6 },

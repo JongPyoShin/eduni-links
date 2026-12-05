@@ -5,6 +5,9 @@ button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparen
 button:focus-visible { outline: 3px solid #f6c858; outline-offset: 3px; }
 #game, #world { position: fixed; inset: 0; width: 100%; height: 100%; }
 #world { display: block; touch-action: none; }
+#wild-pokemon-labels { position: fixed; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
+.wild-pokemon-name { position: absolute; transform: translate(-50%, -100%); max-width: min(180px, 42vw); padding: 3px 9px; border: 1px solid #fff9; border-radius: 999px; background: #173f35e8; color: #fffbe8; font-size: 14px; font-weight: 800; line-height: 1.35; text-align: center; white-space: nowrap; text-shadow: 0 1px 2px #102d28; box-shadow: 0 2px 8px #102d2855; pointer-events: none; }
+.wild-pokemon-name[hidden] { display: none; }
 .hud { position: absolute; top: max(18px, env(safe-area-inset-top)); left: 22px; right: 22px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; pointer-events: none; }
 .hud-actions { display: grid; justify-items: end; gap: 8px; pointer-events: none; }
 .hud-actions > button { width: 100%; text-align: center; }
@@ -73,15 +76,12 @@ h1 { font-size: 22px; letter-spacing: -.05em; margin: 5px 0 6px; }
 #panel-kicker { font-size: 10px; color: #87925b; letter-spacing: .08em; }
 .card h2 { font-size: 23px; margin: 10px 0; }
 #panel-body { white-space: pre-line; line-height: 1.7; font-size: 14px; color: #5e7058; }
-#panel[data-question="true"] #panel-title { font-size: 15px; color: #68775e; margin: 6px 0 14px; }
-#panel[data-question="true"] #panel-body { font-size: 22px; line-height: 1.55; font-weight: 700; color: #203e2b; overflow-wrap: anywhere; }
-#panel[data-question="true"] .panel-icon { font-size: 28px; margin: 0 0 6px; }
 #panel-actions { display: grid; gap: 9px; margin-top: 20px; }
 #panel-actions button { border: 1px solid #dce5c8; border-radius: 13px; padding: 13px; background: #f0f4e5; color: #345b37; font-weight: 700; min-height: 46px; }
 #panel-actions button:hover { background: #e2ecc9; }
 #panel-actions button:focus { outline: 4px solid #d69a16; outline-offset: 2px; background: #e2ecc9; }
 #panel-actions button.primary { background: #426847; color: #ffffe9; }
-#panel-tabs { display: flex; justify-content: center; gap: 8px; margin: 16px auto 10px; }
+#panel-tabs:where(:not([hidden])) { display: flex; justify-content: center; gap: 8px; margin: 16px auto 10px; }
 #panel-tabs button { min-height: 42px; min-width: 98px; border: 1px solid #dce5c8; border-radius: 13px; background: #f0f4e5; color: #345b37; font-weight: 800; }
 #panel-tabs button[aria-pressed="true"] { background: #426847; color: #ffffe9; }
 #panel-search { margin: 8px 0; }
@@ -92,7 +92,7 @@ h1 { font-size: 22px; letter-spacing: -.05em; margin: 5px 0 6px; }
 .dex-stat { display: grid; grid-template-columns: 72px 1fr 32px; align-items: center; gap: 7px; font-size: 12px; color: #345b37; }
 .dex-stat-bar { height: 9px; border-radius: 9px; background: linear-gradient(to right, #61b68a var(--stat-width), #e7eee6 var(--stat-width)); }
 .dex-stat strong { text-align: right; }
-#panel-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; text-align: left; }
+#panel-cards:where(:not([hidden])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; text-align: left; }
 .panel-card { display: grid; grid-template-columns: 37px minmax(0, 1fr); align-content: center; align-items: center; gap: 2px 8px; min-height: 76px; padding: 9px; border: 1px solid #dce5c8; border-radius: 14px; background: linear-gradient(135deg, var(--card-tint, #f0f4e5), #fffdf0); color: #345b37; text-align: left; touch-action: manipulation; }
 .panel-card:focus-visible { outline: 3px solid #d69a16; outline-offset: 2px; }
 .panel-card-icon { grid-row: span 2; font-size: 25px; text-align: center; }
@@ -187,19 +187,28 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
 #bridge-slots button { width:100%; min-height:44px; color:inherit; background:transparent; border:0; border-radius:4px; cursor:pointer; font:inherit; }
 #bridge-slots button:focus-visible { outline:3px solid #714900; background:#ffdb8d; }
 
-#panel[data-layout="pokemon-question"] #panel-icon img { min-width: 0; min-height: 0; }
-#panel[data-layout="pokemon-question"][data-question="true"] #panel-body {
-  margin-block: 10px 0;
+#panel[data-question="true"] .card { width: min(500px, 100%); text-align: start; }
+#panel[data-question="true"] #panel-icon { display: none; }
+#panel[data-question="true"] #panel-title,
+#panel[data-question="true"] #panel-kicker { margin: 0; padding-inline: 0 50px; color: #45634e; overflow-wrap: anywhere; }
+#panel[data-question="true"] #panel-title { font-size: 14px; }
+#panel[data-question="true"] #panel-kicker { font-size: 12px; letter-spacing: normal; }
+#panel[data-question="true"] #panel-kicker:empty { display: none; }
+#panel[data-question="true"] #panel-body {
+  margin: 12px 0 0;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-inline-start: 4px solid #578467;
+  border-radius: 10px;
   background: #e8efdc;
   color: #163626;
-  font-size: clamp(20px, 5.6vw, 24px);
-  font-weight: 750;
-  line-height: 1.45;
-  text-align: start;
+  font-size: clamp(21px, 6vw, 25px);
+  font-weight: 800;
+  line-height: 1.4;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
+#panel[data-question="true"] #panel-actions { margin-top: 12px; }
+#panel[data-question="true"] #panel-actions button { touch-action: manipulation; word-break: keep-all; overflow-wrap: anywhere; }
 
 /* The palette follows the explorer while the world remains visible around it. */
 #world-catch.ball-wheel:not([hidden]) {
@@ -222,3 +231,27 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
 .ball-wheel [data-ball="하이퍼볼"] { --ball-color:#ddad30; }
 .ball-wheel [data-ball="넷볼"] { --ball-color:#21a989; }
 #interact[hidden] { display:none; }
+
+.mega-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.mega-preview figure {
+  margin: 0;
+  padding: 8px;
+  color: #fff9e9;
+  background: radial-gradient(ellipse at center, #553769, #1a162e 78%);
+  border-radius: 14px;
+  text-align: center;
+}
+.mega-preview img, .mega-preview canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 240 / 212;
+  object-fit: contain;
+}
+.mega-preview figcaption { font-size: .8rem; }
+
+#panel[data-layout="supply-shop"] .panel-card-title { font-size: 15px; }
+#panel[data-layout="supply-shop"] .panel-card-detail { font-size: 13px; }

@@ -1,6 +1,6 @@
 import { FIELD_FACTS } from '../../data/pokemon-dex/field_facts.js';
 import { HABITAT_POOLS } from './pokemon_habitats.js?v=jungle-habitat-roster-20261202';
-import { MAP_CONTENT } from './map_content.js?v=field-clues-20261202';
+import { MAP_CONTENT } from './map_content.js?v=jungle-discovery-20261205';
 
 const traits = {
   hp: '체력', attack: '공격', defense: '방어', specialAttack: '특수공격', specialDefense: '특수방어', speed: '스피드',

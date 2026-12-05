@@ -505,7 +505,10 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     renderer, scene, actor, ground, bird, riverBridge, learningBirds: learningBirds.birds,
     setWildPokemon(targets) {
       bird.visible = false;
-      for (const entry of learningBirds.birds) entry.group.visible = false;
+      for (const entry of learningBirds.birds) {
+        entry.group.visible = false;
+        entry.halo.visible = false;
+      }
       const wanted = new Set(targets.map(target => target.id));
       for (const [id, entry] of wildPokemon) if (!wanted.has(id)) {
         entry.preview.dispose(); wildPokemon.delete(id);
@@ -600,7 +603,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
       }
       landmarkAnimation?.update(time, reducedMotion);
       feedbackEffects.update(dt);
-      halo.visible=near; halo.scale.setScalar(1+Math.sin(time*3)*.09); halo.material.color.setHex(captured?0xb9e49a:0xffeea0);
+      halo.visible=bird.visible && near; halo.scale.setScalar(1+Math.sin(time*3)*.09); halo.material.color.setHex(captured?0xb9e49a:0xffeea0);
       if(waterLines) waterLines.position.x=Math.sin(time*.35)*.15;
     },
     resize(w,h) {

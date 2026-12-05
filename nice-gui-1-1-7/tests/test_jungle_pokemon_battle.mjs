@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BATTLE_TURN_LIMIT, BATTLE_TYPES, ownedBattlePartners, typeEffectiveness,
+  normalizeBattle, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle,
+  finishPokemonBattle, pokemonBattleView } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_battle.js';
+import { settleBattleCapture } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
+
+const saveFor = (wildId, caught = {}, options = {}) => ({
+  caught, cooldowns: {}, balls: { 몬스터볼: 0, 슈퍼볼: 0, 하이퍼볼: 0, 넷볼: 0 },
+  ...options,
+  active: { fieldBallFlow: true, status: 'question', ball: '몬스터볼', questionIds: ['q'], choiceOrder: [['yes', 'no']], index: 0,
+    target: { id: `camp:animal:${wildId}:day1`, mapId: 'camp', role: 'animal', speciesId: String(wildId), name: '야생 포켓몬' } },
+});
+
+test('all Dex partners require an owned record, including evolved forms with zero count', () => {
+  const save = saveFor(1, { 1: { count: 0 }, 25: { count: 1 }, 26: { count: 0, evolvedAt: 12 } });
+  assert.deepEqual(ownedBattlePartners(save).map(item => item.id), ['25', '26']);
+  assert.equal(startPokemonBattle(save, '1'), null);
+  assert.equal(startPokemonBattle(save, '9999'), null);
+  assert.ok(ownedBattlePartners(save)[0].stats.attack > 0);
+});
+
+test('type chart handles weaknesses, resistances, dual types, and immunity', () => {
+  assert.equal(BATTLE_TYPES.length, 18);
+  assert.equal(typeEffectiveness('물', ['불꽃', '비행']), 2);
+  assert.equal(typeEffectiveness('불꽃', ['물']), .5);
+  assert.equal(typeEffectiveness('전기', ['물', '비행']), 4);
+  assert.equal(typeEffectiveness('전기', ['땅']), 0);
+  assert.equal(typeEffectiveness('노말', ['고스트']), 0);
+  assert.equal(typeEffectiveness('무속성', ['고스트']), 1);
+});
+
+test('battle presents a telegraphed enemy move, stats, and type-aware move choices', () => {
+  const battle = startPokemonBattle(saveFor(4, { 7: { count: 1 } }), '7');
+  const view = pokemonBattleView(battle);
+  const charged = view.actions.find(action => action.action === 'charged');
+  assert.equal(charged.moveType, '물');
+  assert.equal(charged.effectiveness, 2);
+  assert.equal(view.playerHp, view.playerMaxHp);
+  assert.ok(view.wildMaxHp > 0);
+  assert.match(view.enemyNextMoveHint, /다음:/);
+  assert.ok(battle.active.battle.battleId);
+  assert.ok(['swift', 'charge', 'pause', 'feint'].includes(battle.active.battle.enemyMove.id));
+});
+
+test('quick hits can interrupt a telegraphed charge, while type damage is visible', () => {
+  const battle = startPokemonBattle(saveFor(5, { 7: { count: 1 } }), '7');
+  assert.equal(battle.active.battle.enemyMove.id, 'charge');
+  const result = playPokemonBattleTurn(battle, 'quick');
+  assert.equal(result.active.battle.lastDamage.interrupted, true);
+  assert.equal(result.active.battle.lastDamage.toPlayer, 0);
+  assert.match(pokemonBattleView(result).body, /끊었어요/);
+});
+
+test('defense never heals, focus is limited, and an immune move has a typeless counter', () => {
+  const save = saveFor(92, { 19: { count: 1 } });
+  let battle = startPokemonBattle(save, '19');
+  const initialHp = battle.active.battle.playerHp;
+  const view = pokemonBattleView(battle);
+  assert.equal(view.actions.find(action => action.action === 'quick').effectiveness, 0);
+  assert.equal(view.actions.find(action => action.action === 'charged').effectiveness, 0);
+  assert.equal(view.actions.find(action => action.action === 'trick').effectiveness, 1);
+  battle = playPokemonBattleTurn(battle, 'defend');
+  assert.equal(battle.active.battle.playerHp, initialHp);
+  battle = playPokemonBattleTurn(battle, 'charged');
+  battle = playPokemonBattleTurn(battle, 'charged');
+  assert.equal(battle.active.battle.focus, 0);
+  assert.equal(pokemonBattleView(battle).actions.find(action => action.action === 'charged').disabled, true);
+  const trick = playPokemonBattleTurn(battle, 'trick');
+  assert.equal(trick.active.battle.lastDamage.toWild, 1);
+});
+
+test('no progress cannot stall forever: the encounter ends at the turn limit', () => {
+  let battle = startPokemonBattle(saveFor(92, { 19: { count: 1 } }), '19');
+  for (let turn = 0; turn < BATTLE_TURN_LIMIT; turn += 1) battle = playPokemonBattleTurn(battle, 'defend');
+  assert.equal(battle.active.status, 'lost');
+  assert.equal(battle.active.battle.wildHp, battle.active.battle.wildMaxHp);
+  assert.equal(finishPokemonBattle(battle, 1000).active, null);
+});
+
+test('strong type strategy can win and one-shot settlement uses the already charged ball', () => {
+  let battle = startPokemonBattle(saveFor(4, { 7: { count: 1 } }), '7');
+  battle = playPokemonBattleTurn(battle, 'charged');
+  assert.ok(battle.active.battle.wildHp < battle.active.battle.wildMaxHp);
+  battle = playPokemonBattleTurn(battle, 'charged');
+  assert.equal(battle.active.status, 'won');
+  assert.equal(battle.active.ball, '몬스터볼');
+  assert.equal(battle.balls.몬스터볼, 0);
+  const caught = settleBattleCapture(battle, 1000, () => 0);
+  assert.equal(caught.caught, true);
+  assert.equal(caught.save.lastBattleCapture.battleId, battle.active.battle.battleId);
+  assert.equal(caught.save.balls.몬스터볼, Number(caught.rewards.treasure));
+  assert.equal(settleBattleCapture(caught.save, 1001, assert.fail), null);
+});
+
+test('retreat cools down the encounter but never damages the owned partner record', () => {
+  const save = saveFor(150, { 25: { count: 1 } });
+  const battle = startPokemonBattle(save, '25');
+  const retreated = retreatPokemonBattle(battle);
+  const finished = finishPokemonBattle(retreated, 1000);
+  assert.equal(retreated.active.status, 'retreated');
+  assert.equal(finished.active, null);
+  assert.equal(finished.cooldowns['camp:animal'], 86401000);
+  assert.equal(finished.caught['25'].count, 1);
+});
+
+test('version-one battles migrate and preserve explicit zero HP', () => {
+  const old = { target: { id: 'legacy-wild', speciesId: '150', mapId: 'camp', role: 'animal' }, fieldBallFlow: true, ball: '몬스터볼',
+    status: 'lost', battle: { partnerId: '25', turn: 4, playerHp: 0, wildHp: 2, status: 'lost' } };
+  const migrated = normalizeBattle(old);
+  assert.equal(migrated.status, 'lost');
+  assert.equal(migrated.battle.version, 2);
+  assert.equal(migrated.battle.battleId, 'legacy:legacy-wild');
+  assert.equal(migrated.battle.playerHp, 0);
+  assert.equal(migrated.battle.enemyMove.type, '에스퍼');
+});
+
+test('potions heal before the enemy acts, consume one turn and cap at max HP', () => {
+  const start = startPokemonBattle(saveFor(7, {25:{count:1}}, {items:{potion:1, evolutionStone:2}}), '25');
+  const potionAction = save => pokemonBattleView(save).actions.find(item => item.action === 'potion');
+  assert.equal(potionAction(start).disabled, true);
+  assert.equal(playPokemonBattleTurn(start, 'potion'), null);
+  for (const [missing, restored] of [[1, 1], [2, 2]]) {
+    const battle = {...start.active.battle, playerHp:start.active.battle.playerMaxHp - missing};
+    const wounded = {...start, active:{...start.active, battle}};
+    assert.equal(potionAction(wounded).disabled, false);
+    const used = playPokemonBattleTurn(wounded, 'potion');
+    const next = used.active.battle;
+    assert.equal(next.lastDamage.healed, restored);
+    assert.ok(next.lastDamage.toPlayer > 0);
+    assert.equal(next.playerHp, battle.playerHp + restored - next.lastDamage.toPlayer);
+    assert.equal(next.turn, battle.turn + 1);
+    assert.equal(next.wildHp, battle.wildHp);
+    assert.equal(next.focus, battle.focus);
+    assert.deepEqual(used.items, {potion:0, evolutionStone:2});
+    const resumed = JSON.parse(JSON.stringify(used));
+    assert.equal(potionAction(resumed), undefined);
+    assert.equal(playPokemonBattleTurn(resumed, 'potion'), null);
+  }
+});

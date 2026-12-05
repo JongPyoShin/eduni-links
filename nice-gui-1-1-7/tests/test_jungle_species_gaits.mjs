@@ -28,3 +28,16 @@ test('hops have a ground interval, heavy feet stay down, ghosts drift even at re
   assert.ok(samples('129', 1).some(s => Math.abs(s.roll) > .3));
   assert.ok(samples('333', 1).some(s => Math.abs(s.fin) > .6));
 });
+
+test('Squirtle alternates its steps and stops moving its legs at rest', () => {
+  const profile = pokemonMotionProfile('7');
+  const first = pokemonMotionPose(profile, .808, 1).squirtle;
+  const second = pokemonMotionPose(profile, 1.218, 1).squirtle;
+  assert.ok(first.LLeg > .2 && first.RLeg === 0);
+  assert.ok(second.RLeg > .2 && second.LLeg === 0);
+  const idle = pokemonMotionPose(profile, .4, 0).squirtle;
+  assert.ok(Math.abs(idle.LThigh) === 0 && Math.abs(idle.RThigh) === 0);
+  assert.ok(Math.abs(idle.Tail1) > 0);
+  assert.equal(pokemonMotionPose(profile, .4, 1, true).squirtle, undefined);
+  assert.equal(pokemonMotionPose(pokemonMotionProfile('8'), .4, 1).squirtle, undefined);
+});

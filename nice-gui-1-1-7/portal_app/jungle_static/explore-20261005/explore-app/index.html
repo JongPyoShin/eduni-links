@@ -7,9 +7,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>초록빛 탐험 — 숲과 물가</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="../explore.css?v=jungle-field-notebook-20261203">
+  <link rel="stylesheet" href="../explore.css?v=jungle-field-ball-20261204">
   <link rel="stylesheet" href="/sudoku-assets/eduni_companion.css?v=progression-20261015">
-  <link rel="stylesheet" href="../mobile_view.css?v=jungle-field-notebook-20261203">
+  <link rel="stylesheet" href="../mobile_view.css?v=jungle-quiz-readability-20261204">
   <style>
     .install-tools { margin-top: 7px; pointer-events: auto; }
     .install-tools button { min-height: 44px; padding: 5px 9px; border: 1px solid #bfcdb3; border-radius: 9px; background: #fffdf0; color: #234e39; font: inherit; font-size: 11px; font-weight: 700; touch-action: manipulation; }
@@ -47,7 +47,7 @@
       </div>
     </header>
     <p id="toast" role="status" aria-live="polite"></p>
-    <section id="world-catch" hidden aria-label="포켓몬 포획" aria-live="polite"><h2 id="world-catch-title"></h2><p id="world-catch-body"></p><div id="world-catch-actions"></div></section>
+    <section id="world-catch" role="dialog" hidden aria-label="포켓몬 포획" aria-live="polite"><h2 id="world-catch-title"></h2><p id="world-catch-body"></p><div id="world-catch-actions"></div></section>
     <div class="controls">
       <div id="stick" role="group" aria-label="이동 조이스틱"><span class="stick-ring"></span><span class="stick-thumb"></span><span class="stick-label">밀어서 이동</span></div>
       <button id="interact" type="button" disabled>관찰하기</button>
@@ -65,7 +65,7 @@
     <output id="qa" hidden></output>
   </main>
   <script defer src="/sudoku-assets/eduni_companion.js?v=progression-20261015"></script>
-  <script type="module" src="../src/explore/main.js?v=jungle-facing-20261203"></script>
+  <script type="module" src="../src/explore/main.js?v=jungle-field-ball-20261204"></script>
   <script type="module" src="./mobile_view.js?v=mobile-view-20261202"></script>
   <script type="module" src="./pwa.js?v=jungle-starters-20261202"></script>
 </body>

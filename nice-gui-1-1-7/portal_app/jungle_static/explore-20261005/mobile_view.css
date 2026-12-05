@@ -107,3 +107,19 @@
   }
   #panel[data-layout="dex-grid"] #panel-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+@media (max-width: 900px), (max-height: 550px), (pointer: coarse) and (max-width: 1366px) {
+  #panel[data-layout="pokemon-question"] .card { max-height: 76dvh; }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  #panel[data-layout="pokemon-question"] .card {
+    width: min(60vw, 500px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  #panel[data-layout="pokemon-question"] #panel-icon {
+    position: absolute;
+    inset: 6px auto auto 10px;
+  }
+  #panel[data-layout="pokemon-question"] #panel-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #panel[data-layout="pokemon-question"] #panel-actions button { overflow-wrap: anywhere; }
+}

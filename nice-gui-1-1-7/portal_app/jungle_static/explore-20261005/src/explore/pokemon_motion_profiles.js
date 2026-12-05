@@ -28,6 +28,23 @@ export function pokemonMotionPose(profile, seconds, activity = 1, reduced = fals
   const t = seconds + Number(profile.speciesId || 0) * .031;
   const cycle = period => (t / period % 1 + 1) % 1;
   const wave = period => Math.sin(cycle(period) * Math.PI * 2);
+  if (profile.speciesId === '7') {
+    const step = wave(.82) * move;
+    const leftLift = Math.max(0, step);
+    const rightLift = Math.max(0, -step);
+    const tail = (.045 + .07 * move) * wave(1.35);
+    pose.squirtle = {
+      LThigh: .18 * step, RThigh: -.18 * step,
+      LLeg: .24 * leftLift, RLeg: .24 * rightLift,
+      LFoot: -.12 * leftLift, RFoot: -.12 * rightLift,
+      LArm: -.025 * step, RArm: .025 * step,
+      Tail1: tail, Tail2: .7 * tail, Tail3: .4 * tail,
+    };
+    pose.bob = .018 * Math.abs(step);
+    pose.roll = .045 * step;
+    pose.sway = .018 * step;
+    return pose;
+  }
   switch (profile.gait) {
     case 'planted': {
       const step = wave(1.55);

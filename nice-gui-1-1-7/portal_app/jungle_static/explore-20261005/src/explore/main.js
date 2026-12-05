@@ -6,8 +6,8 @@ import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=jungle-roaming-patrol-20261203';
 import { createCamera } from './camera.js?v=progression-20261015';
-import { createScene } from './scene.js?v=jungle-facing-20261203';
-import { createUI } from './ui.js?v=jungle-field-notebook-20261203';
+import { createScene } from './scene.js?v=jungle-field-ball-20261204';
+import { createUI } from './ui.js?v=jungle-quiz-readability-20261204';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=field-clues-20261202';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=field-clues-20261202';
 import { canRecordDiscovery, discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=field-clues-20261202';
@@ -18,14 +18,14 @@ import { BIRD_LEARNING_KEY, birdSessionVersion, buildBirdSession, buildMixedQues
 import { LEARNING_BIRDS } from './bird_learning_content.js?v=jungle-capture-20261202';
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=progression-20261015';
 import { Vector3 } from 'three';
-import { deriveFieldStory, FIELD_STORY_TITLE } from './field_story.js?v=jungle-capture-20261202';
+import { deriveFieldStory, FIELD_STORY_TITLE } from './field_story.js?v=jungle-field-ball-20261204';
 
-import { POKEMON_ENCOUNTER_KEY, BALL_TYPES, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballName, ballStock, caughtRole,
-  continuePokemonAttempt, encounterTargets, loadPokemonEncounters, savePokemonEncounters,
-  resetPokemonDex, startPokemonAttempt, throwPokemonBall } from './pokemon_encounters.js?v=jungle-wild-motion-20261203';
-import { livePokemonTarget } from './pokemon_roaming.js?v=jungle-facing-20261203';
+import { POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
+  encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
+  startFieldEncounter, castFieldBall, resolveFieldAnswer } from './pokemon_encounters.js?v=jungle-field-ball-20261204';
+import { livePokemonTarget } from './pokemon_roaming.js?v=jungle-squirtle-20261204';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry } from './pokemon_dex.js?v=national-dex-1025';
-import { dexFieldNotes } from './dex_field_notes.js?v=jungle-field-notes-20261203';
+import { dexFieldNotes } from './dex_field_notes.js?v=jungle-field-ball-20261204';
 import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-20261202';
 
 const ROUTE_PARAMS = new URLSearchParams(location.search);
@@ -154,9 +154,10 @@ function boot() {
   let guideOpen = false;
   let discoveryPanel = null;
   let learningPanel = null;
-  let pokemonPanel = null;
-  let catchMode = pokemonSave.active?.status === 'ball' && pokemonSave.active.target.mapId === MAP.id
-    ? { kind: 'choose', targetId:pokemonSave.active.target.id, selectedBall: ballName(ballChance(pokemonSave.active)) } : null;
+  const restored = pokemonSave.active?.fieldBallFlow && pokemonSave.active.target.mapId === MAP.id ? pokemonSave.active : null;
+  let pokemonPanel = restored?.status === 'question' ? { kind:'encounter' } : null;
+  let catchMode = null;
+  let notifiedPokemon = null;
   let catchVisual = null;
   let mapPanel = false, equipmentPanel = null, toolMode = null, binocularTargetId = null, photoCandidate = null;
   let previousToolFocus = null, previousToolHudInert = false, toolWarningShown = false;
@@ -195,43 +196,47 @@ function boot() {
     if (guideOpen || mapPanel || equipmentPanel || storyOpen) renderPanel();
   }
   syncWildPokemon();
-  if (catchMode) {
-    const actor = presentation.wildPokemon.find(item => item.target.id === pokemonSave.active.target.id);
-    if (actor) camera.setFocus(actor.position, 1.45);
-  }
   lastWildIds = visiblePokemonTargets().map(target => target.id).join('|');
   const ui = createUI(dispatch);
   function renderWorldCatch() {
     worldCatch.hidden = !catchMode;
+    worldCatch.classList.toggle('ball-wheel', catchMode?.kind === 'choose');
     worldCatchActions.replaceChildren();
     if (!catchMode) return;
     const active = pokemonSave.active;
-    const entry = active && pokemonDexEntry(active.target.speciesId);
     let title, body, actions;
     if (catchMode.kind === 'choose' && active) {
       const stock = ballStock(pokemonSave);
-      if (!stock[catchMode.selectedBall]) catchMode.selectedBall = BALL_TYPES.find(type => stock[type] > 0);
-      title = `${entry.name}에게 공을 던져요`;
-      body = `문제를 풀어 ${active.earnedBall || ballName(ballChance(active))} 1개를 받았어요. 볼을 고른 뒤 화면의 ${entry.name}을 누르거나 던지기 버튼을 누르세요.`;
-      actions = [...BALL_TYPES.filter(type => stock[type] > 0).map(type => ({ label:`${type} ${stock[type]}개 · ${Math.round(ballCatchChance(active, type) * 100)}%`, type:'POKEMON_SELECT_BALL', ball:type, selected:catchMode.selectedBall === type })),
-        { label:'던지기', type:'POKEMON_THROW', ball:catchMode.selectedBall }, { label:'나중에 이어하기', type:'CATCH_LATER' }];
+      title = '던질 볼을 골라요';
+      body = '';
+      actions = BALL_TYPES.filter(type => stock[type] > 0).map(ball => ({ label:ball + ' ×' + stock[ball], type:'POKEMON_THROW', ball }));
+      actions.push({ label:'취소', type:'CATCH_LATER' });
+    } else if (catchMode.kind === 'capture') {
+      title = '정답!'; body = catchMode.result.target.name + '이 볼 속으로 들어가요.'; actions = [];
     } else if (catchMode.kind === 'throw') {
       title = '공이 날아가요!'; body = '포켓몬을 향해 날아간 공이 빛나고 있어요.'; actions = [];
     } else {
-      const { caught, target, ball, chance, rewardPack } = catchMode.result;
-      title = caught ? `포획 성공! ${target.name}` : `${target.name}, 숲으로 돌아갔어요`;
+      const { target, ball, rewardPack } = catchMode.result;
+      title = `포획 성공! ${target.name}`;
       const pack = rewardPack ? ` 첫 포획 보급 상자: ${Object.entries(rewardPack).map(([name, count]) => `${name} ${count}개`).join(' · ')}.` : '';
-      body = `${ball} · 성공 확률 ${Math.round(chance * 100)}%. ${caught ? `도감에 기록했어요.${pack}` : '이번에는 놓쳤어요. 같은 자리에는 내일 다시 나타나요.'}`;
+      body = `${ball}로 잡아 도감에 기록했어요.${pack}`;
       actions = [{ label:'도감 보기', type:'POKEMON_DEX_OPEN' }, { label:'탐험 계속하기', type:'CATCH_DONE' }];
     }
     document.querySelector('#world-catch-title').textContent = title;
     document.querySelector('#world-catch-body').textContent = body;
     for (const item of actions) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = item.label;
-      if (item.selected) button.setAttribute('aria-pressed', 'true');
+      if (item.ball) {
+        button.dataset.ball = item.ball;
+        const angle = (-150 + BALL_TYPES.filter(type => ballStock(pokemonSave)[type] > 0).indexOf(item.ball) *
+          120 / Math.max(1, actions.length - 2)) * Math.PI / 180;
+        button.style.setProperty('--dx', Math.cos(angle) * 103 + 'px');
+        button.style.setProperty('--dy', Math.sin(angle) * 105 + 'px');
+      }
       button.addEventListener('click', () => dispatch({ type:item.type, ball:item.ball })); worldCatchActions.append(button);
     }
-    if (catchMode.kind === 'choose') worldCatchActions.querySelector('[aria-pressed="true"]')?.focus({ preventScroll:true });
+    if (catchMode.kind === 'choose' || catchMode.kind === 'result')
+      worldCatchActions.querySelector('button')?.focus({ preventScroll:true });
   }
   const input = createInput({ stick: document.querySelector('#stick'), interact,
     onStory: () => { if (!companionOpen) dispatch({ type: 'OPEN_STORY' }); },
@@ -285,7 +290,7 @@ function boot() {
   function clearMapInteraction() {
     input.clear(); destination = null; destinationPointerId = null; presentation.setDestination(null); velocity = {x:0,z:0};
   }
-  const isExploring = () => state.mode === 'exploring' && !bridge?.q.mode && !guideOpen && !discoveryPanel && !learningPanel && !mapPanel && !equipmentPanel && !storyOpen && !toolMode && !catchMode && !companionOpen;
+  const isExploring = () => state.mode === 'exploring' && !bridge?.q.mode && !guideOpen && !discoveryPanel && !learningPanel && !mapPanel && !equipmentPanel && !storyOpen && !toolMode && !catchMode && !pokemonPanel && !companionOpen;
   const syncMapControl = () => setDisabled(mapSelect, !isExploring());
   const onMapFocus = () => { if (isExploring()) clearMapInteraction(); };
   mapSelect.value = MAP.id;
@@ -365,6 +370,10 @@ function boot() {
     feedbackAt('collection', REGION.bird, { fallbackIfFar: true });
   }
   const missionById = new Map(DISCOVERY_MISSIONS.map((mission) => [mission.id, mission]));
+  function nearbyWild() {
+    return livePokemonTargets().map(target => ({ ...target, kind:'pokemon',
+      distance:Math.hypot(position.x-target.x, position.z-target.z) })).filter(target => target.distance <= target.radius);
+  }
   function nearestEncounter() {
     return [
       ...(bridge && !bridge.q.complete ? [BRIDGE_SITE] : []),
@@ -457,19 +466,11 @@ function boot() {
     const active = pokemonSave.active;
     if (!active) return null;
     const entry = pokemonDexEntry(active.target.speciesId);
-    if (active.status === 'ball') return null;
-    const question = getBirdQuestion(active.questionIds[active.index]);
-    if (!question) return { title: '문제를 열 수 없어요', actions: [{ label: '닫기', action: { type: 'CLOSE' } }] };
-    if (active.status === 'feedback') return {
-      title: active.lastCorrect ? '맞혔어요!' : '다시 생각해 봐요', image: entry.portrait,
-      kicker: `${entry.name} · 문제 ${active.index + 1} / 3`,
-      body: active.lastCorrect ? question.explanation : question.hint,
-      actions: [{ label: active.lastCorrect ? active.index === 2 ? '공 확인하기' : '다음 문제' : '다시 풀기',
-        action: { type: 'POKEMON_CONTINUE' }, primary: true }],
-    };
-    return { title: `${entry.name}을 만났어요!`, image: entry.portrait, icon: '🔎',
-      kicker: `${learningSave.difficulty === 'easy' ? '7세 준비' : '초1 도전'} · 문제 ${active.index + 1} / 3`,
-      body: question.prompt,
+    const question = getBirdQuestion(active.questionIds[0]);
+    if (!question) return { title: '문제를 열 수 없어요', actions: [{ label:'닫기', action:{type:'CLOSE'} }] };
+    return { question:true, layout:'pokemon-question', title:entry.name + ' 포획 도전', image:entry.portrait, icon:'🔎',
+      kicker:active.lastCorrect === false ? '다시 도전 · ' + question.hint : active.ball + ' · 맞히면 포획!',
+      body:question.prompt,
       actions: active.choiceOrder[active.index].map(id => ({ label: question.choices.find(choice => choice.id === id)?.text || id,
         action: { type: 'POKEMON_ANSWER', choiceId: id } })),
     };
@@ -851,7 +852,11 @@ function boot() {
     setDisabled(radio, !canExplore);
     setDisabled(equipmentButton, !canExplore);
     setDisabled(learningDifficulty, !canExplore || !!learningSave.activeSession);
+    interact.hidden = !nearby || nearby.kind === 'pokemon' || !canExplore;
     setDisabled(interact, !canExplore || !nearby);
+    const wild = canExplore ? nearbyWild().sort((a,b) => a.distance-b.distance)[0] : null;
+    if (wild && notifiedPokemon !== wild.id) notify(wild.name + ' 가까이에 있어요! 포켓몬을 눌러 봐요.');
+    if (canExplore) notifiedPokemon = wild?.id || null;
     setText(interact, nearby?.kind === 'bridge' ? '다리 고치기' : nearby?.kind === 'pokemon' ? '포켓몬 만나기' : nearby ? '발견 관찰' : '관찰하기');
     syncProgressCount();
     syncLearningCount();
@@ -868,7 +873,7 @@ function boot() {
     } else if (nearby?.kind === 'landmark') {
       setText(document.querySelector('#objective'), `${nearby.name}에 도착했어요. 주변을 살펴봐요.`);
     } else if (nearby?.kind === 'pokemon') {
-      setText(document.querySelector('#objective'), `${nearby.name}을 만났어요! 문제를 풀고 공을 던져 봐요.`);
+      setText(document.querySelector('#objective'), `${nearby.name}을 만났어요! 포켓몬을 누르고 볼을 골라요.`);
     } else {
       setText(document.querySelector('#objective'), MAP.objective);
     }
@@ -878,7 +883,7 @@ function boot() {
   // protect interrupted attempts and browsers without that API.
   let encounterWritePending = false;
   function dispatch(action, lockHeld = false) {
-    const mutatesEncounter = action && (['POKEMON_ANSWER', 'POKEMON_CONTINUE', 'POKEMON_THROW', 'POKEMON_DEX_RESET_CONFIRM'].includes(action.type)
+    const mutatesEncounter = action && (['POKEMON_ANSWER', 'POKEMON_THROW', 'POKEMON_DEX_RESET_CONFIRM', 'TOUCH_POKEMON'].includes(action.type)
       || (action.type === 'INTERACT' && nearestEncounter()?.kind === 'pokemon'));
     if (mutatesEncounter && navigator.locks && !lockHeld) {
       if (encounterWritePending) return;
@@ -891,7 +896,8 @@ function boot() {
     if (disposed || contextLost || !action) return;
     if (action.type !== 'SYNC_CAPTURE') endCrossingFocus();
     const now=Date.now();
-    const encountered = action.type === 'INTERACT' ? nearestEncounter() : null;
+    const encountered = action.type === 'TOUCH_POKEMON' ? nearbyWild().find(target => target.id === action.id)
+      : action.type === 'INTERACT' ? nearestEncounter() : null;
     if (bridge && ((action.type === 'BRIDGE_RADIO' && (isExploring() || storyOpen)) ||
         (encountered?.kind === 'bridge' && isExploring()) ||
         (bridge.q.mode && (action.type.startsWith('BRIDGE_') || action.type === 'CLOSE')))) {
@@ -932,9 +938,6 @@ function boot() {
     if (action.type === 'POKEMON_DEX_OPEN' && (pokemonPanel || catchMode?.kind === 'result')) {
       catchMode = null; camera.clearFocus(); pokemonPanel = { kind: 'dex', tab: collectedBirdCount() ? 'caught' : 'all' }; renderPanel(); syncHud(); return;
     }
-    if (action.type === 'POKEMON_SELECT_BALL' && catchMode?.kind === 'choose' && ballStock(pokemonSave)[action.ball] > 0) {
-      catchMode.selectedBall = action.ball; renderWorldCatch(); return;
-    }
     if (action.type === 'CATCH_LATER' && catchMode?.kind === 'choose') {
       catchMode = null; camera.clearFocus(); pause('catch-later'); renderPanel(); syncHud(); return;
     }
@@ -972,66 +975,36 @@ function boot() {
     if (pokemonPanel || catchMode) {
       if (action.type === 'CLOSE') { pokemonPanel = null; pause(); syncHud(); renderPanel(); return; }
       const active = pokemonSave.active;
-      if (action.type === 'POKEMON_ANSWER' && pokemonPanel?.kind === 'encounter' && active?.status === 'question') {
-        const latest = loadPokemonEncounters(storage);
-        if (JSON.stringify(latest.active) !== JSON.stringify(active)) {
-          pokemonSave = latest; pokemonPanel = null; syncWildPokemon(); syncHud(); renderPanel();
-          notify('다른 화면에서 이 만남이 바뀌었어요. 현재 기록을 다시 확인해 주세요.'); return;
-        }
-        const next = answerPokemonAttempt(latest, action.choiceId, getBirdQuestion(active.questionIds[active.index]));
-        if (next === latest) return;
-        if (!savePokemonEncounters(storage, next, JSON.stringify(latest.active))) {
-          pokemonSave = loadPokemonEncounters(storage); pokemonPanel = null; syncWildPokemon(); syncHud(); renderPanel();
-          notify('문제 기록이 바뀌었어요. 다시 확인해 주세요.'); return;
-        }
-        pokemonSave = next;
-        if (pokemonSave.active.lastCorrect) feedbackAt('correct', active.target, { fallbackIfFar: true });
-        renderPanel(); return;
-      }
-      if (action.type === 'POKEMON_CONTINUE' && pokemonPanel?.kind === 'encounter') {
-        const latest = loadPokemonEncounters(storage);
-        if (JSON.stringify(latest.active) !== JSON.stringify(active)) {
-          pokemonSave = latest; pokemonPanel = null; syncWildPokemon(); syncHud(); renderPanel();
-          notify('다른 화면에서 이 만남이 바뀌었어요. 현재 기록을 다시 확인해 주세요.'); return;
-        }
-        const next = continuePokemonAttempt(latest);
-        if (next === latest) return;
-        if (!savePokemonEncounters(storage, next, JSON.stringify(latest.active))) {
-          pokemonSave = loadPokemonEncounters(storage); pokemonPanel = null; syncWildPokemon(); syncHud(); renderPanel();
-          notify('문제 기록이 바뀌었어요. 다시 확인해 주세요.'); return;
-        }
-        pokemonSave = next;
-        if (next.active?.status === 'ball') {
-          pokemonPanel = null;
-          catchMode = { kind:'choose', targetId:next.active.target.id, selectedBall:ballName(ballChance(next.active)) };
-          const target = presentation.wildPokemon.find(item => item.target.id === next.active.target.id);
-          if (target) camera.setFocus(target.position, 1.45);
-        }
-        renderPanel(); syncHud(); return;
-      }
-      if (action.type === 'POKEMON_THROW' && catchMode?.kind === 'choose' && active?.status === 'ball') {
-        if (!presentation.wildPokemon.some(item => item.target.id === active.target.id)) {
-          notify('포켓몬이 화면에 나타나면 다시 던져 주세요.'); return;
-        }
+      const answering = action.type === 'POKEMON_ANSWER' && pokemonPanel?.kind === 'encounter' && active?.status === 'question';
+      const throwing = action.type === 'POKEMON_THROW' && catchMode?.kind === 'choose' && active?.status === 'choose';
+      if (answering || throwing) {
         const latest = loadPokemonEncounters(storage);
         if (JSON.stringify(latest.active) !== JSON.stringify(active)) {
           pokemonSave = latest; pokemonPanel = null; catchMode = null; camera.clearFocus(); syncWildPokemon(); syncHud(); renderPanel();
-          notify('다른 화면에서 이 만남이 바뀌었어요. 현재 기록을 다시 확인해 주세요.'); return;
+          notify('다른 화면에서 포획 기록이 바뀌었어요.'); return;
         }
-        const result = throwPokemonBall(latest, Math.random, now, action.ball || catchMode.selectedBall);
-        if (!result || !savePokemonEncounters(storage, result.save, JSON.stringify(latest.active))) {
-          notify('공을 던진 결과를 저장하지 못했어요. 다시 시도해 주세요.'); return;
+        const result = answering ? resolveFieldAnswer(latest, action.choiceId, getBirdQuestion(active.questionIds[0]), now) : null;
+        const next = throwing ? castFieldBall(latest, action.ball) : result?.save;
+        if (!next) return;
+        if (!savePokemonEncounters(storage, next, JSON.stringify(latest.active))) {
+          notify('기록이 바뀌었어요. 다시 시도해 주세요.'); return;
         }
-        pokemonSave = loadPokemonEncounters(storage);
-        catchVisual = result;
-        catchMode = { kind:'throw', result };
-        pokemonPanel = null;
-        syncWildPokemon();
-        if (!presentation.beginCatchThrow(result.target.id, result.ball, result.caught)) {
-          catchVisual = null; catchMode = { kind:'result', result }; syncWildPokemon();
+        pokemonSave = next;
+        if (throwing) {
+          catchMode = { kind:'throw', targetId:active.target.id };
+          if (!presentation.beginCatchThrow(active.target.id, action.ball, false)) {
+            catchMode = null; pokemonPanel = { kind:'encounter' };
+          }
+        } else if (result.correct) {
+          feedbackAt('collection', liveTarget(active.target), {fallbackIfFar:true});
+          pokemonPanel = null;
+          if (presentation.beginCatchThrow(active.target.id, active.ball, true)) {
+            catchVisual = result; catchMode = { kind:'capture', result };
+          } else catchMode = { kind:'result', result };
+          syncWildPokemon(); refreshProgression();
+          if (active.target.role === 'animal') awardMapStamp();
         }
-        refreshProgression(); syncHud(); renderPanel();
-        return;
+        syncHud(); renderPanel(); return;
       }
       return;
     }
@@ -1188,7 +1161,7 @@ function boot() {
       if (!isExploring()) return;
       guideOpen = true; pause(); renderPanel(); syncHud(); return;
     }
-    if (action.type === 'INTERACT') {
+    if (action.type === 'INTERACT' || action.type === 'TOUCH_POKEMON') {
       if (!isExploring()) return;
       const nearby = encountered;
       if (!nearby) return;
@@ -1200,18 +1173,16 @@ function boot() {
         const set = buildMixedQuestionSet(learningSave.difficulty, {
           previousIds: pokemonSave.recentQuestionIds || [], previousSubjects: pokemonSave.recentSubjects || [],
         });
-        const next = startPokemonAttempt(pokemonSave, target, set, now);
+        const next = startFieldEncounter(pokemonSave, target, set, now);
         if (!next) { notify('이 자리에서는 다음 기회에 다시 만나요.'); syncWildPokemon(); syncHud(); return; }
         if (!savePokemonEncounters(storage, next, JSON.stringify(latest.active))) {
           pokemonSave = loadPokemonEncounters(storage); syncWildPokemon(); syncHud();
           notify('다른 화면에서 기록이 바뀌었어요. 다시 확인해 주세요.'); return;
         }
         pokemonSave = next;
-        if (next.active?.status === 'ball') {
-          pokemonPanel = null; catchMode = { kind:'choose', targetId:next.active.target.id, selectedBall:ballName(ballChance(next.active)) };
-          const actor = presentation.wildPokemon.find(item => item.target.id === next.active.target.id);
-          if (actor) camera.setFocus(actor.position, 1.45);
-        } else pokemonPanel = { kind: 'encounter' };
+        if (next.active.status === 'choose') {
+          pokemonPanel = null; catchMode = { kind:'choose', targetId:target.id };
+        } else pokemonPanel = { kind:'encounter' };
         feedbackAt('discovery', target); pause(); renderPanel(); syncHud(); return;
       }
       if (nearby.kind === 'landmark') { discoveryPanel = { kind: 'question', id: nearby.id }; feedbackAt('discovery', nearby); pause(); renderPanel(); syncHud(); return; }
@@ -1273,17 +1244,15 @@ function boot() {
   learningDifficulty.addEventListener('change', onDifficultyChange);
   const onGround = event => {
     if (!isPrimaryCanvasTap(event) || disposed || contextLost) return;
-    if (catchMode?.kind === 'choose') {
-      const target = presentation.wildPokemon.find(item => item.target.id === pokemonSave.active?.target.id);
-      if (!target) return;
-      const projected = target.position.clone().project(camera.camera);
+    if (isExploring()) {
+      const nearbyIds = new Set(nearbyWild().map(target => target.id));
       const rect = canvas.getBoundingClientRect();
-      const x = rect.left + (projected.x + 1) * rect.width / 2;
-      const y = rect.top + (1 - projected.y) * rect.height / 2;
-      if (projected.z >= -1 && projected.z <= 1 && Math.hypot(event.clientX - x, event.clientY - y) <= 80) {
-        event.preventDefault(); dispatch({ type:'POKEMON_THROW', ball:catchMode.selectedBall });
-      }
-      return;
+      const hit = presentation.wildPokemon.filter(actor => nearbyIds.has(actor.target.id)).map(actor => {
+        const point = actor.position.clone().project(camera.camera);
+        const x = rect.left + (point.x+1)*rect.width/2, y = rect.top + (1-point.y)*rect.height/2;
+        return { id:actor.target.id, distance:Math.hypot(event.clientX-x,event.clientY-y), depth:point.z };
+      }).filter(hit => hit.depth >= -1 && hit.depth <= 1 && hit.distance <= 42).sort((a,b) => a.distance-b.distance)[0];
+      if (hit) { event.preventDefault(); dispatch({ type:'TOUCH_POKEMON', id:hit.id }); return; }
     }
     if (toolMode === 'camera') {
       const rect = canvas.getBoundingClientRect();
@@ -1360,11 +1329,13 @@ function boot() {
   const onPageShow = event => { recordBoundary('pageshow'); if(event.persisted && disposed) location.reload(); };
   const onStorage = event => {
     if (event.key === null || event.key === POKEMON_ENCOUNTER_KEY) {
+      const previousId = pokemonSave.active?.target.id;
       pokemonSave = loadPokemonEncounters(storage);
-      if (pokemonPanel?.kind === 'encounter' && !pokemonSave.active) pokemonPanel = null;
-      if (catchMode?.kind === 'choose' && (pokemonSave.active?.status !== 'ball' ||
+      if (pokemonPanel?.kind === 'encounter' && (pokemonSave.active?.target.id !== previousId ||
+          pokemonSave.active?.status !== 'question' || !pokemonSave.active?.fieldBallFlow)) pokemonPanel = null;
+      if (catchMode?.kind === 'choose' && (pokemonSave.active?.status !== 'choose' ||
         pokemonSave.active.target.id !== catchMode.targetId)) { catchMode = null; camera.clearFocus(); }
-      if (catchMode?.kind === 'throw' || catchMode?.kind === 'result') {
+      if (['throw','capture','result'].includes(catchMode?.kind)) {
         presentation.endCatchThrow(); catchVisual = null; catchMode = null; camera.clearFocus();
       }
       syncWildPokemon(); refreshProgression(); syncHud(); renderPanel();
@@ -1473,12 +1444,19 @@ function boot() {
       if (crossingFocus && !presentation.riverBridge.crossing) endCrossingFocus();
       presentation.actor.update(position,groundY,velocity,dt,elapsed);
       camera.update(position,groundY,dt); presentation.update(dt,elapsed,near,captured,nearby?.kind === 'learning-bird' ? nearby.id : null); presentation.render(camera.camera); updateToolView();
-      if (catchMode?.kind === 'throw' && presentation.catchThrowDone) {
-        const result = catchMode.result;
+      if (catchMode?.kind === 'choose') {
+        const anchor = new Vector3(position.x, groundY + .9, position.z).project(camera.camera);
+        const rect = canvas.getBoundingClientRect();
+        worldCatch.style.setProperty('--anchor-x', rect.left + (anchor.x + 1) * rect.width / 2 + 'px');
+        worldCatch.style.setProperty('--anchor-y', rect.top + (1 - anchor.y) * rect.height / 2 + 'px');
+      }
+      if (catchMode?.kind === 'capture' && presentation.catchThrowDone) {
         presentation.endCatchThrow(); catchVisual = null; syncWildPokemon();
-        feedbackAt(result.caught ? 'collection' : 'discovery', result.target, { fallbackIfFar:true });
-        if (result.caught && result.target.role === 'animal') awardMapStamp();
-        catchMode = { kind:'result', result }; refreshProgression(); syncHud(); renderPanel();
+        catchMode = { kind:'result', result:catchMode.result }; syncHud(); renderPanel();
+      }
+      if (catchMode?.kind === 'throw' && presentation.catchThrowDone) {
+        presentation.endCatchThrow(); catchMode = null; pokemonPanel = { kind:'encounter' };
+        syncHud(); renderPanel();
       }
       if(qaEnabled) {
         const renderEnd=performance.now();

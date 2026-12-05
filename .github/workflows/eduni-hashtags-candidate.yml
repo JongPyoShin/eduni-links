@@ -18,6 +18,7 @@ on:
       - release/jungle-roaming-20261203
       - release/jungle-species-motion-20261203
       - release/jungle-facing-20261203
+      - release/jungle-field-ball-20261204
     paths:
       - 'nice-gui-1-1-7/Dockerfile'
       - 'nice-gui-1-1-7/requirements.lock.txt'

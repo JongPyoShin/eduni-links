@@ -7,7 +7,7 @@ import { getLearningBirds } from '../portal_app/jungle_static/explore-20261005/s
 import {
   HABITAT_POOLS, POKEMON_ENCOUNTER_KEY, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballStock,
   caughtRole, continuePokemonAttempt, encounterTargets, loadPokemonEncounters,
-  resetPokemonDex, savePokemonEncounters, startPokemonAttempt, throwPokemonBall, WILD_ENCOUNTER_POOLS,
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, resetPokemonDex, savePokemonEncounters, startPokemonAttempt, throwPokemonBall, WILD_ENCOUNTER_POOLS,
 } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 
 const map = { id: 'camp', region: { bird: { id: 'bluebird', x: 1, z: 2, radius: 2 },
@@ -232,4 +232,41 @@ test('Net Ball adds a type bonus for water Pokémon while species catch rate aff
   const result = throwPokemonBall(save, () => 0, 2000, '넷볼');
   assert.equal(result.ball, '넷볼');
   assert.equal(result.save.caught['7'].firstBall, '넷볼');
+});
+
+test('field encounter charges the selected ball once and a correct answer guarantees capture after reload', () => {
+  const values = new Map();
+  const store = {getItem:k => values.get(k), setItem:(k,v) => values.set(k,v)};
+  const target = encounterTargets(map, birds, 0)[0];
+  const initial = loadPokemonEncounters(store);
+  const ready = startFieldEncounter(initial, target, set, 1000);
+  assert.equal(ready.active.status, 'choose');
+  assert.deepEqual(ready.balls, initial.balls);
+  assert.equal(resolveFieldAnswer(ready, 'yes', questions[0], 1010), null);
+  const thrown = castFieldBall(ready, '슈퍼볼');
+  assert.equal(thrown.balls['슈퍼볼'], initial.balls['슈퍼볼'] - 1);
+  assert.equal(castFieldBall(thrown, '슈퍼볼'), null);
+  assert.equal(savePokemonEncounters(store, thrown), true);
+  const wrong = resolveFieldAnswer(loadPokemonEncounters(store), 'no', questions[0], 1050);
+  assert.equal(wrong.correct, false);
+  assert.deepEqual(wrong.save.balls, thrown.balls);
+  assert.equal(startFieldEncounter(wrong.save, target, set, 1060), wrong.save);
+  const result = resolveFieldAnswer(wrong.save, 'yes', questions[0], 1100);
+  assert.equal(result.caught, true);
+  assert.equal(result.save.caught[target.speciesId].firstBall, '슈퍼볼');
+  assert.equal(result.save.caught[target.speciesId].count, 1);
+  assert.equal(availableTarget(result.save, target, 1101), false);
+  assert.equal(resolveFieldAnswer(result.save, 'yes', questions[0], 1102), null);
+});
+
+test('legacy interrupted quiz migrates at the same question and empty pack gets one usable ball', () => {
+  const target = encounterTargets(map, birds, 0)[0];
+  const legacy = startPokemonAttempt(loadPokemonEncounters(null), target, set, 1000);
+  legacy.active.index = 2;
+  legacy.balls = {};
+  const ready = startFieldEncounter(legacy, target, set, 1001);
+  assert.equal(ready.active.questionIds[0], 'q2');
+  assert.equal(ready.balls['몬스터볼'], 1);
+  assert.equal(castFieldBall(ready, '넷볼'), null);
+  assert.equal(castFieldBall(ready, '몬스터볼').balls['몬스터볼'], 0);
 });

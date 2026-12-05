@@ -186,3 +186,39 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
 .bridge-puzzle #panel-actions button { min-height:44px; }
 #bridge-slots button { width:100%; min-height:44px; color:inherit; background:transparent; border:0; border-radius:4px; cursor:pointer; font:inherit; }
 #bridge-slots button:focus-visible { outline:3px solid #714900; background:#ffdb8d; }
+
+#panel[data-layout="pokemon-question"] #panel-icon img { min-width: 0; min-height: 0; }
+#panel[data-layout="pokemon-question"][data-question="true"] #panel-body {
+  margin-block: 10px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #e8efdc;
+  color: #163626;
+  font-size: clamp(20px, 5.6vw, 24px);
+  font-weight: 750;
+  line-height: 1.45;
+  text-align: start;
+  word-break: keep-all;
+}
+
+/* The palette follows the explorer while the world remains visible around it. */
+#world-catch.ball-wheel:not([hidden]) {
+  position: fixed; left: clamp(122px, var(--anchor-x, 50vw), calc(100vw - 122px));
+  top: clamp(134px, var(--anchor-y, 55vh), calc(100dvh - 42px)); bottom:auto;
+  transform:none; width:0; height:0; max-height:none; padding:0; overflow:visible;
+  border:0; box-shadow:none; background:none; pointer-events:none;
+}
+.ball-wheel #world-catch-title { position:absolute; top:-158px; left:0; transform:translateX(-50%); white-space:nowrap;
+  padding:4px 10px; border-radius:14px; font-size:14px; color:white; background:#203b32; }
+.ball-wheel #world-catch-body { display:none; }
+.ball-wheel #world-catch-actions { display:block; }
+.ball-wheel #world-catch-actions button { position:absolute; left:var(--dx,0px); top:var(--dy,25px);
+  transform:translate(-50%,-50%); pointer-events:auto; white-space:nowrap; min-width:44px; min-height:44px;
+  padding:3px; border:1px solid #38503c; border-radius:12px; font-size:10px; box-shadow:0 2px 6px #16302155; }
+.ball-wheel button[data-ball]::before { content:''; display:block; box-sizing:border-box; width:23px; height:23px;
+  margin:0 auto 2px; border:2px solid #263740; border-radius:50%;
+  background:radial-gradient(circle,#fff 0 15%,#263740 17% 23%,transparent 25%),linear-gradient(var(--ball-color,#da493f) 0 43%,#263740 44% 55%,white 56%); }
+.ball-wheel [data-ball="슈퍼볼"] { --ball-color:#4588d4; }
+.ball-wheel [data-ball="하이퍼볼"] { --ball-color:#ddad30; }
+.ball-wheel [data-ball="넷볼"] { --ball-color:#21a989; }
+#interact[hidden] { display:none; }

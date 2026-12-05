@@ -8,7 +8,7 @@ export const FIELD_STORY = [
   { mapId: 'camp', icon: '⛺', card: '캠프의 첫 손님', kind: 'animal', target: 'bluebird',
     sceneCue: '캠프의 첫 손님을 찾아요',
     goal: '캠프의 첫 포켓몬을 잡아요', lead: '발자국이 캠프에서 끊겼어. 텐트 곁에 남은 포켓몬이 어디서 왔는지 알아볼까?',
-    how: '캠프의 대표 포켓몬 가까이에서 세 문제를 풀고 볼을 던져요.', report: '캠프 손님의 발에 물방울이 반짝여. 폭포 쪽에서 막 온 모양이야.' },
+    how: '캠프의 대표 포켓몬 가까이에서 포켓몬을 누르고 볼을 던진 뒤 문제를 맞혀요.', report: '캠프 손님의 발에 물방울이 반짝여. 폭포 쪽에서 막 온 모양이야.' },
   { mapId: 'waterfall', icon: '📸', card: '물안개 속 한 컷', kind: 'photo', target: 'egret',
     sceneCue: '물안개 속 친구를 찾아요',
     goal: '폭포 물가의 포켓몬을 찍어요', lead: '캠프 손님이 온 길이 폭포로 이어져. 물안개 속 친구를 사진에 담아 다음 단서를 찾자.',

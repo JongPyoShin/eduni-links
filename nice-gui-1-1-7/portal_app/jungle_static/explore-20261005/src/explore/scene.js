@@ -2,8 +2,8 @@ import { addFieldEquipment } from './field_equipment.js';
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
 import { createActor } from './actor.js?v=jungle-scout-glb-20261203';
-import { createPokemonPreview } from './pokemon_preview.js?v=jungle-facing-20261203';
-import { createPokemonPatrol } from './pokemon_roaming.js?v=jungle-facing-20261203';
+import { createPokemonPreview } from './pokemon_preview.js?v=jungle-squirtle-pivot-20261204';
+import { createPokemonPatrol } from './pokemon_roaming.js?v=jungle-squirtle-20261204';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 
@@ -539,10 +539,10 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
       button.position.set(.18, 0, .18); ball.add(button);
       const glow = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 10), new THREE.MeshBasicMaterial({ color:0xfff3a0, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending }));
       scene.add(ball, glow);
-      actor.playThrow(target.root.position);
+      if (!caught) actor.playThrow(target.root.position);
       ball.position.copy(actor.throwHandPosition());
       catchThrow = { target, ball, glow, caught, elapsed:0, done:false, released:false,
-        releaseAt:actor.throwReleaseAt, start:null };
+        releaseAt:caught ? 0 : actor.throwReleaseAt, start:null };
       return true;
     },
     get catchThrowDone() { return !!catchThrow?.done; },
@@ -585,13 +585,13 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
         if (effect.elapsed < effect.releaseAt) effect.ball.position.copy(actor.throwHandPosition());
         else if (!effect.released) { effect.start = actor.throwHandPosition(); effect.released = true; }
         const progress = Math.max(0, Math.min(1, (effect.elapsed - effect.releaseAt) / 1));
-        const flight = Math.min(1, progress / .55);
+        const flight = effect.caught ? 1 : Math.min(1, progress / .55);
         const end = effect.target.root.position.clone().add(new THREE.Vector3(0, 1.05, 0));
         if (effect.released) {
           effect.ball.position.copy(effect.start).lerp(end, flight);
           effect.ball.position.y += Math.sin(Math.PI * flight) * 2.2;
         }
-        effect.ball.visible = progress < .86;
+        effect.ball.visible = effect.caught || progress < .86;
         effect.glow.position.copy(end);
         effect.glow.material.opacity = progress < .45 ? 0 : Math.sin(Math.PI * Math.min(1, (progress - .45) / .55)) * .9;
         effect.glow.scale.setScalar(1 + Math.max(0, progress - .45) * 3);

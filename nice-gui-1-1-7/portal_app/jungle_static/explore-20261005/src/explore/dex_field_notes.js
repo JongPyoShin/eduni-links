@@ -16,8 +16,8 @@ export function dexFieldNotes(entry) {
     moves: techniques.map(([name, type, power, category]) => ({ name, type, power, category })),
     habitat: MAP_CONTENT[habitatId].title,
     captureHint: entry.types.some(type => type === '물' || type === '벌레')
-      ? '이 포켓몬에게는 넷볼을 쓰면 잡을 확률이 올라가요.'
-      : '세 문제를 모두 첫 시도에 맞히면 하이퍼볼을 받아요.',
+      ? '물가에서는 넷볼을 골라 던져 보세요.'
+      : '볼을 던진 뒤 문제를 맞히면 도감에 기록돼요.',
     observation: strengths.length === 6 ? '여섯 기본 능력치가 모두 같아요.'
       : strengths.map(key => traits[key]).join(' · ') + ' 수치가 가장 높아요.',
   };

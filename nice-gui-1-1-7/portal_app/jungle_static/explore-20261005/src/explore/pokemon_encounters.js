@@ -165,8 +165,12 @@ export function throwPokemonBall(save, random = Math.random, now = Date.now(), s
   const { target } = active;
   const chance = ballCatchChance(active, selectedBall);
   const caught = random() < chance;
+  return recordCatch(save, active, selectedBall, caught, chance, now, { ...stock, [selectedBall]: stock[selectedBall] - 1 });
+}
+
+function recordCatch(save, active, selectedBall, caught, chance, now, balls) {
+  const { target } = active;
   const firstCatch = caught && !save.rewardedSpecies?.[target.speciesId];
-  const balls = { ...stock, [selectedBall]: stock[selectedBall] - 1 };
   if (firstCatch) for (const type of BALL_TYPES) balls[type] += CAPTURE_PACK[type];
   const roles = { ...save.roles };
   if (caught) roles[target.mapId] = [...new Set([...(roles[target.mapId] || []), target.role])];
@@ -181,4 +185,32 @@ export function throwPokemonBall(save, random = Math.random, now = Date.now(), s
       firstBall: save.caught[target.speciesId]?.firstBall || selectedBall,
     } } : save.caught,
     cooldowns: { ...save.cooldowns, [encounterSlot(target)]: now + ENCOUNTER_COOLDOWN_MS } } };
+}
+
+// A thrown field ball is charged before the quiz so reopening the page never costs another.
+export function startFieldEncounter(save, target, set, now) {
+  const next = startPokemonAttempt(save, target, set, now);
+  if (!next || next.active.fieldBallFlow) return next;
+  const previous = next.active;
+  const index = Math.min(previous.index || 0, previous.questionIds.length - 1);
+  const stock = ballStock(next);
+  if (!BALL_TYPES.some(type => stock[type] > 0)) stock['몬스터볼'] = 1;
+  return { ...next, balls: stock, active: { target, fieldBallFlow: true, status: 'choose', index: 0,
+    questionIds: [previous.questionIds[index]], choiceOrder: [previous.choiceOrder[index]],
+    subjects: (previous.subjects || []).slice(index, index + 1) } };
+}
+
+export function castFieldBall(save, ball) {
+  const active = save.active;
+  const stock = ballStock(save);
+  if (!active?.fieldBallFlow || active.status !== 'choose' || !BALL_TYPES.includes(ball) || stock[ball] < 1) return null;
+  return { ...save, balls: { ...stock, [ball]: stock[ball] - 1 }, active: { ...active, ball, status: 'question' } };
+}
+
+export function resolveFieldAnswer(save, choice, question, now) {
+  const active = save.active;
+  if (!active?.fieldBallFlow || active.status !== 'question' || question?.id !== active.questionIds[0] ||
+      !question.choices.some(candidate => candidate.id === choice)) return null;
+  if (choice !== question.answerId) return { correct: false, save: { ...save, active: { ...active, lastCorrect: false } } };
+  return { correct: true, ...recordCatch(save, active, active.ball, true, 1, now, ballStock(save)) };
 }

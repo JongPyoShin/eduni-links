@@ -4,7 +4,7 @@ import { pokemonDexEntry } from './pokemon_dex.js?v=national-dex-1025';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 import { portraitMotion } from './pokemon_roaming.js?v=jungle-roaming-patrol-20261203';
 import { approach, facingYawFromVector, POKEMON_FACING_OVERRIDES, selectPokemonClips } from './pokemon_motion.js?v=jungle-facing-20261203';
-import { pokemonMotionPose, pokemonMotionProfile } from './pokemon_motion_profiles.js?v=jungle-species-motion-20261203';
+import { pokemonMotionPose, pokemonMotionProfile } from './pokemon_motion_profiles.js?v=jungle-squirtle-20261204';
 
 const heights = { '1': 1.52, '2': 1.78, '3': 1.95, '4': 1.66, '5': 1.87, '6': 2.20, '7': 1.52, '8': 1.78, '9': 2.10 };
 
@@ -29,6 +29,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
   holder.add(motionRoot);
   const clips = {};
   const joints = [];
+  const squirtleJoints = [];
   const appendages = [];
   const rotation = new THREE.Quaternion();
   let model, mixer, active, fallbackSprite, disposed = false, phase = 0, reaction = 0, activity = 0;
@@ -64,7 +65,6 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
   } else new GLTFLoader().load(new URL('../../assets/pokemon/' + id + '.glb', import.meta.url).href, gltf => {
     if (disposed) { release(gltf.scene); settle(false); return; }
     model = gltf.scene;
-    motionRoot.add(model);
     mixer = new THREE.AnimationMixer(model);
     for (const [key, clip] of Object.entries(selectPokemonClips(gltf.animations))) {
       if (clip) clips[key] = mixer.clipAction(clip);
@@ -74,7 +74,6 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     const bounds = new THREE.Box3().setFromObject(model, true);
     const size = bounds.getSize(new THREE.Vector3());
     if (!Number.isFinite(size.y) || size.y <= 0) {
-      motionRoot.remove(model);
       release(model);
       model = null;
       usePortraitFallback();
@@ -128,12 +127,27 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     // Additive appendage accents are only used when no authored walk clip exists.
     // This keeps GLB-authored animation authoritative while giving static rigs life.
     if (!clips.walk) model.traverse(part => {
-      if (!part.isBone || !/(wing|flipper|fin|tail)/i.test(part.name)) return;
+      if (!part.isBone || !/(wing|flipper|fin|tail)/i.test(part.name)
+        || (id === '7' && /tail/i.test(part.name))) return;
       const inverse = part.getWorldQuaternion(new THREE.Quaternion()).invert();
       appendages.push({ part, rest: part.quaternion.clone(), axis: new THREE.Vector3(0, 0, 1).applyQuaternion(inverse), sign: /left|l_/i.test(part.name) ? 1 : -1 });
     });
     // The models without locomotion clips use their original skeletons.
-    if (!clips.walk) {
+    if (!clips.walk && id === '7') {
+      const lowerArm = { LArm: -.50, RArm: .50 };
+      for (const name of ['LArm', 'RArm', 'LThigh', 'RThigh', 'LLeg', 'RLeg', 'LFoot', 'RFoot', 'Tail1', 'Tail2', 'Tail3']) {
+        const part = parts[name];
+        if (!part) continue;
+        const inverse = part.getWorldQuaternion(new THREE.Quaternion()).invert();
+        const rest = part.quaternion.clone();
+        if (lowerArm[name]) {
+          const down = new THREE.Vector3(0, 0, 1).applyQuaternion(inverse);
+          rest.multiply(rotation.setFromAxisAngle(down, lowerArm[name]));
+        }
+        const axis = name.startsWith('Tail') ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+        squirtleJoints.push({ part, name, rest, axis: axis.applyQuaternion(inverse) });
+      }
+    } else if (!clips.walk) {
       for (const [name, sign] of Object.entries({ LArm: 1, RArm: -1, LThigh: -1, RThigh: 1, Head: 0 })) {
         const part = parts[name];
         if (!part) continue;
@@ -146,6 +160,8 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
         joints.push({ part, rest: part.quaternion.clone(), axis: new THREE.Vector3(0, 1, 0).applyQuaternion(inverse) });
       }
     }
+    // Normalize the GLB before applying the patrol's world position or heading.
+    motionRoot.add(model);
     state.status = 'ready'; state.renderer = 'model';
     settle(true);
   }, undefined, () => {
@@ -195,13 +211,20 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
       const pose = pokemonMotionPose(motionProfile, phase, activity, reduced);
       const gait = pose.stride;
       const nod = !reduced && reaction > 0 ? Math.sin(reaction / .65 * Math.PI) : 0;
-      for (const { part, sign, rest, axis } of joints) {
-        const angle = part.name.startsWith('Tail1')
-          ? -.22 * gait + .14 * nod
-          : sign ? gait * .26 * sign : nod * .22 + (reduced ? 0 : .03 * Math.sin(phase));
-        part.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, angle));
+      if (!clips.walk && id === '7') {
+        for (const { part, name, rest, axis } of squirtleJoints) {
+          const angle = pose.squirtle?.[name] ?? 0;
+          part.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, angle));
+        }
+      } else {
+        for (const { part, sign, rest, axis } of joints) {
+          const angle = part.name.startsWith('Tail1')
+            ? -.22 * gait + .14 * nod
+            : sign ? gait * .26 * sign : nod * .22 + (reduced ? 0 : .03 * Math.sin(phase));
+          part.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, angle));
+        }
       }
-      if (!clips.walk) {
+      if (!clips.walk && id !== '7') {
         const fin = pose.fin || 0;
         for (const { part, rest, axis, sign } of appendages) {
           part.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, fin * sign));

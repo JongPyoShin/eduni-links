@@ -43,7 +43,7 @@ export function createUI(onAction) {
       }
       if (portrait(view.image)) {
         const image = document.createElement('img'); image.src = portrait(view.image); image.alt = '';
-        image.width = image.height = view.layout === 'dex-detail' ? 200 : 72;
+        image.width = image.height = view.layout === 'dex-detail' ? 200 : view.layout === 'pokemon-question' ? 44 : 72;
         image.style.cssText = `width:${image.width}px;height:${image.height}px;max-width:100%;object-fit:contain`;
         document.querySelector('#panel-icon').replaceChildren(image);
       }

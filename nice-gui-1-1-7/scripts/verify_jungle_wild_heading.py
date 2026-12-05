@@ -30,6 +30,31 @@ for (const map of Object.values(MAPS)) {
   }
 }
 window.species = [...POKEMON_3D_MODEL_IDS];
+window.checkSquirtlePivot = async () => {
+  const scene = new THREE.Scene();
+  const root = new THREE.Group();
+  root.position.set(12, 2, -7);
+  root.rotation.y = Math.PI / 3;
+  const actor = createPokemonPreview('7', scene, root);
+  // The game updates a placed actor before its asynchronously loaded GLB arrives.
+  actor.update(1 / 60, false, true);
+  if (!await actor.ready || actor.state.renderer !== 'model') throw Error('Missing Squirtle model');
+  const waist = scene.getObjectByName('Waist');
+  if (!waist?.isBone) throw Error('Missing Squirtle waist');
+  try {
+    const waistPosition = new THREE.Vector3();
+    let maxOffset = 0;
+    for (let index = 0; index < 16; index++) {
+      root.rotation.y = index * Math.PI / 8;
+      actor.update(1 / 60, false, true);
+      waist.getWorldPosition(waistPosition);
+      maxOffset = Math.max(maxOffset, Math.hypot(waistPosition.x - root.position.x, waistPosition.z - root.position.z));
+    }
+    if (maxOffset > .001) throw Error('Squirtle waist orbits the patrol anchor: ' + maxOffset.toFixed(3));
+    return maxOffset;
+  } finally { actor.dispose(); }
+};
+
 window.checkHeading = async id => {
   const { world, target } = fixtures.get(id);
   const scene = new THREE.Scene(), root = new THREE.Group();
@@ -88,6 +113,8 @@ def main():
                 page.route(url, lambda route: route.fulfill(content_type="text/html", body=HARNESS))
                 page.goto(url)
                 page.wait_for_function("typeof window.checkHeading === 'function'")
+                pivot_offset = page.evaluate("window.checkSquirtlePivot()")
+                print(f"Squirtle pivot passed across 16 headings, max offset {pivot_offset:.6f}")
                 species = page.evaluate("window.species")
                 steps = sum(page.evaluate("id => window.checkHeading(id)", sid) for sid in species)
                 print(f"{len(species)} local models passed across {steps} moving frames")

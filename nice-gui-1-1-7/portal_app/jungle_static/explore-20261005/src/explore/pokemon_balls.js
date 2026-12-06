@@ -17,5 +17,6 @@ export const ballStock = save => Object.fromEntries(BALL_TYPES.map(type => {
 }));
 
 export function ballMatches(ball, species, target) {
-  return ball.mapId ? target.mapId === ball.mapId : !!ball.types?.some(type => species?.types.includes(type));
+  return ball.mapId ? target.mapId === ball.mapId || (ball.mapId === 'cave' && target.mapId === 'prism-depths')
+    : !!ball.types?.some(type => species?.types.includes(type));
 }

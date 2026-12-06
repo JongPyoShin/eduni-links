@@ -48,13 +48,14 @@
   .stick-ring { inset: 10px; }
   .stick-label, .hint { display: none; }
   #interact { width: 64px; height: 64px; padding: 2px; font-size: 13px; overflow-wrap: anywhere; }
+  #interact.map-passage-action { width: auto; min-width: 116px; height: 48px; padding: 0 12px; border-radius: 18px; }
   body.eduni-jungle #eduni-companion-launch {
     width: 44px; height: 44px; font-size: 24px;
     right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); bottom: auto;
   }
-  #toast { top: max(54px, calc(env(safe-area-inset-top) + 46px)); margin: 0; padding: 5px 10px;
+  :is(#toast, #secret-route-guide) { top: max(54px, calc(env(safe-area-inset-top) + 46px)); margin: 0; padding: 5px 10px;
     width: max-content; max-width: min(86vw, 420px); text-align: center; white-space: normal; }
-  #game:has(#panel:not([hidden])) :is(.hud, .controls, #toast), body.tool-mode .hud { visibility: hidden; }
+  #game:has(#panel:not([hidden])) :is(.hud, .controls, #toast, #secret-route-guide), body.tool-mode .hud { visibility: hidden; }
   #panel { background: transparent; backdrop-filter: none; padding: 0; align-items: flex-end; }
   #panel .card, #panel[data-cards="true"] .card {
     width: min(100%, 640px); max-height: 46dvh; border-radius: 18px 18px 0 0;

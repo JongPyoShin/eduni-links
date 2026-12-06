@@ -5,7 +5,7 @@ import { POKEMON_3D_MODEL_IDS } from '../portal_app/jungle_static/explore-202610
 import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
 import { buildMixedQuestionSet, getBirdQuestion, getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
 import {
-  BALL_TYPES, HABITAT_POOLS, POKEMON_ENCOUNTER_KEY, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballEligibility, ballStock,
+  BALL_TYPES, HABITAT_POOLS, MAP_HABITAT, POKEMON_ENCOUNTER_KEY, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballEligibility, ballStock,
   battleCatchChance, caughtRole, continuePokemonAttempt, encounterTargets, loadPokemonEncounters, settleBattleCapture,
   startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, resetPokemonDex, savePokemonEncounters, startPokemonAttempt, throwPokemonBall, WILD_ENCOUNTER_POOLS,
 } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
@@ -54,7 +54,8 @@ test('habitats assign and rotate through the full local Dex roster', () => {
 test('wild encounter rotations use only matching local 3D models and keep stable IDs', () => {
   const seen = new Set();
   for (const [mapId, pool] of Object.entries(WILD_ENCOUNTER_POOLS)) {
-    const assigned = HABITAT_POOLS[mapId].filter(id => POKEMON_3D_MODEL_IDS.has(id));
+    const habitatId = MAP_HABITAT[mapId] ?? mapId;
+    const assigned = HABITAT_POOLS[habitatId].filter(id => POKEMON_3D_MODEL_IDS.has(id));
     assert.equal(pool.length, assigned.length, `${mapId} keeps every eligible species`);
     assert.deepEqual(new Set(pool), new Set(assigned), `${mapId} preserves its habitat assignment`);
     for (let day = 0; day < 4 * pool.length; day++) {
@@ -102,7 +103,7 @@ test('every authored region bonus anchor gets a distinct eligible encounter on b
       const bonusSpecies = POKEMON_DEX_ENTRIES.find(species => String(species.id) === String(bonus.speciesId));
       assert.equal(bonusSpecies.rarity === 'common', hasUnoccupiedCommon,
         `${mapId} prefers common bonus models and falls back only when none remain`);
-      assert.deepEqual(rest.slice(0, 2).map(target => target.sourceId), birdsInMap.map(bird => bird.id));
+      assert.deepEqual(rest.slice(0, 2).map(target => target.sourceId), (area.region.wildSpots ?? birdsInMap).map(spot => spot.id));
     }
   }
 });

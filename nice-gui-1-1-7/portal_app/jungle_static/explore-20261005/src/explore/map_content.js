@@ -1,4 +1,6 @@
-export const MAP_IDS = Object.freeze(['river-meadow', 'camp', 'waterfall', 'cave', 'giant-tree', 'sky-ridge']);
+import { CONNECTED_MAP_CONTENT } from './connected_map_content.js?v=biomes-1';
+
+export const MAP_IDS = Object.freeze(['river-meadow', 'camp', 'waterfall', 'cave', 'giant-tree', 'sky-ridge', ...Object.keys(CONNECTED_MAP_CONTENT)]);
 
 let choiceSequence = 0;
 const choices = (answer, right, wrong) => {
@@ -12,6 +14,7 @@ const mission = (id, prompt, hint, explanation, choices) => ({
 });
 
 export const MAP_CONTENT = Object.freeze({
+  ...CONNECTED_MAP_CONTENT,
   'river-meadow': { id: 'river-meadow', title: '숲과 물가', objective: '물소리를 따라 숲을 걸어 보자', storyCue: '젖은 발자국부터 찾아요', animal: { id: 'riverBird', name: '물가새', icon: '🐦', description: '푸른 깃털과 뾰족한 부리로 얕은 물가의 먹이를 살펴봐요.', questions: [
     { id: 'river-beak', prompt: '물가새의 뾰족한 부리는 무엇을 할 때 도움이 될까요?', answerId: 'catch-small-fish', explanation: '뾰족한 부리로 물속의 작은 먹이를 잡아요.', choices: [{id:'catch-small-fish',text:'물속의 작은 먹이를 잡아요'},{id:'sing-louder',text:'더 큰 소리를 내요'},{id:'dig-rock',text:'바위를 파요'},{id:'store-water',text:'물을 저장해요'}] },
     { id: 'river-perch', prompt: '작은 물고기를 찾는 새가 물가 위 나뭇가지에 앉았어요. 먹이를 찾는 데 어떤 도움이 될까요?', answerId: 'spot-small-prey', explanation: '가지 위에서 물가를 살펴보면 물속의 작은 먹이를 발견할 수 있어요.', choices: [{id:'spot-small-prey',text:'물속의 작은 먹이를 발견할 수 있어요'},{id:'hide-from-rain',text:'나무 아래에서 비를 피할 수 있어요'},{id:'dig-tree',text:'나무줄기에 굴을 팔 수 있어요'},{id:'store-water',text:'물을 가지에 저장할 수 있어요'}] },

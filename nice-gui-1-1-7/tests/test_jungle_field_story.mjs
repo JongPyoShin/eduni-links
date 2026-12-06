@@ -16,7 +16,7 @@ const fresh = () => ({
 const progress = save => deriveFieldStory(deriveProgression(save.maps, save.journal), save.collected);
 
 test('all six cards point to existing playable targets in their own region', () => {
-  assert.deepEqual(FIELD_STORY.map(card => card.mapId), MAP_IDS);
+  assert.deepEqual(FIELD_STORY.map(card => card.mapId), MAP_IDS.slice(0,6));
   assert.equal(new Set(FIELD_STORY.map(card => card.report)).size, 6);
   for (const { mapId, kind, target } of FIELD_STORY) {
     const region = MAPS[mapId].region;
@@ -44,8 +44,8 @@ test('every region has a readable spawn cue and authored bonus encounter anchor'
   for (const mapId of MAP_IDS) {
     const region = MAPS[mapId].region;
     const card = FIELD_STORY.find(item => item.mapId === mapId);
-    assert.equal(region.storyCue, card.sceneCue);
-    assert.equal(MAP_CONTENT[mapId].storyCue, card.sceneCue);
+    assert.ok(region.storyCue);
+    assert.equal(region.storyCue, card?.sceneCue ?? MAP_CONTENT[mapId].storyCue);
     assert.ok(region.bonusEncounterAt);
     assert.ok(Math.hypot(region.bonusEncounterAt.x - region.spawn.x, region.bonusEncounterAt.z - region.spawn.z) >= 2.8);
     const bonus = encounterTargets(MAPS[mapId], getLearningBirds(region), 0).find(target => target.role === 'bonus');
@@ -70,7 +70,7 @@ test('old records work out of order without replay, writes or duplicate rewards'
   const ending = progress(save);
   assert.equal(ending.count, 6);
   assert.equal(ending.next, null);
-  assert.deepEqual(ending.cards.map(card => card.mapId), MAP_IDS);
+  assert.deepEqual(ending.cards.map(card => card.mapId), ['river-meadow', 'camp', 'waterfall', 'cave', 'giant-tree', 'sky-ridge']);
   assert.deepEqual(progress(save), ending);
   assert.deepEqual(save, before);
 });

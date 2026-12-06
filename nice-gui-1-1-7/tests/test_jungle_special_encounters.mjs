@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SPECIAL_ENCOUNTERS, specialTarget, specialStatus } from '../portal_app/jungle_static/explore-20261005/src/explore/special_encounters.js';
+import { WILD_ENCOUNTER_POOLS, castFieldBall, encounterSlot, resolveFieldAnswer, settleBattleCapture,
+  startFieldEncounter } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
+import { startPokemonBattle, playPokemonBattleTurn } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_battle.js';
+import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
+import { createWorld } from '../portal_app/jungle_static/explore-20261005/src/explore/world.js';
+import { canEnterMap } from '../portal_app/jungle_static/explore-20261005/src/explore/map_passages.js';
+import { discoveryConfig } from '../portal_app/jungle_static/explore-20261005/src/explore/discoveries.js';
+
+test('special missions use distinct authored anchors and do not enter ordinary rotations', () => {
+  assert.ok(Object.isFrozen(SPECIAL_ENCOUNTERS));
+  assert.deepEqual(SPECIAL_ENCOUNTERS.map(m => m.speciesId), ['1024', '151']);
+  for (const mission of SPECIAL_ENCOUNTERS) {
+    assert.ok(Object.isFrozen(mission));
+    assert.ok(!Object.values(WILD_ENCOUNTER_POOLS).flat().map(String).includes(mission.speciesId));
+    const map = MAPS[mission.mapId], spot = map.region.specialRoute.destination;
+    assert.deepEqual(specialTarget(mission, map), {
+      id: 'special:' + mission.speciesId, role: 'special-' + mission.speciesId,
+      sourceId: 'special-' + mission.speciesId, special: true, mapId: map.id, speciesId: mission.speciesId,
+      name: mission.name, locomotion: mission.speciesId === '151' ? 'fly' : 'walk', x: spot.x, z: spot.z, radius: 1.8,
+    });
+    assert.equal(specialTarget(mission, MAPS.camp), null);
+    assert.equal(specialTarget(mission, { id: map.id, region: {} }), null);
+    assert.equal(specialTarget(mission, null), null);
+  }
+});
+
+test('secret trails are walkable from each entrance and keep supply trails intact', () => {
+  for (const mission of SPECIAL_ENCOUNTERS) {
+    const { region } = MAPS[mission.mapId];
+    const route = region.specialRoute;
+    const world = createWorld(region);
+    assert.deepEqual(route.points[0], region.spawn);
+    assert.ok(Math.hypot(region.spawn.x - route.destination.x, region.spawn.z - route.destination.z) > 35);
+    assert.equal(region.trails.length, 3);
+    for (let i = 1; i < route.points.length; i++) {
+      const start = route.points[i - 1], end = route.points[i];
+      const steps = Math.ceil(Math.hypot(end.x - start.x, end.z - start.z) / .25);
+      for (let j = 0; j <= steps; j++) {
+        const x = start.x + (end.x - start.x) * j / steps, z = start.z + (end.z - start.z) * j / steps;
+        assert.ok(world.canStand(x, z, .25), `${region.id} secret path blocked at ${x}, ${z}`);
+      }
+    }
+  }
+});
+
+test('connected maps have walkable two-way exits and require all three canyon discoveries', () => {
+  for (const { id, region } of Object.values(MAPS).filter(map => map.region.passages?.length)) {
+    const world = createWorld(region);
+    for (const passage of region.passages) {
+      assert.ok(MAPS[passage.to].region.passages.some(other => other.to === id));
+      assert.ok(world.canStand(passage.x, passage.z, .25));
+      assert.ok(world.canStand(passage.arrival.x, passage.arrival.z, .25));
+    }
+    for (const path of region.passageTrails) for (let i = 1; i < path.points.length; i++) {
+      const a = path.points[i - 1], b = path.points[i];
+      for (let step = 0; step <= 60; step++) {
+        const t = step / 60, x = a.x + (b.x - a.x)*t, z = a.z + (b.z - a.z)*t;
+        assert.ok(world.canStand(x,z,.25), `${id} exit path blocked at ${x}, ${z}`);
+      }
+    }
+  }
+  const canyon = discoveryConfig('echo-canyon');
+  assert.equal(canEnterMap('echo-canyon', null), true);
+  assert.equal(canEnterMap('prism-depths', null), false);
+  for (const [ids, result] of [[[],false],[canyon.ids.slice(0,2),false],[canyon.ids,true],[['invalid', ...canyon.ids.slice(0,2)],false]]) {
+    const save = { version:1, regionId:'echo-canyon', visitedIds:ids };
+    assert.equal(canEnterMap('prism-depths', { getItem:key => key === canyon.key ? JSON.stringify(save) : null }), result);
+  }
+});
+
+test('stamps, legitimate partners, capture count and special-slot cooldown gate each mission independently', () => {
+  const stamped = { maps: SPECIAL_ENCOUNTERS.map(m => ({ id: m.mapId, stamped: true })) };
+  for (const mission of SPECIAL_ENCOUNTERS) {
+    const target = specialTarget(mission, MAPS[mission.mapId]), slot = encounterSlot(target);
+    const team = { caught: { 25: { count: 0, evolvedAt: 99 } }, cooldowns: {} };
+    const otherMapStamp = { maps: stamped.maps.filter(m => m.id !== target.mapId) };
+    assert.equal(specialStatus(mission, team, otherMapStamp, 2), 'locked');
+    assert.equal(specialStatus(mission, { caught: { 9999: { count: 1 }, 25: { count: 0 } } }, stamped, 2), 'team');
+    team.cooldowns[target.mapId + ':bonus'] = 100;
+    assert.equal(specialStatus(mission, team, stamped, 2), 'ready');
+    team.cooldowns[slot] = 100;
+    assert.equal(specialStatus(mission, team, stamped, 99), 'cooldown');
+    assert.equal(specialStatus(mission, team, stamped, 100), 'ready');
+    const other = SPECIAL_ENCOUNTERS.find(m => m !== mission);
+    assert.equal(specialStatus(other, team, stamped, 99), 'ready');
+    team.caught[target.speciesId] = { count: 1 };
+    assert.equal(specialStatus(mission, team, otherMapStamp, 99), 'caught');
+  }
+});
+
+test('a special encounter can only be captured after winning a battle with a suitable ball', () => {
+  for (const [mission, partner] of SPECIAL_ENCOUNTERS.map((item, index) => [item, ['68', '430'][index]])) {
+    const target = specialTarget(mission, MAPS[mission.mapId]);
+    const initial = { caught: { [partner]: { count: 1 } }, seen: {}, cooldowns: {}, roles: {},
+      balls: { 몬스터볼: 3, 하이퍼볼: 2 }, items: {} };
+    const offered = startFieldEncounter(initial, target, null, 100);
+    assert.equal(castFieldBall(offered, '몬스터볼'), null);
+    const paid = castFieldBall(offered, '하이퍼볼');
+    assert.equal(paid.active.status, 'battle-ready');
+    assert.deepEqual(paid.active.questionIds, []);
+    assert.equal(resolveFieldAnswer(paid, 'yes', {id:'q', answerId:'yes', choices:[{id:'yes'}]}, 110), null);
+    assert.equal(settleBattleCapture(paid, 110, () => 0), null);
+    const won = playPokemonBattleTurn(startPokemonBattle(paid, partner), 'charged');
+    assert.equal(won.active.status, 'won');
+    const success = settleBattleCapture(won, 120, () => 0);
+    assert.equal(success.save.caught[mission.speciesId].count, 1);
+    assert.equal(success.save.balls.하이퍼볼, 1);
+    assert.equal(startFieldEncounter(success.save, target, null, 24 * 60 * 60 * 1000 + 121), null);
+    const escape = settleBattleCapture(won, 120, () => .999);
+    assert.equal(escape.caught, false);
+    assert.equal(startFieldEncounter(escape.save, target, null, 121), null);
+    assert.ok(startFieldEncounter(escape.save, target, null, 24 * 60 * 60 * 1000 + 121));
+  }
+});

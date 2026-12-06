@@ -11,7 +11,9 @@ export function createMinimap(canvas, region, learningBirds = []) {
   const background = canvas.ownerDocument.createElement('canvas');
   background.width = width; background.height = height;
   const map = background.getContext('2d');
-  const palettes = { cave: ['#aaa2bd', '#8babc4'], 'sky-ridge': ['#c2d4df', '#c2d4df'], waterfall: ['#a9c9b9', '#8dc5d5'] };
+  const palettes = { cave: ['#aaa2bd', '#8babc4'], 'sky-ridge': ['#c2d4df', '#c2d4df'], waterfall: ['#a9c9b9', '#8dc5d5'],
+    'echo-canyon':['#d3a075','#d3a075'], 'prism-depths':['#9bacbf','#9bacbf'],
+    'sun-grassland':['#d5bd7b','#d5bd7b'], 'shell-coast':['#e7d4a4','#71b9cb'], 'mist-snowfield':['#cce3ee','#cce3ee'] };
   const [groundColor, waterColor] = palettes[region.props] || ['#b6cc93', '#8dc5d5'];
   map.fillStyle = groundColor; map.fillRect(0, 0, width, height);
   if (region.water) { map.fillStyle = waterColor; map.fillRect(0, 0, width, point({ x: minX, z: region.water.edgeZ })[1]); }
@@ -21,9 +23,27 @@ export function createMinimap(canvas, region, learningBirds = []) {
     trail.points.forEach((value, index) => map[index ? 'lineTo' : 'moveTo'](...point(value)));
     map.stroke();
   }
+  map.strokeStyle = '#753941'; map.lineWidth = 2;
+  for (const trail of region.passageTrails ?? []) {
+    map.beginPath();
+    trail.points.forEach((value,index) => map[index ? 'lineTo' : 'moveTo'](...point(value)));
+    map.stroke();
+  }
+  if (region.specialRoute) {
+    map.beginPath();
+    region.specialRoute.points.forEach((value,index) => map[index ? 'lineTo' : 'moveTo'](...point(value)));
+    map.strokeStyle = region.props === 'cave' ? '#285e6f' : '#596828';
+    map.lineWidth = 2;
+    map.stroke();
+  }
   for (const landmark of Object.values(region.landmarks)) {
     map.beginPath(); map.arc(...point(landmark), 3, 0, Math.PI * 2);
     map.fillStyle = '#f7df72'; map.fill();
+  }
+  for (const passage of region.passages ?? []) {
+    const [x,z] = point(passage);
+    map.fillStyle = '#753941';
+    map.fillRect(x-3,z-3,6,6);
   }
   let targets = learningBirds;
   let lastUpdate = -Infinity;

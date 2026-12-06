@@ -1,4 +1,4 @@
-import { MAP_IDS } from './map_content.js?v=jungle-discovery-20261205';
+import { MAP_IDS } from './map_content.js?v=biomes-1';
 import { LEARNING_BIRDS } from './bird_learning_content.js?v=jungle-discovery-20261205';
 
 export const PROGRESSION_SAVE_KEY = 'eduni.explore.progression.v1';

@@ -8,8 +8,12 @@ import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 import { POKEMON_BALLS } from './pokemon_balls.js';
 import { createFieldBattle } from './field_battle.js?v=field-battle-spacing-1';
+import { createCaveSecretRoute } from './cave_secret_route.js';
+import { createGiantTreeSecretRoute } from './giant_tree_secret_route.js';
+import { createConnectedMapScenery } from './connected_map_scenery.js';
+import { createBiomeScenery } from './biome_scenery.js';
 
-export function createForestCanopy(scene, world, trees) {
+export function createForestCanopy(scene, world, trees, registerTreeParts) {
   if (!trees.length) return [];
   const parts = [
     { offset: [-.20, 1.95, .05], scale: [.67, .60, .65], color: 0x567d48 },
@@ -49,12 +53,94 @@ export function createForestCanopy(scene, world, trees) {
         mesh.setColorAt(index, new THREE.Color(part.color));
         index += 1;
       }
+      registerTreeParts?.(item, mesh, index - parts.length, parts.length);
     }
     mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere(); mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   });
+}
+
+export function createBattleTreeVisibility() {
+  const trees = new Map();
+  const hidden = new Set();
+  const partBounds = new THREE.Box3(), hit = new THREE.Vector3();
+  const hiddenMatrix = new THREE.Matrix4(), lastEye = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const rays = Array.from({ length: 8 }, () => ({
+    destination: new THREE.Vector3(), ray: new THREE.Ray(), length: 0,
+  }));
+  let lastFrame = null;
+
+  function register(item, mesh, start, count = 1) {
+    if (!trees.has(item)) trees.set(item, { bounds: new THREE.Box3(), parts: [] });
+    const tree = trees.get(item);
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    for (let index = start; index < start + count; index++) {
+      const matrix = new THREE.Matrix4();
+      mesh.getMatrixAt(index, matrix);
+      tree.parts.push({ mesh, index, matrix });
+      tree.bounds.union(partBounds.copy(mesh.geometry.boundingBox).applyMatrix4(matrix));
+    }
+  }
+
+  function registerObject(object) {
+    object.updateWorldMatrix(true, true);
+    const bounds = new THREE.Box3().setFromObject(object);
+    if (!bounds.isEmpty()) trees.set(object, { bounds, parts: [], object, visible: object.visible });
+  }
+
+  function setHidden(tree, hide) {
+    if (tree.object) tree.object.visible = !hide && tree.visible;
+    for (const { mesh, index, matrix } of tree.parts) {
+      // Move the instance out of the scene for both the color and shadow passes.
+      mesh.setMatrixAt(index, hide ? hiddenMatrix.copy(matrix).setPosition(0, -1000, 0) : matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (hide) hidden.add(tree);
+    else hidden.delete(tree);
+  }
+
+  function update(camera, frame) {
+    if (!frame) {
+      if (camera.isPerspectiveCamera) return;
+      for (const tree of hidden) setHidden(tree, false);
+      lastFrame = null;
+      return;
+    }
+    const eye = camera.position;
+    if (frame !== lastFrame) {
+      if (lastFrame) for (const tree of hidden) setHidden(tree, false);
+      for (const [i, point] of [frame.origin, frame.partner, frame.wild].entries()) {
+        rays[i * 2].destination.copy(point).y += .48;
+        rays[i * 2 + 1].destination.copy(point).y += 1.34;
+      }
+      rays[6].destination.copy(frame.partner).lerp(frame.wild, .33).y += .9;
+      rays[7].destination.copy(frame.partner).lerp(frame.wild, .67).y += .9;
+      lastEye.set(Infinity, Infinity, Infinity);
+      lastFrame = frame;
+    }
+    if (eye.distanceToSquared(lastEye) < .000001) return;
+    lastEye.copy(eye);
+    let range = 0;
+    for (const { destination, ray } of rays) {
+      ray.origin.copy(eye);
+      ray.direction.subVectors(destination, eye).normalize();
+    }
+    for (const sight of rays) {
+      sight.length = eye.distanceTo(sight.destination);
+      range = Math.max(range, sight.length);
+    }
+    for (const tree of trees.values()) {
+      if (hidden.has(tree)) continue;
+      const bounds = partBounds.copy(tree.bounds).expandByScalar(.24);
+      if (bounds.distanceToPoint(eye) > range) continue;
+      if (bounds.containsPoint(eye) || rays.some(({ ray, length }) =>
+        ray.intersectBox(bounds, hit) && eye.distanceToSquared(hit) < length * length)) setHidden(tree, true);
+    }
+  }
+
+  return { register, registerObject, update, get hiddenCount() { return hidden.size; }, get treeCount() { return trees.size; } };
 }
 
 export function createGroundChunks(world, material) {
@@ -430,12 +516,37 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); mesh.castShadow = shadow; mesh.receiveShadow = true; scene.add(mesh); return mesh;
   }
   const treeTrunks = [instances(trees, new THREE.CylinderGeometry(.10, .20, 1.7, 7), mat(0x99714c), (t,d) => { t.position.y += .85 * (d.scale || 1); }, true)];
-  if(treeTrunks[0]) treeTrunks[0].name='authored-tree-trunks';
-  createForestCanopy(scene, world, trees);
+  const battleTrees = createBattleTreeVisibility();
+  if (treeTrunks[0]) {
+    treeTrunks[0].name = 'authored-tree-trunks';
+    trees.forEach((item, index) => battleTrees.register(item, treeTrunks[0], index));
+  }
+  createForestCanopy(scene, world, trees, battleTrees.register);
   const rockFallback = [instances(rocks, sphere, mat(0xd1bc84, { flatShading: true }), (t,d,i) => { const s=d.scale||1; t.position.y += .3*s; t.scale.set(.65*s,.50*s,.58*s); t.rotation.y=i*.7; }, true)];
   if(rockFallback[0]) rockFallback[0].name='fallback-rocks';
   createMeadowPlants(scene, world, grass);
   const landmarkAnimation = world.region.id === 'river-meadow' ? (createLandmarkDetails(scene, world), null) : createMapLandmarks(scene, world);
+  const routeScenery = world.region.id === 'cave' ? createCaveSecretRoute(scene, world)
+    : world.region.id === 'giant-tree' ? createGiantTreeSecretRoute(scene, world) : createConnectedMapScenery(scene, world);
+  const biomeScenery = createBiomeScenery(scene, world);
+  for (const object of [...routeScenery.occluders, ...biomeScenery.occluders]) battleTrees.registerObject(object);
+  const gatePost = new THREE.BoxGeometry(.35, 1.8, .38);
+  const gateLight = new THREE.BoxGeometry(.58, .28, .56);
+  const stoneMaterial = new THREE.MeshStandardMaterial({ color:0x504f65, roughness:.9 });
+  const lightMaterial = new THREE.MeshBasicMaterial({ color:0xffcd7c });
+  for (const {x,z,arrival} of world.region.passages ?? []) {
+    const portal = new THREE.Group();
+    portal.name = 'map-passage-beacons';
+    portal.position.set(x,world.sampleSurface(x,z)?.height ?? 0,z);
+    portal.rotation.y = Math.atan2(x-arrival.x,z-arrival.z);
+    for (const side of [-1,1]) {
+      const post = new THREE.Mesh(gatePost,stoneMaterial), glow = new THREE.Mesh(gateLight,lightMaterial);
+      post.position.set(side*1.28,.9,0); glow.position.set(side*1.28,1.89,0);
+      portal.add(post,glow);
+    }
+    scene.add(portal);
+    battleTrees.registerObject(portal);
+  }
   const storySign = createSpawnStoryVignette(scene, world);
   addFieldEquipment(scene, world);
   const actor = createActor(); scene.add(actor.root);
@@ -531,6 +642,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     get wildPokemonState() { return [...wildPokemon.values()].map(({ preview, target }) => ({ id: target.id,
       status: preview.state.status, renderer: preview.state.renderer, locomotion: preview.state.locomotion,
       visible: preview.visible })); },
+    get battleTreeState() { return { hidden: battleTrees.hiddenCount, total: battleTrees.treeCount }; },
     get wildPokemon() { return [...wildPokemon.values()].map(({ preview, target, root, patrol }) => ({ target, state: preview.state,
       position: new THREE.Vector3(root.position.x, root.position.y + .9, root.position.z), roaming: patrol.snapshot() })); },
     beginCatchThrow(targetId, ballType, caught, fieldCapture = false) {
@@ -611,6 +723,8 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
         if (progress >= 1) effect.done = true;
       }
       landmarkAnimation?.update(time, reducedMotion);
+      routeScenery?.update(time, reducedMotion);
+      biomeScenery.update(time, reducedMotion);
       feedbackEffects.update(dt);
       halo.visible=bird.visible && near; halo.scale.setScalar(1+Math.sin(time*3)*.09); halo.material.color.setHex(captured?0xb9e49a:0xffeea0);
       if(waterLines) waterLines.position.x=Math.sin(time*.35)*.15;
@@ -620,6 +734,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
       renderer.setDrawingBufferSize(w, h, maxPixelRatio);
     },
     render(camera) {
+      battleTrees.update(camera, fieldBattle.frame);
       // Keep shadow and main passes together in each frame's QA render totals.
       renderer.info.reset();
       renderer.render(scene,camera);

@@ -75,6 +75,7 @@ export function createUI(onAction) {
       cards.hidden = !view.cards?.length;
       for (const item of view.cards || []) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'panel-card';
+        button.disabled = !item.action;
         button.style.setProperty('--card-tint', item.tint || '#f0f4e5');
         button.dataset.silhouette = String(!!item.silhouette);
         if (item.statusKind) button.dataset.status = item.statusKind;

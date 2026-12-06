@@ -2,7 +2,7 @@ import { POKEMON_DEX_ENTRIES, POKEMON_DEX_FAMILIES } from './pokemon_dex.js?v=de
 import { questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=question-retry-1';
 import { HABITAT_POOLS } from './pokemon_habitats.js?v=jungle-habitat-roster-20261202';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
-import { BALL_TYPES, POKEMON_BALLS, ballMatches, ballStock } from './pokemon_balls.js';
+import { BALL_TYPES, POKEMON_BALLS, ballMatches, ballStock } from './pokemon_balls.js?v=linked-maps-1';
 import { awardEncounter } from './pokemon_economy.js?v=field-balls-1';
 
 export const POKEMON_ENCOUNTER_KEY = 'eduni.explore.pokemonEncounters.v1';
@@ -17,6 +17,7 @@ const speciesById = new Map(POKEMON_DEX_ENTRIES.map(species => [String(species.i
 const hoveringSpecies = new Set(['92', '93', '129', '130', '149', '333', '334', '349', '350', '468']);
 const encounterShuffleSeeds = Object.freeze({
   'river-meadow': 1, camp: 4, waterfall: 5, cave: 121, 'giant-tree': 345, 'sky-ridge': 144,
+  'sun-grassland': 192, 'shell-coast': 321, 'mist-snowfield': 817,
 });
 const familyKey = species => {
   const relatives = species.evolutionIds?.map(Number).filter(Number.isFinite) || [];
@@ -32,9 +33,15 @@ function eligibleHabitatPool(mapId, sourcePool) {
   }
   return Object.freeze(pool);
 }
-export const WILD_ENCOUNTER_POOLS = Object.freeze(Object.fromEntries(
-  Object.entries(HABITAT_POOLS).map(([mapId, pool]) => [mapId, eligibleHabitatPool(mapId, pool)]),
-));
+export const MAP_HABITAT = Object.freeze({
+  'echo-canyon':'sky-ridge', 'prism-depths':'cave', 'sun-grassland':'camp', 'shell-coast':'waterfall', 'mist-snowfield':'sky-ridge',
+});
+export const WILD_ENCOUNTER_POOLS = Object.freeze(Object.fromEntries([
+  ...Object.entries(HABITAT_POOLS).map(([mapId,pool]) => [mapId, eligibleHabitatPool(mapId,pool)]),
+  ...Object.entries(MAP_HABITAT).map(([mapId,habitat]) => [
+    mapId, eligibleHabitatPool(['echo-canyon','prism-depths'].includes(mapId) ? habitat : mapId, HABITAT_POOLS[habitat]),
+  ]),
+]));
 // Classify from the actual paths, not Dex numbers (Pichu evolves into Pikachu).
 const stageById = new Map();
 const nextForm = new Map();
@@ -103,14 +110,15 @@ export function resetPokemonDex(save) {
 export const encounterDay = now => Math.floor(now / 86400000);
 export const encounterSlot = target => `${target.mapId}:${target.role}`;
 export const caughtRole = (save, mapId, role) => !!save.roles[mapId]?.includes(role);
-export const availableTarget = (save, target, now) => !(save.cooldowns[encounterSlot(target)] > now);
+export const availableTarget = (save, target, now) => !(target.special && save.caught[target.speciesId]?.count > 0) &&
+  !(save.cooldowns[encounterSlot(target)] > now);
 
 export function encounterTargets(map, birds, now = Date.now()) {
   const pool = WILD_ENCOUNTER_POOLS[map.id] || [];
   if (pool.length < 3) return [];
   const day = encounterDay(now);
   const lineup = dailyLineup(pool, day);
-  const placements = [map.region.bird, ...birds];
+  const placements = [map.region.bird, ...(map.region.wildSpots ?? birds)];
   const targets = placements.map((place, index) => {
     const speciesId = lineup[index];
     const species = speciesById.get(speciesId);
@@ -165,13 +173,14 @@ export function savePokemonEncounters(storage, save, expectedActive) {
 }
 
 export function startPokemonAttempt(save, target, questionSet, now = Date.now()) {
-  if (!availableTarget(save, target, now) || !questionSet?.questionIds || questionSet.questionIds.length !== 3) return null;
+  if (!availableTarget(save, target, now) || (!target.special && questionSet?.questionIds?.length !== 3)) return null;
   if (save.active?.target.id === target.id) return save;
   const cooldowns = save.active ? { ...save.cooldowns,
     [encounterSlot(save.active.target)]: now + ENCOUNTER_COOLDOWN_MS } : save.cooldowns;
   if (cooldowns[encounterSlot(target)] > now) return null;
   return { ...save, cooldowns, seen: { ...save.seen, [target.speciesId]: now },
-    active: { target, questionIds: questionSet.questionIds, choiceOrder: questionSet.choiceOrder, subjects: questionSet.subjects || [],
+    active: { target, questionIds: target.special ? [] : questionSet.questionIds,
+      choiceOrder: target.special ? [] : questionSet.choiceOrder, subjects: target.special ? [] : questionSet.subjects || [],
       index: 0, firstTry: [null, null, null], status: 'question', lastCorrect: null } };
 }
 
@@ -261,7 +270,7 @@ export function startFieldEncounter(save, target, set, now) {
   const previous = next.active;
   const index = Math.min(previous.index || 0, previous.questionIds.length - 1);
   return { ...next, active: { target, fieldBallFlow: true, status: 'choose', index: 0,
-    questionIds: [previous.questionIds[index]], choiceOrder: [previous.choiceOrder[index]],
+    questionIds: target.special ? [] : [previous.questionIds[index]], choiceOrder: target.special ? [] : [previous.choiceOrder[index]],
     subjects: (previous.subjects || []).slice(index, index + 1) } };
 }
 
@@ -270,7 +279,8 @@ export function castFieldBall(save, ball) {
   const stock = ballStock(save);
   if (!active?.fieldBallFlow || active.status !== 'choose' || !BALL_TYPES.includes(ball) || stock[ball] < 1) return null;
   if (!ballEligibility(active, ball).eligible) return null;
-  return { ...save, balls: { ...stock, [ball]: stock[ball] - 1 }, active: { ...active, ball, status: 'question' } };
+  return { ...save, balls: { ...stock, [ball]: stock[ball] - 1 },
+    active: { ...active, ball, status: active.target.special ? 'battle-ready' : 'question' } };
 }
 
 export function battleCatchChance(active, ball = active?.ball) {

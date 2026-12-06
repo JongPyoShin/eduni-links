@@ -29,9 +29,14 @@ const SURFACE_COLORS = {
   'river-meadow': { grass:[.22,.39,.17], dirt:[.48,.31,.17], water:[.15,.42,.52] },
   camp: { grass:[.22,.39,.17], dirt:[.48,.31,.17], water:[.15,.42,.52] },
   waterfall: { grass:[.26,.39,.35], dirt:[.43,.35,.27], water:[.18,.48,.58] },
-  cave: { grass:[.34,.31,.39], dirt:[.43,.36,.34], water:[.24,.39,.51] },
-  'giant-tree': { grass:[.31,.37,.16], dirt:[.45,.31,.17], water:[.15,.42,.52] },
+  cave: { grass:[.29,.27,.39], dirt:[.43,.36,.34], water:[.24,.39,.51], secret:[.22,.37,.42] },
+  'giant-tree': { grass:[.26,.36,.14], dirt:[.45,.31,.17], water:[.15,.42,.52], secret:[.45,.39,.24] },
   'sky-ridge': { grass:[.39,.53,.62], dirt:[.49,.45,.36], water:[.34,.53,.65] },
+  'echo-canyon': { grass:[.60,.38,.26], dirt:[.77,.53,.33] },
+  'prism-depths': { grass:[.25,.34,.49], dirt:[.36,.49,.61], secret:[.35,.65,.69] },
+  'sun-grassland': { grass:[.48,.51,.24], dirt:[.62,.45,.23] },
+  'shell-coast': { grass:[.73,.65,.43], dirt:[.66,.52,.34], water:[.18,.51,.60] },
+  'mist-snowfield': { grass:[.75,.84,.90], dirt:[.53,.66,.77] },
 };
 
 function colorForSurface(surface, seed, props = 'river-meadow') {
@@ -62,11 +67,13 @@ export function createWorld(region) {
   const vertexColumns = columns + 1;
   const vertexHeight = new Float32Array(vertexRows * vertexColumns);
   const vertexAt = (row, column) => vertexHeight[row * vertexColumns + column];
-  const trailSegments = [region.trail, ...(region.trails || [])]
+  const trailSegments = [region.trail, ...(region.trails || []), ...(region.passageTrails || [])]
     .filter((path) => path?.points?.length > 1)
     .flatMap((path) => path.points.slice(1).map((point, index) => ({
       a: path.points[index], b: point, halfWidth: (path.width || 0) / 2,
     })));
+  const secret = region.specialRoute;
+  const secretSegments = secret?.points.slice(1).map((point,index) => [secret.points[index],point]) || [];
   for (let row = 0; row <= rows; row += 1) {
     for (let column = 0; column <= columns; column += 1) {
       const x = minX + column * cellSize;
@@ -82,9 +89,11 @@ export function createWorld(region) {
       const x = minX + (column + 0.5) * cellSize;
       const z = minZ + (row + 0.5) * cellSize;
       const isWater = Boolean(region.water && z < region.water.edgeZ);
-      const onTrail = trailSegments.some(({ a, b, halfWidth }) => distanceToSegment(x, z, a, b) <= halfWidth);
+      const onSecretRoute = secretSegments.some(([a,b]) => distanceToSegment(x,z,a,b) <= secret.width / 2) ||
+        !!secret && Math.hypot(x-secret.destination.x,z-secret.destination.z) < 4.3;
+      const onTrail = onSecretRoute || trailSegments.some(({ a, b, halfWidth }) => distanceToSegment(x, z, a, b) <= halfWidth);
       const surface = isWater ? "water" : onTrail ? "dirt" : "grass";
-      cells[row * columns + column] = { surface, walkable: !isWater };
+      cells[row * columns + column] = { surface, walkable: !isWater, onSecretRoute };
     }
   }
   const cellHeight = (cellRow, cellColumn, vertexRow, vertexColumn) => {
@@ -107,7 +116,7 @@ export function createWorld(region) {
         [x0 + cellSize, cellHeight(row, column, row + 1, column + 1), z0 + cellSize],
         [x0, cellHeight(row, column, row + 1, column), z0 + cellSize],
       ];
-      const color = colorForSurface(cells[cell].surface, cell, region.props);
+      const color = colorForSurface(cells[cell].onSecretRoute ? 'secret' : cells[cell].surface, cell, region.props);
       for (let i = 0; i < 4; i += 1) {
         positions.set(points[i], (base + i) * 3);
         colors.set(color, (base + i) * 3);

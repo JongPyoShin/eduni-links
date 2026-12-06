@@ -7,6 +7,11 @@ const TRAILS = {
   cave: ['반딧불', '빛조각', 0x97ed59],
   'giant-tree': ['황금 나무', '호박석', 0xf9be48],
   'sky-ridge': ['별바람', '별조각', 0xbba2ff],
+  'echo-canyon': ['바람 결', '붉은 돌', 0xf6a05a],
+  'prism-depths': ['빛의 성소', '프리즘 조각', 0x72ede0],
+  'sun-grassland': ['바람 씨앗', '들씨', 0xf1d364],
+  'shell-coast': ['밀물의 선물', '조개 조각', 0xf3adad],
+  'mist-snowfield': ['눈길 탐험', '서리 조각', 0x79d9ff],
 };
 
 const key = (map, id) => 'eduni.explore.trail.v1.' + map + '.' + id;

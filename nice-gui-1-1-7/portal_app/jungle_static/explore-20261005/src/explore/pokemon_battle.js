@@ -94,7 +94,7 @@ export function normalizeBattle(active) {
 
 export function startPokemonBattle(save, partnerId) {
   const active = save?.active, partner = ownedBattlePartners(save).find(item => item.id === String(partnerId));
-  if (!active?.fieldBallFlow || active.status !== 'question' || !partner) return null;
+  if (!active?.fieldBallFlow || active.status !== (active.target.special ? 'battle-ready' : 'question') || !partner) return null;
   const wild = species(active.target.speciesId);
   if (!wild) return null;
   const started = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);

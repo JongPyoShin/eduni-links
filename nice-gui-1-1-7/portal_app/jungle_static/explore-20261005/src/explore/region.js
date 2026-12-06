@@ -1,4 +1,5 @@
-import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=jungle-discovery-20261205';
+import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=biomes-1';
+import { PASSAGES } from './map_passages.js?v=biomes-1';
 
 const TRAIL_POINTS = [
   { x: -8, z: 6 },
@@ -96,6 +97,15 @@ const LANDMARK_POINTS = [
   { x: -23, z: 12 }, { x: -17, z: -5 }, { x: 12, z: 11 },
 ];
 
+const SECRET_ROUTES = {
+  cave: { title:'별빛 결정실', trailName:'수정빛 길', width:3.5,
+    points:[[-11, 10], [-4, 6], [6, 8], [15.6, 12.8], [21, 7], [22, 0], [20.5, -5], [19, -10]] },
+  'giant-tree': { title:'별씨 숲터', trailName:'별씨 오솔길', width:3.4,
+    points:[[-11, 15], [-5, 8], [7, 6], [14.6, 11.2], [19, 5], [22, -2], [19, -9]] },
+  'prism-depths': { title:'빛의 성소', trailName:'프리즘 길', width:3.8,
+    points:[[-10, 6], [0, 4], [12, 4], [19, -2], [20, -11]] },
+};
+
 function createMapRegion(content) {
   const layouts = {
     camp: [{x:-22,z:13},{x:-14,z:-4},{x:13,z:10}],
@@ -103,6 +113,11 @@ function createMapRegion(content) {
     cave: [{x:-23,z:12},{x:-15,z:-5},{x:14,z:10}],
     'giant-tree': [{x:-21,z:13},{x:-13,z:-5},{x:13,z:10}],
     'sky-ridge': [{x:-23,z:12},{x:-15,z:-5},{x:14,z:10}],
+    'echo-canyon': [{x:-24,z:8},{x:-7,z:-6},{x:14,z:7}],
+    'prism-depths': [{x:-22,z:11},{x:-9,z:-9},{x:13,z:9}],
+    'sun-grassland': [{x:-22,z:12},{x:-8,z:-9},{x:14,z:6}],
+    'shell-coast': [{x:-22,z:7},{x:-8,z:-8},{x:12,z:-6}],
+    'mist-snowfield': [{x:-23,z:10},{x:-6,z:-11},{x:14,z:3}],
   };
   const landmarks = Object.fromEntries(content.discoveries.map((mission, index) => {
     const point = layouts[content.id][index] || LANDMARK_POINTS[index];
@@ -121,12 +136,27 @@ function createMapRegion(content) {
     return { id: item.id, width: 2.8, points };
   });
   const baseTrail = { points: TRAIL_POINTS, width: 2.4 };
+  const route = SECRET_ROUTES[content.id];
+  const specialRoute = route ? { ...route, points:[spawn, ...route.points.map(([x,z]) => ({x,z}))] } : null;
+  if (specialRoute) specialRoute.destination = specialRoute.points.at(-1);
+  const passages = (PASSAGES[content.id] || []).map(passage => ({
+    ...passage, id: `passage:${passage.to}`, kind: 'passage', radius: 2.8, name: MAP_CONTENT[passage.to].title,
+  }));
+  const passageTrails = passages.map(passage => ({
+    width: 3.5,
+    points: [content.id === 'cave' ? specialRoute.destination : spawn,
+      ...(passage.to === 'prism-depths' ? [{ x: -5, z: 0 }, { x: 13, z: 3 }] : []),
+      ...(passage.bends ?? []),
+      passage.arrival, passage],
+  }));
   const region = {
     id: content.id,
     title: content.title,
     storyCue: content.storyCue,
     props: content.props,
-    backgroundColor: ({camp:0xb8c99a,waterfall:0x9fbfc4,cave:0x77718d,'giant-tree':0xabbf88,'sky-ridge':0xc7e3f4})[content.props],
+    backgroundColor: ({camp:0xb8c99a,waterfall:0x9fbfc4,cave:0x77718d,'giant-tree':0xabbf88,'sky-ridge':0xc7e3f4,
+      'echo-canyon':0xcfa17b,'prism-depths':0x506784,
+      'sun-grassland':0xe0c89a,'shell-coast':0x8ed1d2,'mist-snowfield':0xb9d3e5})[content.props],
     bounds: { minX: -32, maxX: 32, minZ: -24, maxZ: 24 },
     cellSize: .5,
     spawn,
@@ -134,6 +164,12 @@ function createMapRegion(content) {
     bird: { ...content.animalAt, ...content.animal, radius: 1.8 },
     landmarks,
     trails,
+    specialRoute,
+    passages,
+    passageTrails,
+    wildSpots: passages.length
+      ? [{ id:'trail-wild', x:-10, z:4, radius:1.3 }, { id:'ridge-wild', x:10, z:-3, radius:1.3 }]
+      : null,
     trail: baseTrail,
     water: content.waterEdge === null ? null : { edgeZ: content.waterEdge, surfaceY: .08, bedDepth: .55 },
     heightAtVertex(x, z) {
@@ -148,20 +184,24 @@ function createMapRegion(content) {
   const items = [];
   let seed = content.id.split('').reduce((value, char) => Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 0x100000000);
-  const segments = [region.trail, ...region.trails].flatMap(path => path.points.slice(1).map((point, index) => ({ a: path.points[index], b: point, clearance: path.width / 2 + .9 })));
+  const segments = [region.trail, ...region.trails, ...passageTrails, ...(specialRoute ? [specialRoute] : [])].flatMap(path =>
+    path.points.slice(1).map((point, index) => ({ a: path.points[index], b: point, clearance: path.width / 2 + .9 })));
   const nearSegment = (x, z, { a, b, clearance }) => {
     const dx = b.x - a.x, dz = b.z - a.z;
     const t = Math.max(0, Math.min(1, ((x-a.x)*dx + (z-a.z)*dz) / (dx*dx + dz*dz || 1)));
     return Math.hypot(x-a.x-t*dx, z-a.z-t*dz) < clearance;
   };
-  const treeCount = content.props === 'cave' ? 0 : content.props === 'giant-tree' ? 24 : 48;
+  const treeCount = content.props === 'cave' || passages.length ? 0 : content.props === 'giant-tree' ? 24 : 48;
   const rockCount = content.props === 'cave' || content.props === 'sky-ridge' ? 32 : 18;
-  for (const [type, count] of [['tree', treeCount], ['rock', rockCount], ['grass', content.props === 'cave' ? 20 : 100]]) {
+  const grassCount = ['cave','prism-depths','mist-snowfield','shell-coast'].includes(content.props) ? 20 : 100;
+  for (const [type, count] of [['tree', treeCount], ['rock', rockCount], ['grass', grassCount]]) {
     let placed = 0;
     for (let tries = 0; placed < count && tries < count * 160; tries += 1) {
       const x = -31 + random() * 62, z = Math.max(content.waterEdge === null ? -23 : content.waterEdge + .9, -23) + random() * (content.waterEdge === null ? 46 : 22 - content.waterEdge);
       if (segments.some(segment => nearSegment(x, z, segment)) || Math.hypot(x-spawn.x,z-spawn.z)<3.5 || Math.hypot(x-content.animalAt.x,z-content.animalAt.z)<3.4 || Object.values(landmarks).some(item=>Math.hypot(x-item.x,z-item.z)<3.4) || items.some(item=>Math.hypot(x-item.x,z-item.z)<(type==='grass'?.35:1.4))) continue;
-      if (Math.hypot(x-region.bonusEncounterAt.x,z-region.bonusEncounterAt.z)<2.8) continue;
+      if (Math.hypot(x-region.bonusEncounterAt.x,z-region.bonusEncounterAt.z)<2.8 ||
+          region.wildSpots?.some(spot=>Math.hypot(x-spot.x,z-spot.z)<2.8)) continue;
+      if (specialRoute && Math.hypot(x-specialRoute.destination.x,z-specialRoute.destination.z)<5.6) continue;
       const scale = type === 'tree' ? .8 + random()*.6 : type === 'rock' ? .6 + random()*.7 : .55 + random()*.8;
       items.push({ type, x, z, scale }); placed += 1;
     }

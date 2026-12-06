@@ -26,6 +26,7 @@ export function questionRetryForId(id) {
 }
 
 export function discoveryRetry(mapId, mission) {
+  if (mission.retry) return { ...mission, ...mission.retry, id: mission.id + suffix };
   return fromRow(mission, DISCOVERY_RETRY_ROWS[mapId + ':' + mission.id], mission.id + suffix);
 }
 

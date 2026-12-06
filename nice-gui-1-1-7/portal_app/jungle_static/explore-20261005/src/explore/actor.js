@@ -139,12 +139,15 @@ export function createActor() {
       root.updateMatrixWorld(true);
       return throwHand ? throwHand.getWorldPosition(new THREE.Vector3()) : root.localToWorld(new THREE.Vector3(.38, .62, .14));
     },
-    playThrow(target) {
-      if (disposed) return;
-      if (Number.isFinite(target?.x) && Number.isFinite(target?.z)) {
-        yaw = Math.atan2(target.x - root.position.x, target.z - root.position.z);
+    faceDirection(x, z) {
+      if (Number.isFinite(x) && Number.isFinite(z) && (x || z)) {
+        yaw = Math.atan2(x, z);
         root.rotation.y = yaw;
       }
+    },
+    playThrow(target) {
+      if (disposed) return;
+      this.faceDirection(target?.x - root.position.x, target?.z - root.position.z);
       throwTime = throwDuration;
       if (currentAction === 'Throw') actions.Throw?.reset().play(); else playAction('Throw');
     },

@@ -39,8 +39,7 @@ export function createMoveEffects(field, modelAnchor) {
     const fieldRect = field.getBoundingClientRect();
     const anchor = modelAnchor(side);
     if (anchor) return {x:anchor.x * fieldRect.width, y:anchor.y * fieldRect.height};
-    const rect = field.querySelector('[data-fighter="' + side + '"]').getBoundingClientRect();
-    return {x:rect.left - fieldRect.left + rect.width * (side === 'partner' ? .58 : .42), y:rect.top - fieldRect.top + rect.height * .47};
+    return {x:fieldRect.width / 2, y:fieldRect.height / 2};
   }
   const arc = (x,y,r,fill) => {
     ctx.fillStyle=fill; ctx.beginPath(); ctx.arc(x,y,Math.max(.1,r),0,Math.PI*2);ctx.fill();

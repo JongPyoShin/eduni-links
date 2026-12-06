@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POKEMON_DEX_ENTRIES } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_dex.js';
-import { BALL_TYPES, ballEligibility, castFieldBall } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
+import { BALL_TYPES, ballEligibility, battleCatchChance, castFieldBall, loadPokemonEncounters } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 import { awardEncounter, buyPokemonItem, claimTrailLoot, SHOP_PRICES, supplyPoints } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_economy.js';
 import { pokemonShopPanel } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_shop.js';
 
@@ -31,6 +31,30 @@ test('shop purchases persist points and inventory; insufficient funds do not cha
   assert.equal(potion.save.points,0);
   assert.equal(potion.save.items.potion,1);
   assert.ok(pokemonShopPanel(potion.save).cards.some(card => card.action.itemId === 'potion'));
+});
+
+test('specialty balls survive old saves and work only in the situation shown in the shop', () => {
+  const legacy = { version: 1, points: 40, balls: { 몬스터볼: 7, 넷볼: 2 },
+    caught: {}, seen: {}, roles: {}, cooldowns: {} };
+  const flight = buyPokemonItem(legacy, 'ball:깃털볼');
+  const cave = buyPokemonItem(flight.save, 'ball:동굴볼');
+  assert.equal(cave.save.points, 0);
+  assert.equal(cave.save.balls.몬스터볼, 7);
+  assert.equal(cave.save.balls.넷볼, 2);
+  const loaded = loadPokemonEncounters({ getItem: () => JSON.stringify(cave.save) });
+  assert.equal(loaded.balls.깃털볼, 1);
+  assert.equal(loaded.balls.동굴볼, 1);
+  const active = (speciesId, mapId) => ({ target: { speciesId, mapId }, fieldBallFlow: true, status: 'choose' });
+  assert.equal(ballEligibility(active('16', 'camp'), '깃털볼').eligible, true);
+  assert.equal(castFieldBall({ ...loaded, active: active('7', 'camp') }, '깃털볼'), null);
+  const caveCatch = active('150', 'cave');
+  assert.equal(ballEligibility(caveCatch, '동굴볼').eligible, true);
+  assert.ok(battleCatchChance(caveCatch, '동굴볼') > battleCatchChance(caveCatch, '하이퍼볼'));
+  assert.equal(castFieldBall({ ...loaded, active: active('150', 'camp') }, '동굴볼'), null);
+  assert.equal(castFieldBall({ ...loaded, active: caveCatch }, '동굴볼').balls.동굴볼, 0);
+  const models = pokemonShopPanel(loaded).cards.filter(card => card.ballStyle);
+  assert.equal(new Set(models.map(card => card.ballStyle)).size, 6);
+  assert.equal(models.find(card => card.title === '동굴볼').status, '22점 · 1개 보유');
 });
 
 test('quiz errand points renew and field treasure is claimed once', () => {

@@ -1,13 +1,15 @@
 import { POKEMON_DEX_ENTRIES, POKEMON_DEX_FAMILIES } from './pokemon_dex.js?v=dex-wooper-1';
+import { questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=question-retry-1';
 import { HABITAT_POOLS } from './pokemon_habitats.js?v=jungle-habitat-roster-20261202';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
+import { BALL_TYPES, POKEMON_BALLS, ballMatches, ballStock } from './pokemon_balls.js';
+import { awardEncounter } from './pokemon_economy.js?v=field-balls-1';
 
 export const POKEMON_ENCOUNTER_KEY = 'eduni.explore.pokemonEncounters.v1';
 export const ENCOUNTER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const BALL_ODDS = [0.35, 0.35, 0.65, 0.9];
-export const BALL_TYPES = Object.freeze(['몬스터볼', '슈퍼볼', '하이퍼볼', '넷볼']);
-export const STARTER_BALLS = Object.freeze({ 몬스터볼: 3, 슈퍼볼: 2, 하이퍼볼: 1, 넷볼: 1 });
-import { awardEncounter } from './pokemon_economy.js';
+export { BALL_TYPES, ballStock };
+export const STARTER_BALLS = Object.freeze({ 몬스터볼: 3, 슈퍼볼: 2, 하이퍼볼: 1, 넷볼: 1, 깃털볼: 0, 동굴볼: 0 });
 
 export { HABITAT_POOLS };
 
@@ -85,19 +87,15 @@ const empty = () => ({ version: 1, caught: {}, seen: {}, roles: {}, cooldowns: {
   lastBattleCapture: null,
   balls: { ...STARTER_BALLS }, points: 0, items: { evolutionStone: 0 }, claimedLoot: {}, rewardLedger: null,
   rewardedSpecies: {}, recentQuestionIds: [], recentSubjects: [] });
-export const ballStock = save => Object.fromEntries(BALL_TYPES.map(type => {
-  const count = Number(save.balls?.[type]);
-  return [type, Number.isFinite(count) ? Math.max(0, count) : 0];
-}));
 export const ballCatchChance = (active, type) => {
   const base = ballChance(active);
-  const tier = { 몬스터볼: 0, 슈퍼볼: 1, 하이퍼볼: 2, 넷볼: 0 };
+  const ball = POKEMON_BALLS[type];
   const species = speciesById.get(String(active.target.speciesId));
-  const bonus = type === '넷볼' && species?.types.some(item => item === '물' || item === '벌레') ? .25 : 0;
+  const bonus = ballMatches(ball, species, active.target) ? ball.quizBonus || 0 : 0;
   const catchRate = Number(species?.captureRate);
   const rarityFactor = Number.isFinite(catchRate) ? .8 + .4 * Math.max(0, Math.min(255, catchRate)) / 255 : 1;
   const specialFactor = species?.rarity === 'mythical' ? .85 : species?.rarity === 'legendary' ? .9 : species?.rarity === 'very-rare' ? .95 : 1;
-  return Math.max(.05, Math.min(.98, (base + (tier[type] - tier[ballName(base)]) * .1 + bonus) * rarityFactor * specialFactor));
+  return Math.max(.05, Math.min(.98, (base + (ball.tier - POKEMON_BALLS[ballName(base)].tier) * .1 + bonus) * rarityFactor * specialFactor));
 };
 export function resetPokemonDex(save) {
   return { ...save, caught: {}, seen: {}, careBySpecies: {}, active: null, lastBattleCapture: null, partner: null, evolutionExam: null };
@@ -205,7 +203,6 @@ export function continuePokemonAttempt(save) {
 export const ballChance = active => BALL_ODDS[active.firstTry.filter(Boolean).length];
 export const ballName = chance => chance >= .9 ? '하이퍼볼' : chance >= .65 ? '슈퍼볼' : '몬스터볼';
 
-const ballTier = Object.freeze({ 몬스터볼: 0, 넷볼: 0, 슈퍼볼: 1, 하이퍼볼: 2 });
 export function ballEligibility(active, type) {
   const species = speciesById.get(String(active?.target?.speciesId));
   if (!active?.target || !species || !BALL_TYPES.includes(type))
@@ -215,11 +212,13 @@ export function ballEligibility(active, type) {
   const requiredTier = ['legendary', 'mythical', 'very-rare'].includes(species.rarity) || total >= 520
     ? 2 : stage === 'final' || stage === 'middle' || (species.rarity === 'rare' && total >= 400) ? 1 : 0;
   const requiredBall = requiredTier === 2 ? '하이퍼볼' : requiredTier === 1 ? '슈퍼볼' : '몬스터볼';
-  const netBonus = type === '넷볼' && species.types.some(item => item === '물' || item === '벌레');
-  const eligible = ballTier[type] + Number(netBonus) >= requiredTier;
-  return { eligible, requiredBall,
-    reason: eligible ? '' : `${species.name} 포획에는 ${requiredBall} 이상이 필요해요.`,
-    chance: active.status === 'ball' ? ballCatchChance(active, type) : 1 };
+  const ball = POKEMON_BALLS[type];
+  const matches = ballMatches(ball, species, active.target);
+  const outsideUse = ball.restricted && !matches;
+  const eligible = !outsideUse && ball.tier + (matches ? ball.boost || 0 : 0) >= requiredTier;
+  const reason = outsideUse ? ball.description + '이에요.' : eligible ? '' : `${species.name} 포획에는 ${requiredBall} 등급이 필요해요.`;
+  return { eligible, requiredBall, reason,
+    chance: eligible ? (active.status === 'ball' ? ballCatchChance(active, type) : 1) : 0 };
 }
 
 export function throwPokemonBall(save, random = Math.random, now = Date.now(), selectedBall) {
@@ -279,8 +278,8 @@ export function battleCatchChance(active, ball = active?.ball) {
   const species = speciesById.get(String(active?.target?.speciesId));
   const catchRate = Math.max(0, Math.min(255, Number(species.captureRate) || 0));
   const statFactor = Math.max(0, Math.min(1, (650 - species.baseStatTotal) / 470));
-  const netBonus = ball === '넷볼' && species.types.some(type => type === '물' || type === '벌레');
-  const ballBonus = netBonus ? .20 : ballTier[ball] * .095;
+  const option = POKEMON_BALLS[ball];
+  const ballBonus = ballMatches(option, species, active.target) ? option.battleBonus : option.tier * .095;
   return Math.max(.15, Math.min(.90, .19 + .37 * catchRate / 255 + .14 * statFactor + ballBonus));
 }
 
@@ -308,8 +307,23 @@ export function useEvolutionItem(save, speciesId) {
 
 export function resolveFieldAnswer(save, choice, question, now) {
   const active = save.active;
-  if (!active?.fieldBallFlow || active.status !== 'question' || question?.id !== active.questionIds[0] ||
+  if (!active?.fieldBallFlow || active.status !== 'question' || active.lastCorrect === false || question?.id !== active.questionIds[0] ||
       !question.choices.some(candidate => candidate.id === choice)) return null;
-  if (choice !== question.answerId) return { correct: false, save: { ...save, active: { ...active, lastCorrect: false } } };
+  if (choice !== question.answerId) {
+    if (questionRetry(question)) return { correct: false, save: { ...save, active: { ...active, status: 'quiz-feedback', lastCorrect: false } } };
+    return { correct: false, explanation: questionExplanation(question),
+      ...recordCatch(save, active, active.ball, false, 0, now, ballStock(save)) };
+  }
   return { correct: true, ...recordCatch(save, active, active.ball, true, 1, now, ballStock(save)) };
+}
+
+export function retryFieldQuestion(save, question, now, random = Math.random) {
+  const active = save.active;
+  if (!active?.fieldBallFlow || !['quiz-feedback', 'question'].includes(active.status) ||
+      active.lastCorrect !== false || question?.id !== active.questionIds[0]) return null;
+  const alternate = questionRetry(question);
+  if (!alternate) return { correct: false, explanation: questionExplanation(question),
+    ...recordCatch(save, active, active.ball, false, 0, now, ballStock(save)) };
+  return { correct: false, save: { ...save, active: { ...active, status:'question', lastCorrect:null,
+    originalQuestionId:question.id, questionIds:[alternate.id], choiceOrder:[retryChoiceOrder(alternate, random)] } } };
 }

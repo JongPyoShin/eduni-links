@@ -224,12 +224,24 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
 .ball-wheel #world-catch-actions button { position:absolute; left:var(--dx,0px); top:var(--dy,25px);
   transform:translate(-50%,-50%); pointer-events:auto; white-space:nowrap; min-width:44px; min-height:44px;
   padding:3px; border:1px solid #38503c; border-radius:12px; font-size:10px; box-shadow:0 2px 6px #16302155; }
-.ball-wheel button[data-ball]::before { content:''; display:block; box-sizing:border-box; width:23px; height:23px;
-  margin:0 auto 2px; border:2px solid #263740; border-radius:50%;
-  background:radial-gradient(circle,#fff 0 15%,#263740 17% 23%,transparent 25%),linear-gradient(var(--ball-color,#da493f) 0 43%,#263740 44% 55%,white 56%); }
-.ball-wheel [data-ball="슈퍼볼"] { --ball-color:#4588d4; }
-.ball-wheel [data-ball="하이퍼볼"] { --ball-color:#ddad30; }
-.ball-wheel [data-ball="넷볼"] { --ball-color:#21a989; }
+#world-catch.ball-wheel-expanded:not([hidden]) { top:clamp(198px, var(--anchor-y, 55vh), calc(100dvh - 42px)); }
+.ball-wheel-expanded #world-catch-title { top:-187px; }
+.ball-wheel-expanded #world-catch-actions button[data-ball] { width:70px; }
+.ball-wheel .ball-icon { margin:0 auto 2px; width:22px; }
+.ball-icon { display:block; position:relative; width:43px; aspect-ratio:1; overflow:hidden;
+  border:2px solid #243d46; border-radius:50%; box-sizing:border-box;
+  background:linear-gradient(to bottom, var(--ball-color) 0 45%, #243d46 45% 56%, #f9f7e5 56%);
+  box-shadow:0 2px 3px #1a383246; }
+.ball-icon::before { content:''; position:absolute; inset:0 0 53%; background:var(--ball-mark, none); }
+.ball-icon::after { content:''; position:absolute; inset:0; border-radius:inherit;
+  background:radial-gradient(circle at 50% 51%, #fff9d9 0 10%, #243d46 11% 19%, transparent 20%),
+    radial-gradient(ellipse at 31% 19%, #ffffffa3 0, transparent 31%),
+    radial-gradient(ellipse at 33% 24%, transparent 40%, #19354245 100%); }
+.ball-icon[data-ball-style="trail"] { --ball-mark:repeating-linear-gradient(127deg, transparent 0 23%, #f0cd94 24% 34%, transparent 35% 54%); }
+.ball-icon[data-ball-style="crest"] { --ball-mark:conic-gradient(from -43deg at 50% 82%, #384458 0deg 86deg, transparent 87deg); }
+.ball-icon[data-ball-style="mesh"] { --ball-mark:repeating-linear-gradient(48deg, transparent 0 17%, #144c4b 18% 23%), repeating-linear-gradient(-48deg, transparent 0 17%, #144c4b 18% 23%); }
+.ball-icon[data-ball-style="wing"] { --ball-mark:repeating-conic-gradient(from 300deg at 73% 88%, #fff8dc 0 12deg, transparent 13deg 26deg, #fff8dc 27deg 40deg, transparent 41deg 360deg); }
+.ball-icon[data-ball-style="cave"] { --ball-mark:radial-gradient(circle at 26% 69%, #ffe693 0 9%, transparent 11%), radial-gradient(circle at 68% 33%, #d5e4f5 0 12%, transparent 14%), linear-gradient(28deg, #322a53 0 42%, transparent 43%); }
 #interact[hidden] { display:none; }
 
 .mega-preview {
@@ -253,5 +265,12 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
 }
 .mega-preview figcaption { font-size: .8rem; }
 
-#panel[data-layout="supply-shop"] .panel-card-title { font-size: 15px; }
-#panel[data-layout="supply-shop"] .panel-card-detail { font-size: 13px; }
+#panel[data-layout="supply-shop"] .panel-card { grid-template-columns:42px minmax(0, 1fr); min-height:82px; gap:2px 8px; }
+#panel[data-layout="supply-shop"] .panel-card-icon { grid-row:span 3; width:40px; }
+#panel[data-layout="supply-shop"] .panel-card-title { font-size:15px; }
+#panel[data-layout="supply-shop"] .panel-card-detail { font-size:12px; color:#425b46; }
+#panel[data-layout="supply-shop"] .panel-card-status { font-size:11px; font-weight:750; color:#635432; }
+@media (max-width:390px) {
+  #panel[data-layout="supply-shop"] .panel-card { grid-template-columns:32px minmax(0, 1fr); padding:7px; gap:2px 6px; }
+  #panel[data-layout="supply-shop"] .panel-card-icon { width:30px; }
+}

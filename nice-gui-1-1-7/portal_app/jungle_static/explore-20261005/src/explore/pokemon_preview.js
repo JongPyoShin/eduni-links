@@ -33,6 +33,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
   const appendages = [];
   const rotation = new THREE.Quaternion();
   let model, mixer, active, fallbackSprite, disposed = false, phase = 0, reaction = 0, activity = 0;
+  let contactReach = .58;
   const state = { id, status: 'loading', renderer: null, locomotion, action: 'idle', yaw: 0 };
   const motionProfile = pokemonMotionProfile(id);
   let settle;
@@ -161,6 +162,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
       }
     }
     // Normalize the GLB before applying the patrol's world position or heading.
+    contactReach = THREE.MathUtils.clamp(Math.max(size.x, size.z) * model.scale.x * .36, .45, .92);
     motionRoot.add(model);
     state.status = 'ready'; state.renderer = 'model';
     settle(true);
@@ -170,9 +172,12 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
 
   return {
     state, ready,
+    get contactReach() { return contactReach; },
+    get visible() { return holder.visible; },
+    setVisible(visible) { holder.visible = visible; },
     react() { reaction = .65; },
     update(dt, walking, reduced) {
-      holder.rotation.y = actorRoot.rotation.y;
+      holder.rotation.copy(actorRoot.rotation);
       state.yaw = holder.rotation.y;
       holder.position.copy(actorRoot.position);
       holder.scale.copy(actorRoot.scale);

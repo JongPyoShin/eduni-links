@@ -1,8 +1,4 @@
-const BALL_TYPES = Object.freeze(['몬스터볼', '슈퍼볼', '하이퍼볼', '넷볼']);
-const ballStock = save => Object.fromEntries(BALL_TYPES.map(type => {
-  const count = Number(save.balls?.[type]);
-  return [type, Number.isFinite(count) ? Math.max(0, count) : 0];
-}));
+import { BALL_TYPES, POKEMON_BALLS, ballStock } from './pokemon_balls.js';
 const savedPoints = save => {
   const value = Number(save.points);
   return Number.isFinite(value) ? Math.max(0, value) : 0;
@@ -11,7 +7,7 @@ const savedPoints = save => {
 export const POTION_HEAL = 2;
 
 export const SHOP_PRICES = Object.freeze({
-  'ball:몬스터볼': 8, 'ball:슈퍼볼': 15, 'ball:하이퍼볼': 25, 'ball:넷볼': 18,
+  ...Object.fromEntries(BALL_TYPES.map(type => ['ball:' + type, POKEMON_BALLS[type].price])),
   evolutionStone: 40, potion: 12,
 });
 

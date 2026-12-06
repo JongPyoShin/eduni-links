@@ -3,6 +3,8 @@ export function createUI(onAction) {
     : /^(?:\d+|[a-z]+(?:-[a-z]+)*-front-hd)\.png$/.test(name || '') ? `../assets/pokemon/${name}` : null;
   const panel = document.querySelector('#panel');
   const closeButton = document.querySelector('#panel-close');
+  const prompt = document.querySelector('#panel-body');
+  prompt.tabIndex = -1;
   const tabs = document.querySelector('#panel-tabs');
   const search = document.querySelector('#panel-search');
   const cards = document.querySelector('#panel-cards');
@@ -81,6 +83,11 @@ export function createUI(onAction) {
         if (icon.tagName === 'IMG') {
           icon.src = portrait(item.image); icon.alt = ''; icon.width = icon.height = item.number ? 72 : 36; icon.loading = 'lazy';
           icon.style.cssText = `width:100%;height:${icon.height}px;object-fit:contain`;
+        } else if (item.ballStyle) {
+          icon.classList.add('ball-icon');
+          icon.dataset.ballStyle = item.ballStyle;
+          icon.style.setProperty('--ball-color', item.ballColor);
+          icon.setAttribute('aria-hidden', 'true');
         } else icon.textContent = item.icon || '🌿';
         const number = document.createElement('span'); number.className = 'panel-card-number'; number.textContent = `No.${String(item.number).padStart(4, '0')}`;
         const title = document.createElement('span'); title.className = 'panel-card-title'; title.textContent = item.title;
@@ -154,6 +161,9 @@ export function createUI(onAction) {
       const actions = document.querySelector('#panel-actions'); actions.replaceChildren();
       for (const item of view.actions || []) {
         const button = document.createElement('button'); button.type = 'button'; button.textContent = item.label;
+        if (item.detail) {
+          const detail = document.createElement('small'); detail.textContent = item.detail; button.append(detail);
+        }
         button.classList.toggle('primary', !!item.primary);
         button.addEventListener('click', () => onAction(item.action)); actions.append(button);
       }
@@ -163,7 +173,7 @@ export function createUI(onAction) {
       if (searchFocused && view.search) {
         const input = search.querySelector('input'); input.focus({ preventScroll: true });
         input.setSelectionRange(searchPosition, searchPosition);
-      } else focusTarget.focus({ preventScroll: true });
+      } else (view.question ? prompt : focusTarget).focus({ preventScroll: true });
       if (card && view.restoreScrollTop) card.scrollTop = view.restoreScrollTop;
     },
     dispose() { setModal(false); closeButton.removeEventListener('click', close); document.removeEventListener('keydown', keydown); window.removeEventListener('eduni-companion-visibility', onCompanionVisibility); },

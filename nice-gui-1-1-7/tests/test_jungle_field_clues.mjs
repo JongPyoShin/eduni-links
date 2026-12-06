@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBirdSession, getBirdQuestion, loadBirdLearning, normalizeBirdLearningSave } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
+import { reduceBirdLearning, birdRound, birdSessionVersion, saveBirdLearning, buildBirdSession, getBirdQuestion, loadBirdLearning, normalizeBirdLearningSave } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
 import { LEARNING_QUESTIONS, MIXED_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning_content.js';
 import { discoveryConfig, canRecordDiscovery } from '../portal_app/jungle_static/explore-20261005/src/explore/discoveries.js';
 import { MAP_CONTENT, MAP_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/map_content.js';
@@ -95,4 +95,68 @@ test('every capture round includes a science, everyday reasoning or deduction ta
       previousIds = round.questionIds;
     }
   }
+});
+
+test('bird quiz offers one distinct retry, rejects stale answers, and never awards an exhausted concept', () => {
+  const initial = buildBirdSession(loadBirdLearning(null).save,'mallard','river-meadow',{random:() => 0});
+  const original = [...initial.activeSession.questionIds];
+  const values = new Map();
+  const storage = {getItem:key => values.get(key), setItem:(key,value) => values.set(key,value)};
+  assert.equal(saveBirdLearning(initial, storage, null), true);
+  let save = initial;
+  function action(type, choiceId) {
+    const session = save.activeSession, {questionId} = birdRound(session);
+    return {type, choiceId, questionId, index:session.index, sessionId:session.id};
+  }
+  function persist(a) {
+    const next = reduceBirdLearning(save,a,100);
+    assert.notEqual(next, save);
+    assert.equal(saveBirdLearning(next, storage, birdSessionVersion(save.activeSession)), true);
+    save = loadBirdLearning(storage).save;
+  }
+  function answer(correct) {
+    const q = getBirdQuestion(birdRound(save.activeSession).questionId);
+    return action('ANSWER',correct ? q.answerId : q.choices.find(c => c.id !== q.answerId).id);
+  }
+  const first = answer(false);
+  persist(first);
+  const retryAction = action('RETRY');
+  const staleFeedback = birdSessionVersion(save.activeSession);
+  assert.equal(reduceBirdLearning(save,action('CONTINUE')),save);
+  persist(retryAction);
+  assert.deepEqual(save.activeSession.questionIds, original);
+  assert.notEqual(birdRound(save.activeSession).questionId, original[0]);
+  assert.equal(reduceBirdLearning(save, first),save);
+  assert.equal(reduceBirdLearning(save, retryAction),save);
+  assert.equal(saveBirdLearning(initial, storage, staleFeedback),false);
+  persist(answer(false));
+  assert.equal(reduceBirdLearning(save, action('RETRY')),save);
+  persist(action('CONTINUE'));
+  assert.equal(save.activeSession.missedCount,1);
+  for (let i=1;i<3;i++) { persist(answer(true)); persist(action('CONTINUE')); }
+  assert.equal(save.activeSession.status,'complete');
+  assert.deepEqual(save.collected,{});
+  assert.deepEqual(save.recentQuestionIds.mallard,original);
+  persist(action('DONE'));
+  assert.equal(save.activeSession,null);
+});
+
+test('legacy repeated-question resume switches to a stable retry; mastering all concepts still earns observation', () => {
+  const before = buildBirdSession(loadBirdLearning(null).save,'mallard','river-meadow',{random:() => 0});
+  before.activeSession.firstTry[0] = false;
+  before.activeSession.hintShown = true;
+  let save = normalizeBirdLearningSave(before).save;
+  assert.equal(save.activeSession.hintShown,false);
+  assert.notEqual(birdRound(save.activeSession).questionId,before.activeSession.questionIds[0]);
+  assert.deepEqual(normalizeBirdLearningSave(before).save, save);
+  for (let index=0;index<3;index++) {
+    const session = save.activeSession;
+    const {questionId} = birdRound(session);
+    const common = {sessionId:session.id,index,questionId};
+    save = reduceBirdLearning(save,{...common,type:'ANSWER',choiceId:getBirdQuestion(questionId).answerId});
+    save = reduceBirdLearning(save,{...common,type:'CONTINUE'});
+  }
+  assert.equal(save.activeSession.status,'complete');
+  assert.equal(save.collected.mallard.observedCount,1);
+  assert.deepEqual(save.collected.mallard.lastFirstTryCorrect,[false,true,true]);
 });

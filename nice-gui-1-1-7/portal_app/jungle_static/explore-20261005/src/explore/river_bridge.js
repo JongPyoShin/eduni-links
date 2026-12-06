@@ -47,10 +47,10 @@ const BLUEPRINTS = [
 
 export function bridgePanel(mode, pieces, selected, message, easy, plan = null) {
   const action = (label, type, value) => ({ label, action: { type, value } });
-  if (mode === 'radio') return { icon: '📻', kicker: '캠프 무전', title: '끊어진 숲길',
+  if (mode === 'radio') return { icon: '📋', kicker: '강가 미션', title: '다리 수리',
     body: '“비에 다리가 떠내려갔어! 도토리를 든 다람쥐가 기다리고 있어.”\n강가의 금색 고리로 가 보자.',
-    actions: [action('다리로 출발', 'BRIDGE_GO'), action('설계 도전', 'BRIDGE_PLAN', 0), action('나중에 듣기', 'CLOSE')] };
-  if (mode === 'finished') return { icon: '🐿️', kicker: '캠프 무전', title: '강가 숲길이 열렸어!',
+    actions: [action('다리로 출발', 'BRIDGE_GO'), action('설계 도전', 'BRIDGE_PLAN', 0), action('나중에 하기', 'CLOSE')] };
+  if (mode === 'finished') return { icon: '🐿️', kicker: '강가 미션 완료', title: '강가 숲길이 열렸어!',
     body: '네 통나무 다리가 여기에 있어. 강 건너 작은 섬으로 걸어가 봐!',
     actions: [action('설계 도전', 'BRIDGE_PLAN', 0), action('탐험으로', 'CLOSE')] };
   if (mode === 'approved') return { icon: '🦫', kicker: '강가 설계소', title: '설계 성공!',

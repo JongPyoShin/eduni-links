@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { POKEMON_DEX_ENTRIES, POKEMON_DEX_FAMILIES } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_dex.js';
 import { POKEMON_3D_MODEL_IDS } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_3d_models.js';
 import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
-import { getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
+import { buildMixedQuestionSet, getBirdQuestion, getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
 import {
   BALL_TYPES, HABITAT_POOLS, POKEMON_ENCOUNTER_KEY, answerPokemonAttempt, availableTarget, ballCatchChance, ballChance, ballEligibility, ballStock,
   battleCatchChance, caughtRole, continuePokemonAttempt, encounterTargets, loadPokemonEncounters, settleBattleCapture,
-  startFieldEncounter, castFieldBall, resolveFieldAnswer, resetPokemonDex, savePokemonEncounters, startPokemonAttempt, throwPokemonBall, WILD_ENCOUNTER_POOLS,
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, resetPokemonDex, savePokemonEncounters, startPokemonAttempt, throwPokemonBall, WILD_ENCOUNTER_POOLS,
 } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 import { buyPokemonItem, SHOP_PRICES, supplyPoints } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_economy.js';
 
@@ -205,7 +205,7 @@ test('chosen balls are spent without routine pack rewards, and dex reset preserv
   assert.equal(result.chance, ballCatchChance(save.active, '몬스터볼'));
   assert.equal(result.rewards.points, 5);
   assert.equal(result.rewardPack, undefined);
-  assert.deepEqual(ballStock(result.save), { 몬스터볼: 2 + Number(result.rewards.treasure), 슈퍼볼: 2, 하이퍼볼: 1, 넷볼: 1 });
+  assert.deepEqual(ballStock(result.save), { 몬스터볼: 2 + Number(result.rewards.treasure), 슈퍼볼: 2, 하이퍼볼: 1, 넷볼: 1, 깃털볼: 0, 동굴볼: 0 });
   assert.equal(result.save.caught[target.speciesId].firstBall, '몬스터볼');
   const reset = resetPokemonDex({ ...result.save, items: { evolutionStone: 2 }, evolutionExam: { status: 'active' }, unrelated: { badge: true } });
   assert.deepEqual(reset.caught, {});
@@ -256,7 +256,9 @@ test('field encounter charges the selected ball once and a correct answer guaran
   const store = {getItem:k => values.get(k), setItem:(k,v) => values.set(k,v)};
   const target = encounterTargets(map, birds, 0)[0];
   const initial = loadPokemonEncounters(store);
-  const ready = startFieldEncounter(initial, target, set, 1000);
+  const realSet = buildMixedQuestionSet('easy', {random:()=>.1});
+  const original = getBirdQuestion(realSet.questionIds[0]);
+  const ready = startFieldEncounter(initial, target, realSet, 1000);
   assert.equal(ready.active.status, 'choose');
   assert.deepEqual(ready.balls, initial.balls);
   assert.equal(resolveFieldAnswer(ready, 'yes', questions[0], 1010), null);
@@ -265,11 +267,23 @@ test('field encounter charges the selected ball once and a correct answer guaran
   assert.equal(thrown.balls[ball], initial.balls[ball] - 1);
   assert.equal(castFieldBall(thrown, ball), null);
   assert.equal(savePokemonEncounters(store, thrown), true);
-  const wrong = resolveFieldAnswer(loadPokemonEncounters(store), 'no', questions[0], 1050);
+  const wrong = resolveFieldAnswer(loadPokemonEncounters(store), original.choices[1].id, original, 1050);
   assert.equal(wrong.correct, false);
   assert.deepEqual(wrong.save.balls, thrown.balls);
-  assert.equal(startFieldEncounter(wrong.save, target, set, 1060), wrong.save);
-  const result = resolveFieldAnswer(wrong.save, 'yes', questions[0], 1100);
+  assert.equal(startFieldEncounter(wrong.save, target, realSet, 1060), wrong.save);
+  assert.equal(resolveFieldAnswer(wrong.save, original.answerId, original, 1070),null);
+  const retry = retryFieldQuestion(wrong.save,original,1080,()=>.2);
+  assert.ok(savePokemonEncounters(store,retry.save));
+  const resumed = loadPokemonEncounters(store);
+  const alternate = getBirdQuestion(resumed.active.questionIds[0]);
+  assert.notEqual(alternate.prompt,original.prompt);
+  assert.deepEqual(resumed.balls,thrown.balls);
+  const escaped = resolveFieldAnswer(resumed,alternate.choices[1].id,alternate,1100);
+  assert.equal(escaped.caught,false);
+  assert.equal(availableTarget(escaped.save,target,1101),false);
+  assert.deepEqual(escaped.save.balls,thrown.balls);
+  assert.equal(retryFieldQuestion(escaped.save,alternate,1102),null);
+  const result = resolveFieldAnswer(resumed,alternate.answerId,alternate,1100);
   assert.equal(result.caught, true);
   assert.equal(result.save.caught[target.speciesId].firstBall, ball);
   assert.equal(result.save.caught[target.speciesId].count, 1);
@@ -372,9 +386,8 @@ test('partner points stop at exam readiness and never register an evolution auto
     const target = { id: 'catch-' + now, speciesId: id, mapId: 'camp', role: 'animal' };
     let pending = startFieldEncounter(save, target, set, now);
     pending = castFieldBall(pending, eligibleBall(pending.active, pending, '몬스터볼'));
-    const wrong = resolveFieldAnswer(pending, 'no', questions[0], now);
-    assert.deepEqual(wrong.save.partner, save.partner);
-    const result = resolveFieldAnswer(wrong.save, 'yes', questions[0], now);
+    assert.deepEqual(pending.partner, save.partner);
+    const result = resolveFieldAnswer(pending, 'yes', questions[0], now);
     assert.equal(resolveFieldAnswer(result.save, 'yes', questions[0], now), null);
     save = loadPokemonEncounters({getItem: () => JSON.stringify(result.save)});
     now += 86400001;

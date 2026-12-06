@@ -1,5 +1,7 @@
 import { LEARNING_BIRDS, LEARNING_QUESTIONS, MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=jungle-discovery-20261205';
 
+import { questionRetry, questionRetryForId } from './question_retry.js?v=question-retry-1';
+
 export const BIRD_LEARNING_KEY = 'eduni.explore.birdLearning.v1';
 const birdById = new Map(LEARNING_BIRDS.map(bird => [bird.id, bird]));
 const questionById = new Map(MIXED_QUESTIONS_WITH_LEGACY.map(question => [question.id, question]));
@@ -9,6 +11,10 @@ const domains = ['과학', '상식', '수학', '국어', '영어', '생각', '�
 const choicesFor = id => birdById.get(id)?.facts || [];
 const allQuestions = birdId => [...choicesFor(birdId), ...MIXED_QUESTIONS_WITH_LEGACY];
 const qFor = id => questionById.get(id) || LEARNING_BIRDS.flatMap(bird => bird.facts).find(question => question.id === id);
+
+export const birdRound = session => session.retryRound || {
+  questionId:session.questionIds[session.index], choiceOrder:session.choiceOrder[session.index],
+};
 
 function validQuestionSet(session) {
   const questions = session.questionIds.map(qFor);
@@ -28,7 +34,17 @@ function validSession(value) {
       !Array.isArray(value.choiceOrder) || value.choiceOrder.length !== 3 || !Number.isInteger(value.index) || value.index < 0 || value.index > 2 ||
       !['question', 'feedback', 'complete'].includes(value.status) || !Array.isArray(value.firstTry) || value.firstTry.length !== 3 ||
       value.firstTry.some(item => item !== null && typeof item !== 'boolean') || typeof value.hintShown !== 'boolean' || !validQuestionSet(value)) return false;
-  const question = qFor(value.questionIds[value.index]);
+  const missed = value.missedCount ?? 0;
+  if (!Number.isInteger(missed) || missed < 0 || missed > value.index + Number(value.status === 'complete') ||
+      missed > value.firstTry.filter(answer => answer === false).length) return false;
+  const original = qFor(value.questionIds[value.index]);
+  const question = value.retryRound ? questionRetry(original) : original;
+  if (value.retryRound) {
+    const { questionId, choiceOrder } = value.retryRound;
+    if (value.status === 'complete' || value.firstTry[value.index] !== false || !question || question.id !== questionId ||
+        !Array.isArray(choiceOrder) || choiceOrder.length !== question.choices.length || new Set(choiceOrder).size !== choiceOrder.length ||
+        choiceOrder.some(id => !question.choices.some(choice => choice.id === id))) return false;
+  }
   if (value.questionIds.some((id, index) => qFor(id).subject === '관찰' && qFor(id).speciesId !== value.birdId)) return false;
   if (value.firstTry.some((answer, index) => index < value.index ? typeof answer !== 'boolean' : index > value.index ? answer !== null : false)) return false;
   if (value.status === 'question' && value.lastChoiceId !== null) return false;
@@ -60,8 +76,16 @@ export function normalizeBirdLearningSave(value) {
     if (!birdById.has(id) || !Array.isArray(subjects) || subjects.length > 3 || subjects.some(subject => !domains.includes(subject)) || new Set(subjects).size !== subjects.length) return { save: empty(), valid: false };
     recentSubjects[id] = [...subjects];
   }
-  return { save: { version: 1, difficulty: value.difficulty, collected, recentQuestionIds, recentSubjects,
-    activeSession: value.activeSession ? structuredClone(value.activeSession) : null }, valid: true };
+  const activeSession = value.activeSession ? structuredClone(value.activeSession) : null;
+  // Older saves can be parked on the repeated original after a wrong answer.
+  if (activeSession?.status === 'question' && !activeSession.retryRound && activeSession.firstTry[activeSession.index] === false) {
+    const alt = questionRetry(qFor(activeSession.questionIds[activeSession.index]));
+    if (alt) {
+      activeSession.retryRound = { questionId:alt.id, choiceOrder:alt.choices.map(choice => choice.id) };
+      activeSession.hintShown = false;
+    }
+  }
+  return { save: { version: 1, difficulty: value.difficulty, collected, recentQuestionIds, recentSubjects, activeSession }, valid: true };
 }
 
 export function loadBirdLearning(storage) {
@@ -76,9 +100,10 @@ export function loadBirdLearning(storage) {
 }
 
 export const birdSessionVersion = session => session ? ({ id: session.id, index: session.index, status: session.status,
-  lastChoiceId: session.lastChoiceId, hintShown: session.hintShown, firstTry: [...session.firstTry] }) : null;
+  questionId: birdRound(session).questionId, missedCount: session.missedCount ?? 0, lastChoiceId: session.lastChoiceId, hintShown: session.hintShown, firstTry: [...session.firstTry] }) : null;
 const sameExpected = (actual, expected) => expected === null ? actual === null :
   actual?.id === expected.id && actual?.index === expected.index && actual?.status === expected.status &&
+  birdRound(actual).questionId === expected.questionId && (actual.missedCount ?? 0) === expected.missedCount &&
   actual?.lastChoiceId === expected.lastChoiceId && actual?.hintShown === expected.hintShown &&
   JSON.stringify(actual?.firstTry) === JSON.stringify(expected.firstTry);
 
@@ -170,8 +195,8 @@ export function getBirdLocateTarget(currentMapId, birdId) {
 
 export function reduceBirdLearning(save, action, now = Date.now()) {
   const session = save?.activeSession;
-  if (!session || !action || action.sessionId !== session.id || action.questionId !== session.questionIds[session.index] || action.index !== session.index) return save;
-  const question = qFor(action.questionId);
+  if (!session || !action || action.sessionId !== session.id || action.questionId !== birdRound(session).questionId || action.index !== session.index) return save;
+  const question = getBirdQuestion(action.questionId);
   if (action.type === 'ANSWER' && session.status === 'question' && question.choices.some(choice => choice.id === action.choiceId)) {
     const correct = question.answerId === action.choiceId;
     const firstTry = [...session.firstTry];
@@ -179,20 +204,24 @@ export function reduceBirdLearning(save, action, now = Date.now()) {
     return { ...save, activeSession: { ...session, status: 'feedback', firstTry, lastChoiceId: action.choiceId, hintShown: false } };
   }
   if (action.type === 'HINT' && session.status === 'question' && !session.hintShown) return { ...save, activeSession: { ...session, hintShown: true } };
-  if (action.type === 'RETRY' && session.status === 'feedback' && question.answerId !== session.lastChoiceId) {
-    return { ...save, activeSession: { ...session, status: 'question', lastChoiceId: null, hintShown: true } };
+  const wrong = session.status === 'feedback' && question.answerId !== session.lastChoiceId;
+  const alternate = wrong && !session.retryRound ? questionRetry(question) : null;
+  if (action.type === 'RETRY' && alternate) {
+    const retryRound = { questionId:alternate.id, choiceOrder:shuffled(alternate.choices.map(choice => choice.id), Math.random) };
+    return { ...save, activeSession:{ ...session, retryRound, status:'question', lastChoiceId:null, hintShown:false } };
   }
-  if (action.type === 'CONTINUE' && session.status === 'feedback' && question.answerId === session.lastChoiceId) {
-    if (session.index < 2) return { ...save, activeSession: { ...session, index: session.index + 1, status: 'question', lastChoiceId: null, hintShown: false } };
+  if (action.type === 'CONTINUE' && session.status === 'feedback' && !alternate) {
+    const missedCount = (session.missedCount ?? 0) + Number(wrong);
+    if (session.index < 2) return { ...save, activeSession: { ...session, index: session.index + 1, retryRound:null, missedCount, status: 'question', lastChoiceId: null, hintShown: false } };
     const old = save.collected[session.birdId] || { observedCount: 0, reviewCount: 0, lastAt: 0, lastFirstTryCorrect: [false, false, false] };
-    const collected = { ...save.collected, [session.birdId]: {
+    const collected = missedCount ? save.collected : { ...save.collected, [session.birdId]: {
       observedCount: old.observedCount + (session.review ? 0 : 1), reviewCount: old.reviewCount + (session.review ? 1 : 0),
       lastAt: Math.max(0, Number(now) || 0), lastFirstTryCorrect: [...session.firstTry],
     } };
     const recentQuestionIds = { ...save.recentQuestionIds, [session.birdId]: [...session.questionIds.slice(-3)] };
     const recentSubjects = session.questionIds.map(id => qFor(id).subject).filter(subject => domains.includes(subject));
     return { ...save, collected, recentQuestionIds, recentSubjects: { ...save.recentSubjects, [session.birdId]: recentSubjects },
-      activeSession: { ...session, status: 'complete', lastChoiceId: null } };
+      activeSession: { ...session, retryRound:null, missedCount, status: 'complete', lastChoiceId: null } };
   }
   if (action.type === 'DONE' && session.status === 'complete') return { ...save, activeSession: null };
   return save;
@@ -221,4 +250,4 @@ export function getLearningBirds(region) {
   return birds.map((bird, index) => ({ ...bird, ...pointAt(index ? 7.6 : 3.2), radius: 2.1, order: index + 10 })).filter(bird => Number.isFinite(bird.x));
 }
 
-export const getBirdQuestion = id => qFor(id);
+export const getBirdQuestion = id => qFor(id) || questionRetryForId(id);

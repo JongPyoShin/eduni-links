@@ -82,6 +82,50 @@ function makeShadow() {
   }));
 }
 
+function addForestClearing(scene) {
+  const floor = new THREE.PlaneGeometry(32, 20, 40, 32);
+  floor.rotateX(-Math.PI / 2);
+  floor.translate(0, -.015, 2);
+  const vertices = floor.attributes.position;
+  const colors = new Float32Array(vertices.count * 3);
+  const grass = new THREE.Color(0x69864a), earth = new THREE.Color(0xbba16e), color = new THREE.Color();
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), z = vertices.getZ(i);
+    const path = Math.abs(x + z * .26) + Math.sin(z * 1.6) * .28;
+    const fleck = Math.sin(x * 15 + z * 11) * Math.cos(z * 14 - x * 3);
+    color.copy(earth).lerp(grass, THREE.MathUtils.smoothstep(path, 1.75, 3.4))
+      .multiplyScalar(.92 + fleck * .095);
+    color.toArray(colors, i * 3);
+  }
+  floor.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  scene.add(new THREE.Mesh(floor, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
+
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.10, .21, 1.4, 6),
+    new THREE.MeshStandardMaterial({ color: 0x685339 }), 20);
+  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
+    new THREE.MeshStandardMaterial({ roughness: .92, flatShading: true }), 40);
+  const treeColors = [0x5d793c, 0x486d44, 0x638752, 0x41644a];
+  const placement = new THREE.Object3D();
+  for (let i = 0; i < trunks.count; i++) {
+    const row = Math.floor(i / 10);
+    const x = (i % 10 - 4.5) * 1.55 + row * .67;
+    const z = -5.8 - row * 1.45 + Math.sin(i * 4.7) * .53;
+    const size = .66 + (i * 19 % 11) * .038;
+    placement.position.set(x, .68 * size, z);
+    placement.scale.setScalar(size);
+    placement.updateMatrix();
+    trunks.setMatrixAt(i, placement.matrix);
+    for (let layer = 0; layer < 2; layer++) {
+      placement.position.set(x + layer * .35, (1.95 + layer * .39) * size, z);
+      placement.scale.set(size * (1.1 - layer * .29), size * .85, size * .88);
+      placement.updateMatrix();
+      crowns.setMatrixAt(i * 2 + layer, placement.matrix);
+      crowns.setColorAt(i * 2 + layer, color.setHex(treeColors[(i + row + layer) % treeColors.length]));
+    }
+  }
+  scene.add(trunks, crowns);
+}
+
 export function createBattleModels(field) {
   let renderer, scene, camera, previousTime = 0, width = 0, height = 0, failed = false;
   const actors = new Map();
@@ -97,14 +141,15 @@ export function createBattleModels(field) {
     renderer.domElement.className = 'arena-models';
     renderer.domElement.setAttribute('aria-hidden','true');
     renderer.domElement.addEventListener('webglcontextlost',onLost);
-    field.querySelector('.arena-court').after(renderer.domElement);
+    field.prepend(renderer.domElement);
     renderer.setClearColor(0,0); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
     scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xfffaf1,0xc5d7cb,2.1));
     const sun = new THREE.DirectionalLight(0xfff4de,2.15);
     sun.position.set(-3,6,5); scene.add(sun);
+    addForestClearing(scene);
     camera = new THREE.OrthographicCamera(-2,2,2,-2,.1,120);
-    camera.position.set(0,4.7,9.2); camera.lookAt(0,.75,0); camera.updateMatrixWorld();
+    camera.position.set(0,3.4,9.2); camera.lookAt(0,.85,0); camera.updateMatrixWorld();
     previousTime = 0; width = height = 0;
     renderer.setAnimationLoop(frame);
     return true;
@@ -121,8 +166,8 @@ export function createBattleModels(field) {
     return true;
   }
   function home(side,position) {
-    const spread = width < height ? .32 : .43;
-    point.set(side==='partner'?-spread:spread, side==='partner'?-.58:.03);
+    const spread = width < height ? .42 : .30;
+    point.set(side==='partner'?-spread:spread, side==='partner'?-.50:-.01);
     ray.setFromCamera(point,camera); ray.ray.intersectPlane(floor,position);
   }
   function remove(side) {
@@ -190,8 +235,8 @@ export function createBattleModels(field) {
     const dx=a.opposite.x-a.home.x,dz=a.opposite.z-a.home.z;
     a.group.rotation.y=Math.atan2(dx,dz);
     // Keep broad wings and tails visible even in a narrow portrait field.
-    const allowedWidth=(camera.right-camera.left)*(width<height?.53:.42);
-    const fit=Math.min(1,allowedWidth/Math.max(.1,a.extent));
+    const allowedWidth=(camera.right-camera.left)*(width<height?.47:.33);
+    const fit=Math.min(side==='partner'?1.02:.82,allowedWidth/Math.max(.1,a.extent));
     a.group.scale.setScalar(fit);
     a.shadow.position.copy(a.group.position); a.shadow.position.y=.005;
     // Restore the mixer frame before sampling the next authored idle and overlaying the attack.
@@ -237,6 +282,12 @@ export function createBattleModels(field) {
   function onLost(){failed=true;clear();}
   function clear(){
     for(const side of SIDES)remove(side);
+    scene?.traverse(object => {
+      if (!object.isMesh) return;
+      object.geometry.dispose();
+      object.material.dispose();
+      if (object.isInstancedMesh) object.dispose();
+    });
     if(renderer){
       renderer.domElement.removeEventListener('webglcontextlost',onLost);
       renderer.setAnimationLoop(null); renderer.domElement.remove();

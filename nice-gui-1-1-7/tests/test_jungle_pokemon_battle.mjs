@@ -43,6 +43,21 @@ test('battle presents a telegraphed enemy move, stats, and type-aware move choic
   assert.ok(['swift', 'charge', 'pause', 'feint'].includes(battle.active.battle.enemyMove.id));
 });
 
+test('battle shows short action names and only useful matchup and focus details', () => {
+  const battle = startPokemonBattle(saveFor(395, { 172: { count: 1 } }), '172');
+  const view = pokemonBattleView(battle);
+  const actions = Object.fromEntries(view.actions.map(action => [action.action, [action.label, action.detail]]));
+  assert.deepEqual(actions.quick, ['빠른 공격', '불리']);
+  assert.deepEqual(actions.charged, ['전기 강공격', '유리 · 집중 −1']);
+  assert.deepEqual(actions.defend, ['방어하기', '']);
+  assert.equal(view.enemyNextMoveHint, '상대 다음: 속임수 공격 · 방어를 뚫어요');
+
+  battle.active.battle.focus = 0;
+  const depleted = pokemonBattleView(battle).actions;
+  assert.equal(depleted.find(action => action.action === 'charged').disabled, true);
+  assert.equal(depleted.find(action => action.action === 'defend').detail, '집중 +1');
+});
+
 test('quick hits can interrupt a telegraphed charge, while type damage is visible', () => {
   const battle = startPokemonBattle(saveFor(5, { 7: { count: 1 } }), '7');
   assert.equal(battle.active.battle.enemyMove.id, 'charge');

@@ -4,6 +4,7 @@ import { ENCOUNTER_COOLDOWN_MS, encounterSlot } from './pokemon_encounters.js?v=
 import { POTION_HEAL } from './pokemon_economy.js?v=field-potion-20261205';
 
 export const BATTLE_TURN_LIMIT = 8;
+export const BATTLE_FOCUS_MAX = 2;
 const byId = new Map(POKEMON_DEX_ENTRIES.map(entry => [String(entry.id), entry]));
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const TYPE_ADVANTAGES = Object.freeze({
@@ -46,16 +47,23 @@ const attackPower = entry => clamp(1 + Math.floor(entry.baseStats.attack / 40), 
 const quickPower = entry => clamp(1 + Math.floor(entry.baseStats.speed / 90), 1, 3);
 const wildMaxHpFor = entry => clamp(4 + Math.floor(entry.baseStatTotal / 140), 5, 10);
 const species = id => byId.get(String(id));
+const enemyTactics = {
+  swift: '방어로 피해를 줄여요',
+  charge: '빠른 공격으로 끊거나 방어해요',
+  pause: '지금 공격할 기회예요',
+  feint: '방어를 뚫어요',
+};
 
 function nextEnemyMove(target, turn) {
   const entry = species(target.speciesId);
   const sequence = [
-    { id: 'swift', label: '빠른 공격', power: clamp(Math.ceil(entry.baseStats.speed / 120), 1, 3), hint: '빠르게 다가와요. 방어하면 피해를 줄일 수 있어요.' },
-    { id: 'charge', label: '힘 모으기', power: clamp(2 + Math.floor(entry.baseStats.attack / 60), 2, 5), hint: '큰 공격을 준비해요. 빠른 공격으로 끊거나 방어해요.' },
-    { id: 'pause', label: '숨 고르기', power: 0, hint: '잠깐 숨을 골라요. 지금 공격할 기회예요.' },
-    { id: 'feint', label: '속임수 공격', power: clamp(1 + Math.floor(entry.baseStats.speed / 110), 1, 3), hint: '속임수 공격을 준비해요. 방어가 잘 통하지 않아요.' },
+    { id: 'swift', label: '빠른 공격', power: clamp(Math.ceil(entry.baseStats.speed / 120), 1, 3) },
+    { id: 'charge', label: '힘 모으기', power: clamp(2 + Math.floor(entry.baseStats.attack / 60), 2, 5) },
+    { id: 'pause', label: '숨 고르기', power: 0 },
+    { id: 'feint', label: '속임수 공격', power: clamp(1 + Math.floor(entry.baseStats.speed / 110), 1, 3) },
   ];
-  return { ...sequence[(Number(target.speciesId) + turn - 1) % sequence.length], type: entry?.types?.[0] || '노말' };
+  const move = sequence[(Number(target.speciesId) + turn - 1) % sequence.length];
+  return { ...move, hint: enemyTactics[move.id], type: entry?.types?.[0] || '노말' };
 }
 
 export function ownedBattlePartners(save) {
@@ -92,7 +100,7 @@ export function startPokemonBattle(save, partnerId) {
   const started = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
   const battle = { version: 2, battleId: started, partnerId: partner.id, turn: 1,
     playerHp: maxHpFor(species(partner.id)), playerMaxHp: maxHpFor(species(partner.id)),
-    wildHp: wildMaxHpFor(wild), wildMaxHp: wildMaxHpFor(wild), focus: 2, guard: 0,
+    wildHp: wildMaxHpFor(wild), wildMaxHp: wildMaxHpFor(wild), focus: BATTLE_FOCUS_MAX, guard: 0,
     status: 'battle', lastMove: null, lastDamage: null, enemyMove: nextEnemyMove(active.target, 1) };
   return { ...save, active: { ...active, status: 'battle', battle } };
 }
@@ -102,19 +110,18 @@ function movesFor(partner, wild, battle, potions) {
   const quickEffect = typeEffectiveness('노말', wild.types);
   const chargedEffect = typeEffectiveness(chargedType, wild.types);
   return [
-    { id: 'quick', label: `빠른 공격 · 노말 · ${effectLabel(quickEffect)}`, type: '노말', power: quickPower(partner),
+    { id: 'quick', label: '빠른 공격', type: '노말', power: quickPower(partner),
       effectiveness: quickEffect, focusCost: 0 },
-    { id: 'charged', label: `${chargedType} 강공격 · ${effectLabel(chargedEffect)}`, type: chargedType, power: attackPower(partner),
+    { id: 'charged', label: chargedType === '노말' ? '강공격' : chargedType + ' 강공격', type: chargedType, power: attackPower(partner),
       effectiveness: chargedEffect, focusCost: 1, disabled: battle.focus < 1 },
-    { id: 'trick', label: '재치로 빈틈 찌르기 · 무속성', type: '무속성', power: 1, effectiveness: 1, focusCost: 0 },
+    { id: 'trick', label: '빈틈 찌르기', type: '무속성', power: 1, effectiveness: 1, focusCost: 0 },
     ...(potions > 0 ? [{ id:'potion', label:`회복약 ×${potions} · HP +${POTION_HEAL}`, type:null, power:0, effectiveness:1, focusCost:0, disabled:battle.playerHp >= battle.playerMaxHp }] : []),
-    { id: 'defend', label: '방어하기 · HP 회복 없음', type: null, power: 0, effectiveness: 1, focusCost: 0 },
+    { id: 'defend', label: '방어하기', type: null, power: 0, effectiveness: 1, focusCost: 0 },
   ];
 }
 
 function effectLabel(multiplier) {
-  return multiplier === 0 ? '통하지 않아요 ×0' : multiplier > 1 ? `효과 좋아요 ×${multiplier}`
-    : multiplier < 1 ? `조금 약해요 ×${multiplier}` : '보통 ×1';
+  return multiplier === 0 ? '안 통함' : multiplier > 1 ? '유리' : multiplier < 1 ? '불리' : '보통';
 }
 
 export function playPokemonBattleTurn(save, requestedMove) {
@@ -138,7 +145,7 @@ export function playPokemonBattleTurn(save, requestedMove) {
     // Defend reduces one ordinary strike, never heals. A feint slips past it.
     if (battle.enemyMove.id === 'feint') incoming = battle.enemyMove.power;
     else incoming = Math.max(0, incoming - statBand(partner.baseStats.defense));
-    focus = Math.min(2, focus + 1);
+    focus = Math.min(BATTLE_FOCUS_MAX, focus + 1);
   } else if (move.id === 'quick' && dealt > 0 && battle.enemyMove.id === 'charge') {
     incoming = 0; interrupted = true;
   }
@@ -171,10 +178,16 @@ export function pokemonBattleView(save) {
   if (battle.status === 'won') return { title: '함께 이겼어요!', body: `${partner.name}와 힘을 모아 ${active.target.name}을 이겼어요. 던진 ${active.ball}로 포획을 시도해요!`, outcome: 'won' };
   if (battle.status === 'lost') return { title: '다음에 다시 도전해요', body: `${partner.name}가 끝까지 함께했어요. 던진 볼은 사용했지만 도감의 포켓몬은 안전해요.`, outcome: 'lost' };
   if (battle.status === 'retreated') return { title: '탐험을 이어가요', body: `${partner.name}와 배틀을 멈췄어요. 던진 볼은 사용했고 도감의 포켓몬은 안전해요.`, outcome: 'retreated' };
-  const actions = movesFor(partner, wild, battle, save.items?.potion).map(move => ({ label: move.label, action: move.id,
-    moveType: move.type, effectiveness: move.effectiveness, damage: move.power, focusCost: move.focusCost, disabled: !!move.disabled }));
+  const actions = movesFor(partner, wild, battle, save.items?.potion).map(move => {
+    const details = [];
+    if (move.effectiveness !== 1) details.push(effectLabel(move.effectiveness));
+    if (move.focusCost) details.push(move.disabled ? '집중력 필요' : `집중 −${move.focusCost}`);
+    if (move.id === 'defend' && battle.focus < BATTLE_FOCUS_MAX) details.push('집중 +1');
+    return { label: move.label, detail: details.join(' · '), action: move.id,
+      moveType: move.type, effectiveness: move.effectiveness, damage: move.power, focusCost: move.focusCost, disabled: !!move.disabled };
+  });
   actions.push({ label: '그만하기', action: 'retreat', moveType: null, effectiveness: 1, damage: 0, focusCost: 0 });
-  const enemyNextMoveHint = `다음: ${battle.enemyMove.label}. ${battle.enemyMove.hint}`;
+  const enemyNextMoveHint = `상대 다음: ${battle.enemyMove.label} · ${enemyTactics[battle.enemyMove.id] ?? battle.enemyMove.hint}`;
   const last = battle.lastDamage;
   const effect = last ? last.effectiveness === 0 ? '타입 방어로 막혔어요.' : last.effectiveness > 1 ? '타입 효과가 좋아 피해가 커졌어요.' : last.effectiveness < 1 ? '타입이 버텨 피해가 줄었어요.' : '' : '';
   const event = last?.healed ? `회복약으로 체력 +${last.healed} · 받은 피해 ${last.toPlayer}` : last ? `${last.moveType === '무속성' ? '재치 공격' : (last.moveType || '방어')} · 상대 ${last.toWild} · 내 포켓몬 ${last.toPlayer}${last.interrupted ? ' · 큰 공격을 끊었어요!' : ''}${effect ? ` · ${effect}` : ''}` : '';

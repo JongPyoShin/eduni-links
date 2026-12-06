@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadPokemonEncounters, useEvolutionItem } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 import { pokemonDexEntry, pokemonDexEvolutionCards } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_dex.js';
 import {
-  answerEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamQuestion, startEvolutionExam,
+  answerEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamQuestion, retryEvolutionQuestion, startEvolutionExam,
 } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_evolution_exam.js';
 
 const initial = () => ({ caught: { 7: { count: 3 } }, partner: { id: '7', points: 3, needed: 3 },
@@ -12,7 +12,7 @@ const initial = () => ({ caught: { 7: { count: 3 } }, partner: { id: '7', points
 const selection = (save, chooseCorrect = true) => {
   const exam = save.evolutionExam;
   const question = evolutionExamQuestion(exam);
-  return { examId: exam.id, index: exam.index,
+  return { examId: exam.id, index: exam.index, retry:exam.retryStep === 'active',
     choice: chooseCorrect ? question.answer : question.choices.find(choice => choice !== question.answer) };
 };
 
@@ -66,11 +66,17 @@ test('three correct answers survive reload, preserve caught data and spend one i
 test('a wrong answer preserves the stone and the unchanged partner for retry', () => {
   const save = initial();
   let next = startEvolutionExam(save, '8', 100);
-  for (let index = 0; index < 3; index++) {
-    next = answerEvolutionExam(next, selection(next, index !== 1), () => assert.fail('spent a stone'));
-  }
+  next = answerEvolutionExam(next, selection(next), () => assert.fail('spent a stone'));
+  const original = evolutionExamQuestion(next.evolutionExam);
+  const wrong = selection(next,false);
+  next = answerEvolutionExam(next,wrong,() => assert.fail('spent a stone'));
+  assert.equal(answerEvolutionExam(next,wrong,() => assert.fail('spent a stone')),null);
+  next = retryEvolutionQuestion(next,wrong);
+  assert.notEqual(evolutionExamQuestion(next.evolutionExam).prompt,original.prompt);
+  assert.equal(retryEvolutionQuestion(next,wrong),null);
+  next = answerEvolutionExam(next,selection(next,false),() => assert.fail('spent a stone'));
   assert.equal(next.evolutionExam.status, 'failed');
-  assert.equal(next.evolutionExam.correct, 2);
+  assert.equal(next.evolutionExam.correct, 1);
   assert.deepEqual(next.items, save.items);
   assert.deepEqual(next.caught, save.caught);
   assert.deepEqual(next.partner, save.partner);

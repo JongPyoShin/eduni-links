@@ -1,11 +1,13 @@
 import { addFieldEquipment } from './field_equipment.js';
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
-import { createActor } from './actor.js?v=jungle-scout-glb-20261203';
-import { createPokemonPreview } from './pokemon_preview.js?v=jungle-squirtle-pivot-20261204';
+import { createActor } from './actor.js?v=field-battle-1';
+import { createPokemonPreview } from './pokemon_preview.js?v=field-battle-spacing-1';
 import { createPokemonPatrol } from './pokemon_roaming.js?v=jungle-squirtle-20261204';
 import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
+import { POKEMON_BALLS } from './pokemon_balls.js';
+import { createFieldBattle } from './field_battle.js?v=field-battle-spacing-1';
 
 export function createForestCanopy(scene, world, trees) {
   if (!trees.length) return [];
@@ -434,9 +436,10 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   if(rockFallback[0]) rockFallback[0].name='fallback-rocks';
   createMeadowPlants(scene, world, grass);
   const landmarkAnimation = world.region.id === 'river-meadow' ? (createLandmarkDetails(scene, world), null) : createMapLandmarks(scene, world);
-  createSpawnStoryVignette(scene, world);
+  const storySign = createSpawnStoryVignette(scene, world);
   addFieldEquipment(scene, world);
   const actor = createActor(); scene.add(actor.root);
+  const fieldBattle = createFieldBattle(scene, world, actor, storySign);
   const birdData = world.region.bird;
   const perchY = (world.sampleSurface(birdData.x,birdData.z)?.height||0) + 1.45;
   const bird = new THREE.Group(); bird.position.set(birdData.x,perchY,birdData.z); scene.add(bird);
@@ -502,7 +505,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   const environment = createEnvironmentAssets({scene,world,fallbacks:{rock:rockFallback},enabledTypes:['rock']});
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   return {
-    renderer, scene, actor, ground, bird, riverBridge, learningBirds: learningBirds.birds,
+    renderer, scene, actor, ground, bird, riverBridge, fieldBattle, learningBirds: learningBirds.birds,
     setWildPokemon(targets) {
       bird.visible = false;
       for (const entry of learningBirds.birds) {
@@ -526,13 +529,15 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
       }
     },
     get wildPokemonState() { return [...wildPokemon.values()].map(({ preview, target }) => ({ id: target.id,
-      status: preview.state.status, renderer: preview.state.renderer, locomotion: preview.state.locomotion })); },
+      status: preview.state.status, renderer: preview.state.renderer, locomotion: preview.state.locomotion,
+      visible: preview.visible })); },
     get wildPokemon() { return [...wildPokemon.values()].map(({ preview, target, root, patrol }) => ({ target, state: preview.state,
       position: new THREE.Vector3(root.position.x, root.position.y + .9, root.position.z), roaming: patrol.snapshot() })); },
-    beginCatchThrow(targetId, ballType, caught) {
-      const target = wildPokemon.get(targetId);
+    beginCatchThrow(targetId, ballType, caught, fieldCapture = false) {
+      const target = fieldCapture && fieldBattle.targetId === targetId
+        ? { root: fieldBattle.wildRoot } : wildPokemon.get(targetId);
       if (!target || catchThrow) return false;
-      const color = { 몬스터볼: 0xe6534a, 슈퍼볼: 0x4386dc, 하이퍼볼: 0xe2b43b, 넷볼: 0x39b491 }[ballType] || 0xe6534a;
+      const color = POKEMON_BALLS[ballType]?.color || POKEMON_BALLS.몬스터볼.color;
       const ball = new THREE.Group();
       ball.add(new THREE.Mesh(new THREE.SphereGeometry(.26, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color })));
       ball.add(new THREE.Mesh(new THREE.SphereGeometry(.26, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color:0xfffaf0 })));
@@ -542,10 +547,10 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
       button.position.set(.18, 0, .18); ball.add(button);
       const glow = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 10), new THREE.MeshBasicMaterial({ color:0xfff3a0, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending }));
       scene.add(ball, glow);
-      if (!caught) actor.playThrow(target.root.position);
+      if (!caught || fieldCapture) actor.playThrow(target.root.position);
       ball.position.copy(actor.throwHandPosition());
-      catchThrow = { target, ball, glow, caught, elapsed:0, done:false, released:false,
-        releaseAt:caught ? 0 : actor.throwReleaseAt, start:null };
+      catchThrow = { target, ball, glow, caught, fieldCapture, elapsed:0, done:false, released:false,
+        releaseAt:caught && !fieldCapture ? 0 : actor.throwReleaseAt, start:null };
       return true;
     },
     get catchThrowDone() { return !!catchThrow?.done; },
@@ -576,19 +581,23 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
       if (birdHead) birdHead.rotation.z = reducedMotion ? 0 : Math.sin(time * 1.7) * .045;
       for (const wing of birdWings) wing.mesh.rotation.z = wing.rest + wing.side * flap;
       learningBirds.update(time,nearLearningBirdId,reducedMotion);
-      for (const { preview, root, patrol } of wildPokemon.values()) {
-        const motion = patrol.update(dt, actor.root.position, catchThrow?.target.root === root);
+      const showRoamingPokemon = !fieldBattle.frame;
+      for (const [id, { preview, root, patrol }] of wildPokemon) {
+        const fighting = id === fieldBattle.targetId;
+        preview.setVisible(showRoamingPokemon);
+        const motion = patrol.update(dt, actor.root.position, fighting || catchThrow?.target.root === root);
         root.position.set(motion.x, motion.groundY + motion.flightHeight, motion.z);
         root.rotation.y = motion.yaw;
         preview.update(dt, motion.walking, reducedMotion);
       }
+      fieldBattle.update(dt, reducedMotion);
       if (catchThrow && !catchThrow.done) {
         const effect = catchThrow;
         effect.elapsed += dt;
         if (effect.elapsed < effect.releaseAt) effect.ball.position.copy(actor.throwHandPosition());
         else if (!effect.released) { effect.start = actor.throwHandPosition(); effect.released = true; }
         const progress = Math.max(0, Math.min(1, (effect.elapsed - effect.releaseAt) / 1));
-        const flight = effect.caught ? 1 : Math.min(1, progress / .55);
+        const flight = effect.caught && !effect.fieldCapture ? 1 : Math.min(1, progress / .55);
         const end = effect.target.root.position.clone().add(new THREE.Vector3(0, 1.05, 0));
         if (effect.released) {
           effect.ball.position.copy(effect.start).lerp(end, flight);
@@ -618,6 +627,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     dispose() {
       motionPreference?.removeEventListener?.('change', onMotionPreference);
       clearCatchThrow();
+      fieldBattle.clear();
       environment.dispose();
       for (const { preview } of wildPokemon.values()) preview.dispose();
       actor.dispose();

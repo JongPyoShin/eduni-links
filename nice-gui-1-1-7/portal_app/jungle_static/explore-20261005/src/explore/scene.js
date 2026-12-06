@@ -8,8 +8,8 @@ import { createEnvironmentAssets } from './environment_assets.js';
 import { createLearningBirds } from './bird_models.js?v=jungle-play-20261015';
 import { POKEMON_BALLS } from './pokemon_balls.js';
 import { createFieldBattle } from './field_battle.js?v=field-battle-spacing-1';
-import { createCaveSecretRoute } from './cave_secret_route.js';
-import { createGiantTreeSecretRoute } from './giant_tree_secret_route.js';
+import { createCaveSecretRoute } from './cave_hidden_route.js';
+import { createGiantTreeSecretRoute } from './giant_tree_hidden_route.js';
 import { createConnectedMapScenery } from './connected_map_scenery.js';
 import { createBiomeScenery } from './biome_scenery.js';
 

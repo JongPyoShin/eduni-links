@@ -5,7 +5,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from portal_app.registry import WORLDS, get_world
-from portal_app.routes import JUNGLE_EXPEDITION_ACTIVITY_ID, activity_launch_path, eduni_jungle_game
+from portal_app.routes import (
+    EDUNI_JUNGLE_URL,
+    JUNGLE_EXPEDITION_ACTIVITY_ID,
+    activity_launch_path,
+    eduni_jungle_3d_game,
+    eduni_jungle_game,
+    eduni_jungle_redirect,
+)
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,6 +51,12 @@ class RouteFoundationTests(unittest.TestCase):
         self.assertIn("env(safe-area-inset-bottom)", body)
         self.assertIn("touch-action: none", body)
         self.assertIn("pointercancel", body)
+
+    def test_jungle_3d_link_opens_the_portal_jungle_chooser(self) -> None:
+        response = eduni_jungle_3d_game()
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(eduni_jungle_redirect().body, response.body)
+        self.assertIn(f'href="{EDUNI_JUNGLE_URL}"'.encode(), response.body)
 
     def test_jungle_question_card_polish_is_declared(self) -> None:
         jungle_source = (APP_ROOT / "portal_app" / "jungle_expedition.py").read_text(encoding="utf-8")

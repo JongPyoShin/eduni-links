@@ -5,7 +5,7 @@
 - Retained routes and response markers for this source baseline:
   - `GET /` redirects with status 307 to `/portal`.
   - `/portal` — `수학`; `/portal/games` — `EDUNI GAME PORTAL`.
-  - `/reading` — `독서기록`; `/jungle` — `Jungle Adventure`; `/jungle-3d` — `정글 새탐험`; `/survival` — `서바이벌`.
+  - `/reading` — `독서기록`; `/jungle` — `Jungle Adventure`; `/survival` — `서바이벌`.
   - `/link` — `EDUNI Link`; `/omok` — `EDUNI 오목`; `/sudoku` — `EDUNI 스도쿠`.
   - `/portal/english/phonics` — `소리톡 파닉스`; `/portal/math/playfactory` — `가족 수학 보드게임`.
   - `/blockpuzzle` — `id="manual-tetris-root"`; `/bubble` — `id="bubble-root"`; `/bubble-shooter` — `id="hanja-shooter-root"`.

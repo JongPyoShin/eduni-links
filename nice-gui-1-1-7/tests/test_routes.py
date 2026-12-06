@@ -4,12 +4,14 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from nicegui import app
+from starlette.routing import Match
+
 from portal_app.registry import WORLDS, get_world
 from portal_app.routes import (
     EDUNI_JUNGLE_URL,
     JUNGLE_EXPEDITION_ACTIVITY_ID,
     activity_launch_path,
-    eduni_jungle_3d_game,
     eduni_jungle_game,
     eduni_jungle_redirect,
 )
@@ -52,10 +54,14 @@ class RouteFoundationTests(unittest.TestCase):
         self.assertIn("touch-action: none", body)
         self.assertIn("pointercancel", body)
 
-    def test_jungle_3d_link_opens_the_portal_jungle_chooser(self) -> None:
-        response = eduni_jungle_3d_game()
+    def test_retired_jungle_3d_alias_leaves_the_portal_entrance_available(self) -> None:
+        for path in ("/jungle-3d", "/jungle-3d/"):
+            with self.subTest(path=path):
+                scope = {"type": "http", "method": "GET", "path": path, "headers": []}
+                self.assertFalse(any(route.matches(scope)[0] is Match.FULL for route in app.routes))
+
+        response = eduni_jungle_redirect()
         self.assertEqual(200, response.status_code)
-        self.assertEqual(eduni_jungle_redirect().body, response.body)
         self.assertIn(f'href="{EDUNI_JUNGLE_URL}"'.encode(), response.body)
 
     def test_jungle_question_card_polish_is_declared(self) -> None:

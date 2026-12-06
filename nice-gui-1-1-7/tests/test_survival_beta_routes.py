@@ -126,7 +126,7 @@ class SurvivalBetaRouteTests(unittest.TestCase):
         self.assertNotIn('new THREE.WebGLRenderer', script, "Renderer must stay isolated from game rules")
 
     def test_sandboxed_beta_does_not_change_existing_game_routes(self) -> None:
-        for path in ("/jungle", "/jungle-3d", "/link", "/omok", "/portal"):
+        for path in ("/jungle", "/games/eduni-jungle", "/link", "/omok", "/portal"):
             self.assertIsNotNone(route_for(path), path)
         portal_source = (ROOT / "portal_app" / "routes.py").read_text(encoding="utf-8")
         self.assertIn('_portal_card(EDUNI_SURVIVAL_URL, "마주치지 마! 서바이벌"', portal_source)

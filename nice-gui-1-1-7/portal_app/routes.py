@@ -137,12 +137,6 @@ def eduni_jungle_game() -> HTMLResponse:
     return _game_html_response("eduni_jungle.html")
 
 
-@app.get("/jungle-3d", response_class=HTMLResponse)
-@app.get("/jungle-3d/", response_class=HTMLResponse)
-def eduni_jungle_3d_game() -> HTMLResponse:
-    return _redirect_html("정글 새탐험으로 이동", EDUNI_JUNGLE_URL)
-
-
 @app.get("/survival", response_class=HTMLResponse)
 @app.get("/survival/", response_class=HTMLResponse)
 def eduni_survival_game() -> HTMLResponse:

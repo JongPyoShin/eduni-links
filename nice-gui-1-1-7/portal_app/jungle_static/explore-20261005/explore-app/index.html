@@ -7,10 +7,10 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>초록빛 탐험 — 숲과 물가</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="../explore.css?v=mega-evolution-1">
+  <link rel="stylesheet" href="../explore.css?v=main-mission-1">
   <link rel="stylesheet" href="/sudoku-assets/eduni_companion.css?v=progression-20261015">
-  <link rel="stylesheet" href="../mobile_view.css?v=linked-maps-1">
-  <link rel="stylesheet" href="../care_scene.css?v=1">
+  <link rel="stylesheet" href="../mobile_view.css?v=main-mission-1">
+  <link rel="stylesheet" href="../care_scene.css?v=pet-observation-1">
   <link rel="stylesheet" href="../battle_arena.css?v=field-battle-1">
   <style>
     .install-tools { margin-top: 7px; pointer-events: auto; }
@@ -25,7 +25,7 @@
     <header class="hud">
       <button id="mobile-menu-button" class="mobile-hud-button" type="button" aria-controls="mobile-menu-body" aria-expanded="false">☰ 메뉴</button>
       <button id="mobile-minimap-button" class="mobile-hud-button" type="button" aria-controls="mobile-minimap" aria-expanded="false">⌖ 미니맵</button>
-      <figure id="mobile-minimap" class="minimap"><canvas id="minimap" width="128" height="96" role="img" aria-label="탐험 지도"></canvas><figcaption>북 ↑ · 🔵 나 · ◎ 취재 장소</figcaption></figure>
+      <figure id="mobile-minimap" class="minimap"><canvas id="minimap" width="128" height="96" role="img" aria-label="탐험 지도"></canvas><figcaption>북 ↑ · 🔵 나 · ◎ 미션 목표</figcaption></figure>
       <div id="mobile-menu-body">
       <details name="explore-hud" class="hud-panel hud-place"><summary aria-label="탐험 정보 열기 또는 닫기">🌿</summary><div class="place"><span class="eyebrow">작은 발견, 커다란 모험</span><h1 id="map-title">숲과 물가</h1><p id="objective">물소리를 따라 숲을 걸어 보자</p>
         <p id="adventure-progress" aria-live="off"><span id="adventure-counts"></span><span id="adventure-target"></span></p>
@@ -37,9 +37,6 @@
         <label class="avatar-picker glass" for="learning-difficulty"><span>문제 난이도</span><select id="learning-difficulty" aria-label="문제 난이도"><option value="easy">7세 준비</option><option value="challenge">초1 도전</option></select></label>
         <button id="sound-toggle" class="glass" type="button" aria-pressed="false">🔔 소리 켜짐</button>
       </div></details>
-      <button id="field-story-button" type="button" aria-haspopup="dialog" title="방송 수첩 열기 · 게임패드 Y">
-        <span class="radio-icon" aria-hidden="true">📻</span><span><strong id="field-story-title">숲의 아침 방송 · 0/6 ›</strong><span id="field-story-goal">강가 발자국을 기록해요</span></span>
-      </button>
       <nav class="quick-actions" aria-label="빠른 메뉴">
         <button id="worldmap-button" type="button" aria-label="탐험 지도">🗺️ 지도</button>
         <button id="codex-button" type="button" aria-label="포켓몬 도감">📖 도감 <span id="learning-count"></span></button>
@@ -49,6 +46,9 @@
         <button id="equipment-button" type="button" aria-label="탐험 장비">🎒 장비</button>
       </nav>
       </div>
+      <button id="field-story-button" type="button" aria-haspopup="dialog" title="메인 미션 보기 · 게임패드 Y">
+        <span class="mission-icon" aria-hidden="true">🧭</span><span><strong id="field-story-title">메인 미션 · 폭포 너머로 · 0/6</strong><span id="field-story-goal" aria-live="polite">강가에서 발자국 찾기</span></span><span aria-hidden="true">›</span>
+      </button>
     </header>
     <p id="toast" role="status" aria-live="polite"></p>
     <p id="secret-route-guide" hidden></p>
@@ -70,7 +70,7 @@
     <output id="qa" hidden></output>
   </main>
   <script defer src="/sudoku-assets/eduni_companion.js?v=progression-20261015"></script>
-  <script type="module" src="../src/explore/main.js?v=mega-evolution-1"></script>
+  <script type="module" src="../src/explore/main.js?v=main-pets-1"></script>
   <script type="module" src="./mobile_view.js?v=mobile-view-20261202"></script>
   <script type="module" src="./pwa.js?v=jungle-starters-20261202"></script>
 </body>

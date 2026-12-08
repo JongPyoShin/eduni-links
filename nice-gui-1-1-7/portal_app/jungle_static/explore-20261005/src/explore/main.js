@@ -2,7 +2,7 @@ import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, specialStatus, specialTarget } from './special_encounters.js?v=linked-maps-1';
 import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=biomes-1';
-import { mountCareScene } from './care_scene.js?v=1';
+import { mountCareScene } from './care_scene.js?v=pet-observation-1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
@@ -15,7 +15,7 @@ import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=biomes-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
 import { createScene } from './scene.js?v=mega-evolution-1';
-import { createUI } from './ui.js?v=mega-evolution-1';
+import { createUI } from './ui.js?v=mission-layout-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
 import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=biomes-1';
@@ -26,7 +26,7 @@ import { BIRD_LEARNING_KEY, birdRound, birdSessionVersion, buildBirdSession, bui
 import { LEARNING_BIRDS } from './bird_learning_content.js?v=jungle-discovery-20261205';
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=biomes-1';
 import { Vector3 } from 'three';
-import { deriveFieldStory, FIELD_STORY_TITLE } from './field_story.js?v=jungle-expedition-20261205';
+import { deriveFieldStory, FIELD_STORY_TITLE, FIELD_STORY_PURPOSE } from './field_story.js?v=main-mission-1';
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
@@ -37,8 +37,8 @@ import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205'
 import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-20261202';
 import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=mega-evolution-1';
 import { createBattleArena } from './battle_arena.js?v=mega-evolution-1';
-import { answerEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamView,
-  retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=question-retry-1';
+import { answerEvolutionExam, claimEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamView,
+  retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=claim-evolution-1';
 import { megaForms, mountMegaPreview } from './pokemon_mega.js?v=mega-evolution-1';
 import { MEGA_COST, MEGA_DURATION_MS, activateMega, activeMega, megaEnergy, megaForm } from './mega_progress.js';
 
@@ -210,8 +210,8 @@ function boot() {
   let learningSave = loadedLearning.save;
   let progressionJournal = loadedProgression.save;
   let progression = null;
-  let story, localCard, storyTarget;
-  let storyOpen = false, broadcastPage = null;
+  let story, storyTarget;
+  let storyOpen = false;
   let selectedTargetId = null;
   let guideOpen = false;
   let discoveryPanel = null;
@@ -440,7 +440,7 @@ function boot() {
   document.title = `${MAP.title} — 초록빛 탐험`;
   document.querySelector('#game').setAttribute('aria-label', MAP.title.endsWith('탐험') ? MAP.title : `${MAP.title} 탐험`);
   canvas.setAttribute('aria-label', `${MAP.title}. 방향키나 조이스틱으로 이동하세요`);
-  document.querySelector('#minimap').setAttribute('aria-label', `탐험 지도: ${MAP.title}, 파란 점은 내 위치, 금색 고리는 취재 장소, 갈색 선은 길, 노란 점은 발견 장소, 주황 점은 새`);
+  document.querySelector('#minimap').setAttribute('aria-label', `탐험 지도: ${MAP.title}, 파란 점은 내 위치, 금색 고리는 미션 목표, 갈색 선은 길, 노란 점은 발견 장소`);
   codex.firstChild.textContent = '📖 도감 ';
   document.querySelector('#map-title').textContent = MAP.title;
   document.querySelector('#objective').textContent = MAP.objective;
@@ -474,17 +474,15 @@ function boot() {
     return progression;
   }
   function refreshStory() {
-    const previouslyEarned = localCard?.earned;
+    const previousCount = story?.count;
     story = deriveFieldStory(progression, learningSave.collected, pokemonSave.roles);
-    localCard = story.cards.find(card => card.mapId === MAP.id);
-    storyButton.hidden = !localCard;
-    if (!localCard) { storyTarget = null; return; }
-    storyTarget = localCard.earned ? null : REGION.landmarks[localCard.target]
-      || visiblePokemonTargets().find(target => target.sourceId === localCard.target)
-      || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === localCard.target) || REGION.bird;
-    setText(storyHeading, `${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length} ›`);
-    setText(storyGoal, bridge?.q.active ? '미션 · 강가의 다리를 고쳐요' : !story.next ? '완성! 방송 시작하기' : localCard.earned ? `${localCard.card} ✓ · 다음 소식 보기` : localCard.goal);
-    if (previouslyEarned === false && localCard.earned) notify(`방송 카드 획득! ${localCard.card}`);
+    const next = story.next;
+    storyTarget = next?.mapId === MAP.id ? REGION.landmarks[next.target]
+      || visiblePokemonTargets().find(target => target.sourceId === next.target)
+      || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === next.target) || REGION.bird : null;
+    setText(storyHeading, `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`);
+    setText(storyGoal, bridge?.q.active ? '강가의 다리 고치기' : next?.goal ?? '하늘 능선 탐험 완료!');
+    if (story.count > previousCount) notify(next ? `미션 완료! 다음은 ${next.goal}` : '하늘 능선까지 탐험했어요!');
   }
   function persistToolJournal(next) {
     const result = saveProgressionJournal(next, storage);
@@ -553,31 +551,43 @@ function boot() {
       .sort((a, b) => a.distance - b.distance || (a.order || 0) - (b.order || 0))[0] || null;
   }
   function specialMissionView(speciesId) {
-    const title = '특별 미션';
     const mission = SPECIAL_ENCOUNTERS.find(item => item.speciesId === speciesId);
     const statusText = { caught:'도감에 등록했어요', locked:'지역 도장 필요', team:'배틀 동료 필요',
       cooldown:'하루 뒤 다시 도전', ready:'만날 수 있어요' };
-    if (!mission) return { title, layout:'supply-shop', cards:SPECIAL_ENCOUNTERS.map(item => ({
-      icon:item.speciesId === '1024' ? '💎' : '⭐', title:item.name, detail:MAPS[item.mapId].title,
-      status:statusText[specialStatus(item, pokemonSave, progression)],
-      action:{type:'SPECIAL_MISSION_SELECT', id:item.speciesId},
-    })) };
+    if (!mission) return {
+      title:'특별 미션', layout:'mission-list', body:'도장을 모아 특별한 포켓몬을 만나러 가요.',
+      cards:SPECIAL_ENCOUNTERS.map(item => {
+        const status = specialStatus(item, pokemonSave, progression);
+        const lockedRoute = status !== 'caught' && !canEnterMap(item.mapId, storage);
+        return {
+          image:pokemonDexEntry(item.speciesId).portrait, title:item.name, detail:MAPS[item.mapId].title,
+          status:lockedRoute ? '협곡 발견 기록 필요' : statusText[status], statusKind:status,
+          tint:item.speciesId === '1024' ? '#eef0fa' : '#f8eee9',
+          action:{type:'SPECIAL_MISSION_SELECT', id:item.speciesId},
+        };
+      }),
+    };
     const status = specialStatus(mission, pokemonSave, progression);
     const mapTitle = MAPS[mission.mapId].title;
+    const balls = mission.speciesId === '1024' ? '하이퍼볼 또는 동굴볼' : '하이퍼볼';
     const directions = {
-      locked: `${mapTitle}의 발견 장소를 모두 기록하고 대표 포켓몬을 잡아 도장을 받아요.`,
-      team:'야생 포켓몬을 먼저 한 마리 잡아 배틀 동료를 준비해요.',
-      cooldown:'지난 도전에서 하루가 지나면 다시 만날 수 있어요.',
-      caught:'포획을 마쳤어요. 잡은 포켓몬은 도감에서 볼 수 있어요.',
-      ready:`배틀에서 이기면 ${mission.speciesId === '1024' ? '하이퍼볼이나 동굴볼' : '하이퍼볼'}로 포획에 도전할 수 있어요.`,
+      locked:'발견 장소 3곳을 기록하고 대표 포켓몬 1마리를 잡아 지역 도장을 받아요.',
+      team:'야생 포켓몬 한 마리를 잡아 배틀 동료를 준비해요.',
+      cooldown:'마지막 도전에서 24시간이 지나면 다시 만날 수 있어요.',
+      caught:`${mission.name} 포획을 마쳤어요. 도감에서 볼 수 있어요.`,
+      ready: MAP.id === mission.mapId ? `${REGION.specialRoute.trailName}을 따라 ${REGION.specialRoute.title}로 가요.`
+        : `${mapTitle}에서 ${mission.name}을 만날 수 있어요.`,
     };
-    const back = {label:'특별 미션 목록', action:{type:'SPECIAL_MISSION_BACK'}};
+    const back = {label:'목록', action:{type:'SPECIAL_MISSION_BACK'}};
     const destination = canEnterMap(mission.mapId, storage) ? mission.mapId : 'echo-canyon';
-    const action = status === 'caught' ? null : destination !== MAP.id
-      ? {label:MAPS[destination].title + '로 이동', action:{type:'SPECIAL_MISSION_TRAVEL'}, primary:true}
-      : status === 'ready' && mission.mapId === MAP.id ? {label:mission.name + ' 찾아가기', action:{type:'SPECIAL_MISSION_SUMMON'}, primary:true} : null;
-    return { title:mission.title, kicker:mission.name, image:pokemonDexEntry(mission.speciesId).portrait,
-      body:mission.hint + '\n\n' + (destination === mission.mapId ? directions[status] : PRISM_UNLOCK_TEXT),
+    const lockedRoute = status !== 'caught' && destination !== mission.mapId;
+    const action = ['caught','cooldown'].includes(status) ? null : destination !== MAP.id
+      ? {label:MAPS[destination].title + ' 이동', action:{type:'SPECIAL_MISSION_TRAVEL'}, primary:true}
+      : status === 'ready' && !lockedRoute ? {label:mission.name + ' 찾아가기', action:{type:'SPECIAL_MISSION_SUMMON'}, primary:true}
+        : {label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true};
+    return { layout:'mission-detail', title:mission.title, kicker:`${mission.name} · ${mapTitle}`, image:pokemonDexEntry(mission.speciesId).portrait,
+      body:lockedRoute ? PRISM_UNLOCK_TEXT : directions[status],
+      guide:mission.hint + '\n\n' + `준비할 볼 · ${balls}\n볼을 고르고 배틀에서 이기면 포획을 시도해요. 볼을 던져도 놓칠 수 있어요.`,
       actions:[...(action ? [action] : []), back] };
   }
   function pokemonPanelView() {
@@ -666,7 +676,11 @@ function boot() {
         evolutionPaths: pokemonDexEvolutionCards(entry),
         dexNotes: notes,
         dexStats: entry.baseStats,
-        actions: [...evolutionExamActions(pokemonSave, entry.id),
+        actions: [...(ownsCarePet(pokemonSave, entry.id) ? [
+            {label:'공놀이', action:{type:'PET_BALL', id:entry.id}},
+            {label:'쓰다듬기', action:{type:'PET_PET', id:entry.id}},
+          ] : []),
+          ...evolutionExamActions(pokemonSave, entry.id),
           ...megaForms(pokemonSave, entry.id).map(([name, index]) => ({ label: name + ' · 메가진화',
             action: { type: 'MEGA_OPEN', index } })),
           { label: '도감으로', action: { type: 'POKEMON_DEX_BACK' }, primary: true },
@@ -811,26 +825,22 @@ function boot() {
   function activePanelView() {
     if (bridge?.q.mode) return bridge.view(learningSave.difficulty === 'easy');
     if (storyOpen) {
-      if (broadcastPage !== null) {
-        const card = story.cards[broadcastPage], last = broadcastPage === story.cards.length - 1;
-        return { icon: card.icon, title: card.card, kicker: `숲의 아침 방송 ON AIR · ${broadcastPage + 1} / ${story.cards.length}`,
-          body: `${broadcastPage === 0 ? '여기는 숲속 방송국! 비가 갠 숲의 소식을 전할게요.\n\n' : ''}${card.report}${last ? '\n\n여섯 소식을 모두 전했어요. 오늘의 숲 특파원은 바로 너야!' : ''}`,
-          actions: [{ label: last ? '자유 탐험으로' : '다음 소식 보기', action: { type: last ? 'CLOSE' : 'BROADCAST_NEXT' }, primary: true },
-            ...(broadcastPage > 0 ? [{ label: '앞 소식 보기', action: { type: 'BROADCAST_PREV' } }] : [])] };
-      }
       const next = story.next;
-      const cameraLocked = localCard.kind === 'photo' && !progression.cameraOwned && !localCard.earned;
-      const canFrameBird = localCard.kind === 'photo' && visiblePokemonTargets().some(target => target.sourceId === localCard.target)
-        && progression.cameraOwned && targetDirection(localCard.target).distance <= MAX_PHOTO_DISTANCE;
-      return { icon: localCard.earned ? localCard.icon : '📻', title: next ? localCard.card : '숲의 아침 방송 완성!',
-        kicker: `${FIELD_STORY_TITLE} · 소식 ${story.count} / ${story.cards.length}장`,
-        body: !next ? '비가 갠 숲에서 소식 여섯 장을 모았어. 이제 네 방송을 시작해 봐!'
-          : localCard.earned ? `${localCard.report}\n\n다음 취재 장소는 ${MAPS[next.mapId].title}!`
-          : `${story.count === 0 ? '비가 그쳤어! 숲 특파원이 되어 소식 여섯 장을 모아 줘.\n\n' : ''}${localCard.lead}\n${cameraLocked ? '먼저 캠프의 대표 포켓몬을 잡으면 게임 카메라가 열려요.' : localCard.how}`,
-        actions: !next ? [{ label: '방송 시작하기', action: { type: 'BROADCAST_PLAY' }, primary: true }, { label: '자유 탐험', action: { type: 'CLOSE' } }]
-          : localCard.earned || cameraLocked ? [{ label: `${MAPS[cameraLocked ? 'camp' : next.mapId].title} 가기`, action: { type: 'SELECT_MAP', mapId: cameraLocked ? 'camp' : next.mapId }, primary: true }, { label: '여기서 더 탐험하기', action: { type: 'CLOSE' } }]
-          : [...(canFrameBird ? [{ label: `${storyTarget?.name || '포켓몬'}에게 카메라 맞추기`, action: { type: 'STORY_CAMERA' }, primary: true }] : []),
-            { label: '취재하러 가기', action: { type: 'CLOSE' }, primary: !canFrameBird }] };
+      const kicker = `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`;
+      if (!next) return { icon: '🏁', title: '하늘 능선 탐험 완료!', kicker,
+        body: story.cards.at(-1).report,
+        actions: [{ label: '자유 탐험 계속하기', action: { type: 'CLOSE' }, primary: true }] };
+      const cameraLocked = next.kind === 'photo' && !progression.cameraOwned;
+      const destinationMap = cameraLocked ? 'camp' : next.mapId;
+      const local = next.mapId === MAP.id;
+      const canFrameBird = local && next.kind === 'photo' && !cameraLocked
+        && visiblePokemonTargets().some(target => target.sourceId === next.target)
+        && targetDirection(next.target).distance <= MAX_PHOTO_DISTANCE;
+      return { icon: next.icon, title: next.goal, kicker,
+        body: `${FIELD_STORY_PURPOSE}\n\n${cameraLocked ? '먼저 캠프의 포켓몬을 잡으면 게임 카메라가 열려요.' : `${next.lead} ${next.how}`}`,
+        actions: destinationMap !== MAP.id
+          ? [{ label: `${MAPS[destinationMap].title} 가기`, action: { type: 'SELECT_MAP', mapId: destinationMap }, primary: true }]
+          : [{ label: canFrameBird ? '카메라 맞추기' : '탐험 계속하기', action: { type: canFrameBird ? 'STORY_CAMERA' : 'CLOSE' }, primary: true }] };
     }
     if (mapPanel) {
       const current = progression.maps.find(item => item.current);
@@ -1035,17 +1045,23 @@ function boot() {
       if (nextAt) careWakeTimer = setTimeout(renderPanel, Math.max(1,nextAt-Date.now()));
     }
     const view = activePanelView();
-    if (bridge && storyOpen && broadcastPage === null && view) {
-      view.actions.push({label:'다리 수리 미션 보기',action:{type:'BRIDGE_RADIO'}});
+    if (bridge && storyOpen && view) {
+      const action = {label:'다리 수리 미션 보기',action:{type:'BRIDGE_RADIO'}};
+      if (bridge.q.active) {
+        view.actions.forEach(item => { item.primary = false; });
+        view.actions.unshift({...action, primary:true});
+      } else {
+        view.actions.push(action);
+      }
     }
     ui.render(view);
-    if (view?.layout === 'pet-care') {
+    if (view?.layout === 'pet-care' || view?.layout === 'dex-detail' && ownsCarePet(pokemonSave, pokemonPanel.id)) {
       const entry = pokemonDexEntry(pokemonPanel.id);
       if (careScene?.id !== entry.id) {
         careScene?.dispose();
         careScene = mountCareScene(document.querySelector('#care-stage'),entry);
       }
-      careScene.show(mealStatus(pokemonSave,entry.id).phase);
+      careScene.show(view.layout === 'pet-care' ? mealStatus(pokemonSave,entry.id).phase : 'observe');
     } else if (careScene) {
       careScene.dispose();
       careScene = null;
@@ -1105,13 +1121,12 @@ function boot() {
     document.querySelector('#panel').classList.toggle('bridge-puzzle',!slots.hidden);
     storyAlbum.hidden = !storyOpen;
     if (storyOpen) {
-      const stamps = story.cards.map((card, index) => {
+      const stamps = story.cards.map(card => {
         const stamp = document.createElement('li');
         stamp.textContent = card.icon;
         stamp.classList.toggle('earned', card.earned);
-        const selected = broadcastPage === null ? card.mapId === MAP.id : index === broadcastPage;
-        if (selected) stamp.setAttribute('aria-current', 'step');
-        stamp.setAttribute('aria-label', `${card.card} · ${card.earned ? '모음' : '아직 모으기 전'}`);
+        if (card === story.next) stamp.setAttribute('aria-current', 'step');
+        stamp.setAttribute('aria-label', `${card.card} · ${card.earned ? '완료' : '진행 전'}`);
         return stamp;
       });
       storyAlbum.replaceChildren(...stamps);
@@ -1199,7 +1214,7 @@ function boot() {
     const mutatesEncounter = action && (['MEGA_ACTIVATE','CARE_START','CARE_ANSWER','CARE_RETRY','CARE_FEED','BUY_ITEM','SUPPLY_ANSWER','CATCH_LATER','OPEN_SHOP','CATCH_DONE','POKEMON_DEX_OPEN'].includes(action.type) || ['POKEMON_ANSWER', 'POKEMON_QUESTION_RETRY', 'POKEMON_THROW', 'POKEMON_DEX_RESET_CONFIRM', 'TOUCH_POKEMON',
       'POKEMON_BATTLE_CANCEL', 'POKEMON_BATTLE_PARTNER', 'POKEMON_BATTLE_TURN', 'POKEMON_BATTLE_RETREAT', 'POKEMON_BATTLE_FINISH'].includes(action.type)
       || (action.type === 'INTERACT' && nearestEncounter()?.kind === 'pokemon'));
-    if ((mutatesEncounter || ['EVOLUTION_START','EVOLUTION_ANSWER','EVOLUTION_RETRY'].includes(action?.type)) && navigator.locks && !lockHeld) {
+    if ((mutatesEncounter || ['EVOLUTION_START','EVOLUTION_ANSWER','EVOLUTION_RETRY','EVOLUTION_CLAIM'].includes(action?.type)) && navigator.locks && !lockHeld) {
       if (encounterWritePending) return;
       encounterWritePending = true;
       navigator.locks.request(POKEMON_ENCOUNTER_KEY, () => dispatch(action, true))
@@ -1215,16 +1230,15 @@ function boot() {
     if (bridge && ((action.type === 'BRIDGE_RADIO' && (isExploring() || storyOpen)) ||
         (encountered?.kind === 'bridge' && isExploring()) ||
         (bridge.q.mode && (action.type.startsWith('BRIDGE_') || action.type === 'CLOSE')))) {
-      storyOpen=false; broadcastPage=null;
+      storyOpen=false;
       const wasComplete=bridge.q.complete;
       bridge.handle(encountered?.kind === 'bridge' ? 'BRIDGE_BUILD' : action.type,action.value);
       if (!wasComplete && bridge.q.complete) crossingFocus=camera.setFocus({x:0,y:.4,z:-10},1);
       refreshStory();
       pause(); syncHud(); renderPanel(); return;
     }
-    if (action.type === 'OPEN_STORY' && localCard && isExploring()) {
-      if (bridge) bridge.q.active=false;
-      refreshProgression(); storyOpen = true; broadcastPage = null; pause(); syncHud(); renderPanel(); return;
+    if (action.type === 'OPEN_STORY' && isExploring()) {
+      refreshProgression(); storyOpen = true; pause(); syncHud(); renderPanel(); return;
     }
     if (action.type === 'OPEN_SPECIAL_MISSIONS' && isExploring()) {
       refreshProgression();
@@ -1254,19 +1268,13 @@ function boot() {
       pause(); syncHud(); renderPanel(); return;
     }
     if (storyOpen && action.type !== 'SYNC_CAPTURE') {
-      if (action.type === 'CLOSE') { storyOpen = false; broadcastPage = null; pause(); syncHud(); renderPanel(); return; }
-      if (action.type === 'STORY_CAMERA' && localCard.kind === 'photo' && progression.cameraOwned && !localCard.earned &&
-          targetDirection(localCard.target).distance <= MAX_PHOTO_DISTANCE) {
-        const target = presentation.wildPokemon.find(item => item.target.sourceId === localCard.target);
+      const next = story.next;
+      if (action.type === 'CLOSE') { storyOpen = false; pause(); syncHud(); renderPanel(); return; }
+      if (action.type === 'STORY_CAMERA' && next?.mapId === MAP.id && next.kind === 'photo' && progression.cameraOwned &&
+          targetDirection(next.target).distance <= MAX_PHOTO_DISTANCE) {
+        const target = presentation.wildPokemon.find(item => item.target.sourceId === next.target);
         if (!target) return;
         storyOpen = false; openCamera(); camera.setFocus(target.position, 1.4); return;
-      }
-      if (!story.next) {
-        if (action.type === 'BROADCAST_PLAY') broadcastPage = 0;
-        else if (action.type === 'BROADCAST_NEXT' && broadcastPage !== null && broadcastPage < story.cards.length - 1) broadcastPage++;
-        else if (action.type === 'BROADCAST_PREV' && broadcastPage > 0) broadcastPage--;
-        else return;
-        playCue('collection'); renderPanel(); return;
       }
       if (action.type !== 'SELECT_MAP') return;
     }
@@ -1366,21 +1374,24 @@ function boot() {
       }
       return;
     }
-    if (pokemonPanel?.kind === 'evolution' && ['EVOLUTION_START', 'EVOLUTION_ANSWER', 'EVOLUTION_RETRY'].includes(action.type)) {
+    if (pokemonPanel?.kind === 'evolution' && ['EVOLUTION_START', 'EVOLUTION_ANSWER', 'EVOLUTION_RETRY', 'EVOLUTION_CLAIM'].includes(action.type)) {
       const latest = loadPokemonEncounters(storage);
       const next = action.type === 'EVOLUTION_START' && pokemonPanel.evolutionTargetId === action.id
         ? startEvolutionExam(latest, action.id, now)
         : action.type === 'EVOLUTION_RETRY' ? retryEvolutionQuestion(latest, action)
-          : answerEvolutionExam(latest, action, useEvolutionItem, now);
+          : action.type === 'EVOLUTION_CLAIM' ? claimEvolutionExam(latest, action, useEvolutionItem, now)
+            : answerEvolutionExam(latest, action, useEvolutionItem, now);
       if (next && savePokemonEncounters(storage, next, JSON.stringify(latest.active))) {
         pokemonSave = next;
         pokemonPanel = { ...pokemonPanel, evolutionTargetId: null };
-        if (next.evolutionExam.status === 'passed') playCue('collection');
+        if (next.evolutionExam.status === 'claimed') playCue('collection');
         syncHud();
       } else {
         pokemonSave = loadPokemonEncounters(storage);
         if (pokemonSave.evolutionExam?.status === 'active') pokemonPanel.evolutionTargetId = null;
-        notify('시험 화면을 새 기록으로 갱신했어요.');
+        notify(action.type === 'EVOLUTION_CLAIM' && !pokemonSave.items?.evolutionStone
+          ? '진화의 돌이 부족해요. 돌을 준비한 뒤 다시 눌러 주세요.'
+          : '시험 화면을 새 기록으로 갱신했어요.');
       }
       renderPanel();
       return;
@@ -1389,6 +1400,11 @@ function boot() {
       pokemonPanel = { ...pokemonPanel, kind: action.type === 'EVOLUTION_DETAIL' ? 'detail' : 'dex',
         tab: pokemonPanel.tab || 'caught', id: action.id, evolutionTargetId: null };
       renderPanel();
+      return;
+    }
+    if (pokemonPanel?.kind === 'detail' && pokemonPanel.id === action.id && ownsCarePet(pokemonSave, action.id) &&
+        ['PET_BALL','PET_PET'].includes(action.type)) {
+      careScene?.[action.type === 'PET_BALL' ? 'ball' : 'pet']();
       return;
     }
     if (action.type === 'CARE_OPEN' && pokemonPanel?.kind === 'detail' &&
@@ -2008,7 +2024,7 @@ function boot() {
       syncHud();
       const mapTargets = livePokemonTargets();
       const specialOnMap = mapTargets.find(target => target.special);
-      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : specialOnMap || liveStoryTarget(), mapTargets);
+      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : liveStoryTarget() || specialOnMap, mapTargets);
       trailHunt.update(position, elapsed, isExploring() && Math.hypot(velocity.x,velocity.z) > .01, trailMotion.matches, trailReward);
       presentation.riverBridge?.update(dt);
       if (crossingFocus && !presentation.riverBridge.crossing) endCrossingFocus();
@@ -2065,7 +2081,7 @@ function boot() {
             status: pokemonSave.active.status, index: pokemonSave.active.index }, panel: pokemonPanel?.kind || null,
           catchMode: catchMode?.kind || null, catchVisual: catchVisual?.target.id || null };
         Object.assign(qaState, { panelKind: storyOpen ? 'field-story' : mapPanel ? 'map' : equipmentPanel ? 'equipment' : pokemonPanel ? `pokemon-${pokemonPanel.kind}` : qaState.panelKind,
-          fieldStory: { count: story.count, nextMap: story.next?.mapId || null, localEarned: localCard?.earned ?? false, broadcastPage },
+          fieldStory: { count: story.count, nextMap: story.next?.mapId || null, localEarned: story.cards.some(card => card.mapId === MAP.id && card.earned) },
           progression: { mapStamps: progression.mapStamps, photoIds: progression.photoIds, binocularsOwned: progression.binocularsOwned, cameraOwned: progression.cameraOwned,
             maps: progression.maps.map(({ id, status, stamped, complete }) => ({ id, status, stamped, complete })) }, toolMode,
           photoCandidate: photoCandidate ? { id: photoCandidate.id, distance: photoCandidate.distance, x: photoCandidate.x, y: photoCandidate.y, z: photoCandidate.z } : null,

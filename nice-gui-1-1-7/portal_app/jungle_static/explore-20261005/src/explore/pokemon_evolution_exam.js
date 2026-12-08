@@ -17,33 +17,26 @@ export function evolutionExamOptions(save) {
   return [...(nextForms.get(partner.id) || [])].map(pokemonDexEntry);
 }
 
-const types = ['노말', '불꽃', '물', '전기', '풀', '얼음', '격투', '독', '땅', '비행', '에스퍼',
-  '벌레', '바위', '고스트', '드래곤', '악', '강철', '페어리'];
-function typeQuestion(entry, exclude) {
-  const answer = entry.types[0];
-  const index = types.indexOf(answer);
-  const decoys = [...types.slice(index + 1), ...types.slice(0, index)]
-    .filter(type => !entry.types.includes(type) && !exclude.includes(type)).slice(0, 3);
-  return { prompt: entry.name + '의 타입에 해당하는 것은 무엇일까요?', choices: [answer, ...decoys],
-    explanation: '도감에서 ' + entry.name + '의 타입을 보면 ' + entry.types.join(' · ') + '이라고 나와요.' };
-}
-
 function questionsFor(fromId, targetId, seed, retry = false) {
-  const from = pokemonDexEntry(fromId), target = pokemonDexEntry(targetId);
-  const family = new Set(from.evolutionIds);
-  const decoys = ['1', '4', '7', '25', '133', '147'].filter(id => !family.has(id) && id !== fromId && id !== targetId)
-    .slice(0, 3).map(id => pokemonDexEntry(id).name);
-  const carried = (retry ? 5 : 2) + seed % 3;
-  const used = retry ? 2 : 1;
-  const remaining = carried - used;
+  const baskets = retry ? 7 : 5;
+  const used = retry ? 3 : 2;
+  const remaining = baskets - used;
   return [
-    retry ? typeQuestion(target, from.types) : typeQuestion(from, target.types),
-    { prompt: retry ? target.name + '의 진화 전 모습은 무엇일까요?' : from.name + '와 같은 진화 계열의 포켓몬은 누구일까요?',
-      choices: [retry ? from.name : target.name, ...decoys],
-      explanation: '도감의 진화 경로를 보면 ' + from.name + ' 다음에 ' + target.name + '이 나와요.' },
-    { prompt: '진화의 돌이 ' + carried + '개 있어요. ' + used + '개를 쓰면 몇 개가 남을까요?',
-      choices: [remaining, carried, carried + 1, remaining - 1].map(number => number + '개'),
-      explanation: carried + '개에서 ' + used + '개를 빼면 ' + remaining + '개가 남아요.' },
+    { prompt: retry ? '얕은 물길을 건너요. 밟을 돌이 네 개 있는 길은 무엇일까요?'
+      : '물이 깊은 곳은 피하고, 밟을 돌이 세 개 있는 길을 골라요. 어느 길일까요?',
+      choices: retry ? ['얕은 길 · 돌 4개', '깊은 길 · 돌 4개', '얕은 길 · 돌 3개', '깊은 길 · 돌 2개']
+        : ['얕은 길 · 돌 3개', '깊은 길 · 돌 3개', '얕은 길 · 돌 2개', '깊은 길 · 돌 4개'],
+      explanation: retry ? '얕은 길인지 확인하고, 돌이 네 개인 길을 골라요.'
+        : '조건 두 가지를 함께 봐요. 물이 얕고 밟을 돌이 세 개인 길이에요.' },
+    { prompt: retry ? '열매 일곱 개 중 세 개를 동료와 나눴어요. 몇 개가 남았을까요?'
+      : '열매 다섯 개 중 두 개를 동료와 나눴어요. 몇 개가 남았을까요?',
+      choices: [remaining + '개', baskets + '개', (remaining + 1) + '개', (used - 1) + '개'],
+      explanation: baskets + '개에서 ' + used + '개를 덜어 내면 ' + remaining + '개가 남아요.' },
+    { prompt: retry ? '관찰 기록: 물갈퀴가 있고 물속에서 빠르게 움직였어요. 알맞은 기록은 무엇일까요?'
+      : '관찰 기록: 물가에 살고 발가락 사이에 막이 있어요. 알맞은 기록은 무엇일까요?',
+      choices: retry ? ['물속 이동에 알맞은 특징을 관찰했어요', '날개로 날 수 있다는 증거예요', '땅속에서 산다는 증거예요', '관찰만으로는 색을 알 수 있어요']
+        : ['물속 이동에 알맞은 특징을 관찰했어요', '하늘을 나는 특징을 관찰했어요', '땅속에 사는 특징을 관찰했어요', '관찰만으로 몸 색을 알 수 있어요'],
+      explanation: '관찰한 사실에서 알 수 있는 점만 골라요. 물갈퀴와 물속 움직임은 헤엄에 알맞은 특징이에요.' },
   ].map(({ prompt, choices, explanation }, index) => {
     const offset = (seed + index) % choices.length;
     return { prompt, choices: [...choices.slice(offset), ...choices.slice(0, offset)], answer: choices[0], explanation };
@@ -84,16 +77,29 @@ export function answerEvolutionExam(save, { examId, index, choice, retry = false
   if (next.index < 3) return { ...save, evolutionExam: next };
   if (next.correct < 3) return { ...save, evolutionExam: { ...next, status: 'failed' } };
 
+  return { ...save, evolutionExam: { ...next, status: 'passed', claimReady: true } };
+}
+
+export function claimEvolutionExam(save, { examId }, useEvolutionItem, now = Date.now()) {
+  const exam = save.evolutionExam;
+  if (exam?.status !== 'passed' || exam.claimReady !== true || exam.id !== examId || exam.correct !== 3 ||
+      save.partner?.id !== exam.fromId || !save.caught?.[exam.fromId] || save.caught[exam.fromId].trained ||
+      !nextForms.get(exam.fromId)?.has(exam.targetId)) return null;
   const used = useEvolutionItem(save, exam.fromId);
-  if (!used.ok) return { ...save, evolutionExam: { ...next, status: 'missing-item' } };
+  if (!used.ok) return null;
   const caught = { ...save.caught,
     [exam.targetId]: { count: 0, ...save.caught[exam.targetId], evolvedAt: save.caught[exam.targetId]?.evolvedAt || now },
     [exam.fromId]: { ...save.caught[exam.fromId], trained: true } };
+  const careBySpecies = { ...used.save.careBySpecies };
+  if (careBySpecies[exam.fromId] && !careBySpecies[exam.targetId]) {
+    const sourceCare = careBySpecies[exam.fromId];
+    careBySpecies[exam.targetId] = { ...sourceCare, quiz: null };
+  }
   const trainable = id => nextForms.has(id) && !caught[id].trained;
   const id = trainable(exam.targetId) ? exam.targetId : Object.keys(caught).find(trainable);
   const needed = id && POKEMON_DEX_FAMILIES.some(family => family.rootId === id) ? 3 : 5;
-  return { ...used.save, caught, partner: id ? { id, points: 0, needed } : null,
-    evolutionExam: { ...next, status: 'passed' } };
+  return { ...used.save, caught, careBySpecies, partner: id ? { id, points: 0, needed } : null,
+    evolutionExam: { ...exam, status: 'claimed', claimReady: false } };
 }
 
 export function evolutionExamActions(save, fromId) {
@@ -129,12 +135,14 @@ export function evolutionExamView(save, targetId) {
     actions: question.choices.map(choice => ({ label: choice, action: { type: 'EVOLUTION_ANSWER',
       examId: exam.id, index: exam.index, choice, retry:exam.retryStep === 'active' } })) };
   if (!exam || !pokemonDexEntry(exam.targetId)) return { title: '진화 시험', actions: [exit] };
-  const passed = exam.status === 'passed';
+  const passed = exam.status === 'passed' || exam.status === 'claimed';
   const entry = pokemonDexEntry(exam.targetId);
   return { title: passed ? entry.name + ' 진화 성공!' : '진화 시험 결과', image: entry.portrait,
     kicker: '정답 ' + exam.correct + ' / 3',
-    body: passed ? '진화한 포켓몬을 도감에 기록했어요.' : exam.status === 'missing-item'
-      ? '진화의 돌을 준비한 뒤 다시 시험을 봐 주세요.' : exam.explanation || '도감에서 타입과 진화 경로를 살펴보고 다시 도전해 보세요.',
-    actions: [...(passed ? [{ label: entry.name + ' 도감 보기', primary: true,
+    body: exam.claimReady ? (save.items?.evolutionStone > 0 ? '세 문제를 모두 맞혔어요. 진화의 돌 한 개를 사용해 진화할 수 있어요.'
+      : '진화의 돌이 부족해요. 돌을 준비한 뒤 진화하기를 눌러 주세요.')
+      : passed ? '진화한 포켓몬을 도감에 기록했어요.' : exam.explanation || '다시 살펴보고 도전해 보세요.',
+    actions: [...(exam.claimReady ? [{ label: '합격 · 진화하기', primary: true,
+      action: { type: 'EVOLUTION_CLAIM', examId: exam.id } }] : passed ? [{ label: entry.name + ' 도감 보기', primary: true,
       action: { type: 'EVOLUTION_DETAIL', id: entry.id } }] : evolutionExamActions(save)), exit] };
 }

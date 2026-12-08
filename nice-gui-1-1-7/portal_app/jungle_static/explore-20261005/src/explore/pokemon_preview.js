@@ -33,7 +33,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
   const squirtleJoints = [];
   const appendages = [];
   const rotation = new THREE.Quaternion();
-  let model, mixer, active, fallbackSprite, disposed = false, phase = 0, reaction = 0, activity = 0;
+  let model, mixer, active, fallbackSprite, disposed = false, phase = 0, reaction = 0, reactionKind = '', activity = 0;
   let contactReach = .58;
   const state = { id, status: 'loading', renderer: null, locomotion, action: 'idle', yaw: 0 };
   const motionProfile = pokemonMotionProfile(id);
@@ -178,7 +178,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     get contactReach() { return contactReach; },
     get visible() { return holder.visible; },
     setVisible(visible) { holder.visible = visible; },
-    react() { reaction = .65; },
+    react(kind = 'observe') { reactionKind = kind; reaction = kind === 'ball' ? 1.7 : kind === 'pet' ? 1.15 : .65; },
     update(dt, walking, reduced) {
       holder.rotation.copy(actorRoot.rotation);
       state.yaw = holder.rotation.y;
@@ -187,10 +187,13 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
       if (!model) {
         if (fallbackSprite) {
           phase += reduced ? 0 : dt * (walking ? 9 : 1.8);
+          reaction = Math.max(0,reaction-dt);
           const motion = portraitMotion(phase, walking, locomotion === 'fly', reduced);
           state.action = motion.action;
-          fallbackSprite.position.y = (showsForm ? 1 : .76) + motion.bob;
-          fallbackSprite.material.rotation = motion.lean;
+          const responding = !reduced && reaction > 0;
+          const beat = responding ? Math.sin((1-reaction/(reactionKind === 'ball' ? 1.7 : reactionKind === 'pet' ? 1.15 : .65))*Math.PI) : 0;
+          fallbackSprite.position.y = (showsForm ? 1 : .76) + motion.bob + (reactionKind === 'ball' ? Math.max(0,beat)*.14 : 0);
+          fallbackSprite.material.rotation = motion.lean + (reactionKind === 'pet' ? beat*.08 : 0);
           actorRoot.visible = false;
         }
         return;
@@ -218,7 +221,9 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
       if (!reduced) phase += Math.max(0, dt);
       const pose = pokemonMotionPose(motionProfile, phase, activity, reduced);
       const gait = pose.stride;
-      const nod = !reduced && reaction > 0 ? Math.sin(reaction / .65 * Math.PI) : 0;
+      const duration = reactionKind === 'ball' ? 1.7 : reactionKind === 'pet' ? 1.15 : .65;
+      const response = !reduced && reaction > 0 ? Math.sin((1-reaction/duration)*Math.PI) : 0;
+      const nod = reactionKind === 'pet' ? response : reactionKind === 'ball' ? response*.35 : response;
       if (!clips.walk && id === '7') {
         for (const { part, name, rest, axis } of squirtleJoints) {
           const angle = pose.squirtle?.[name] ?? 0;
@@ -242,8 +247,8 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
       motionRoot.position.set(0, 0, 0);
       motionRoot.rotation.set(0, 0, 0);
       if (!reduced && !clips[state.action]) {
-        motionRoot.position.set(pose.sway, pose.bob, 0);
-        motionRoot.rotation.set(pose.pitch - .07 * nod, .06 * nod, pose.roll);
+        motionRoot.position.set(pose.sway, pose.bob + (reactionKind === 'ball' ? Math.max(0,response)*.16 : 0), 0);
+        motionRoot.rotation.set(pose.pitch - .07 * nod, .06 * nod, pose.roll + (reactionKind === 'pet' ? response*.08 : 0));
       }
       actorRoot.visible = false;
     },

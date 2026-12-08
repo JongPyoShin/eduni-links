@@ -67,7 +67,7 @@ export function careView(save, entry, now = Date.now()) {
       body:q.prompt, actions:quiz.choices.map(choice => ({label:q.choices.find(c=>c.id===choice).text,
         action:{type:'CARE_ANSWER',id,quizId:quiz.id,choice}}))};
   }
-  if (phase === 'retry') return {...base, title:'함께 생각해요',
+  if (phase === 'retry') return {...base, question:true, title:'함께 생각해요',
     body:questionExplanation(getBirdQuestion(quiz.questionId)),
     actions:[{label:'새 문제', primary:true, action:{type:'CARE_RETRY',id,quizId:quiz.id}},back]};
   if (phase === 'failed') return {...base, title:'이번 돌봄 시험을 마쳤어요',

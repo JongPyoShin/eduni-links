@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPokemonEncounters, useEvolutionItem } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 import { pokemonDexEntry, pokemonDexEvolutionCards } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_dex.js';
+import { MEAL_INTERVAL_MS, mealStatus } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_care.js';
 import {
-  answerEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamQuestion, retryEvolutionQuestion, startEvolutionExam,
+  answerEvolutionExam, claimEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamQuestion,
+  evolutionExamView, retryEvolutionQuestion, startEvolutionExam,
 } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_evolution_exam.js';
 
 const initial = () => ({ caught: { 7: { count: 3 } }, partner: { id: '7', points: 3, needed: 3 },
@@ -42,25 +44,29 @@ test('Wooper and Paldean Wooper have separate routes and obsolete exams preserve
   assert.deepEqual(evolutionExamOptions(restored).map(entry => entry.id), ['195']);
 });
 
-test('three correct answers survive reload, preserve caught data and spend one item exactly once', () => {
+test('three correct answers pass without spending; claim evolves once and preserves care and caught data', () => {
   const save = initial();
   save.caught['8'] = { count: 2, firstMapId: 'waterfall' };
+  save.careBySpecies = { 7: { meals: 4, playCount: 2 }, 8: { meals: 1 } };
   let next = startEvolutionExam(save, '8', 100);
   assert.match(evolutionExamActions(next)[0].label, /이어하기/);
-  const first = selection(next);
-  next = answerEvolutionExam(next, first, useEvolutionItem);
-  assert.equal(answerEvolutionExam(next, first, useEvolutionItem), null);
+  for (let index = 0; index < 3; index++) next = answerEvolutionExam(next, selection(next), useEvolutionItem);
+  assert.equal(next.evolutionExam.status, 'passed');
+  assert.equal(next.evolutionExam.claimReady, true);
   assert.equal(next.items.evolutionStone, 1);
+  assert.equal(next.caught['7'].trained, undefined);
+  assert.deepEqual(next.partner, save.partner);
+  assert.deepEqual(next.careBySpecies, save.careBySpecies);
   next = JSON.parse(JSON.stringify(next));
-  next = answerEvolutionExam(next, selection(next), useEvolutionItem);
-  const final = selection(next);
-  const passed = answerEvolutionExam(next, final, useEvolutionItem, 200);
-  assert.equal(passed.evolutionExam.status, 'passed');
+  const action = evolutionExamView(next).actions.find(item => item.action.type === 'EVOLUTION_CLAIM').action;
+  const passed = claimEvolutionExam(next, action, useEvolutionItem, 200);
+  assert.equal(passed.evolutionExam.status, 'claimed');
   assert.equal(passed.items.evolutionStone, 0);
   assert.equal(passed.caught['7'].trained, true);
   assert.deepEqual(passed.caught['8'], { count: 2, firstMapId: 'waterfall', evolvedAt: 200 });
   assert.deepEqual(passed.partner, { id: '8', points: 0, needed: 5 });
-  assert.equal(answerEvolutionExam(passed, final, useEvolutionItem), null);
+  assert.deepEqual(passed.careBySpecies, save.careBySpecies);
+  assert.equal(claimEvolutionExam(passed, action, useEvolutionItem), null);
 });
 
 test('a wrong answer preserves the stone and the unchanged partner for retry', () => {
@@ -83,14 +89,54 @@ test('a wrong answer preserves the stone and the unchanged partner for retry', (
   assert.ok(startEvolutionExam(next, '8', 200));
 });
 
-test('arithmetic questions contain the quantities and four distinct choices', () => {
+test('questions use map reading, quantity comparison, and observation with deterministic answers', () => {
   for (const startedAt of [100, 101, 102]) {
     const save = startEvolutionExam(initial(), '8', startedAt);
-    const question = evolutionExamQuestion({ ...save.evolutionExam, index: 2 });
-    const stones = 2 + startedAt % 3;
-    assert.match(question.prompt, new RegExp(stones + '개.*1개'));
-    assert.equal(question.answer, stones - 1 + '개');
-    assert.equal(new Set(question.choices).size, 4);
-    assert.ok(question.choices.includes(question.answer));
+    const questions = [0, 1, 2].map(index => evolutionExamQuestion({ ...save.evolutionExam, index }));
+    assert.match(questions[0].prompt, /물이 깊은 곳|얕은 물길/);
+    assert.match(questions[1].prompt, /열매/);
+    assert.match(questions[2].prompt, /관찰 기록/);
+    for (const question of questions) {
+      assert.equal(new Set(question.choices).size, 4);
+      assert.ok(question.choices.includes(question.answer));
+    }
+    const retry = evolutionExamQuestion({ ...save.evolutionExam, retryStep: 'active', index: 0 });
+    assert.notEqual(retry.prompt, questions[0].prompt);
+    assert.match(retry.prompt, /네 개/);
   }
+});
+
+test('legacy already-passed exam is not offered a second evolution claim', () => {
+  const save = { ...initial(), caught: { 7: { count: 1, trained: true }, 8: { count: 0, evolvedAt: 150 } },
+    partner: { id: '8', points: 0, needed: 5 },
+    evolutionExam: { id: '7:8:100', fromId: '7', targetId: '8', status: 'passed', index: 3, correct: 3 } };
+  const view = evolutionExamView(save);
+  assert.equal(view.actions.some(item => item.action.type === 'EVOLUTION_CLAIM'), false);
+  assert.equal(claimEvolutionExam(save, { examId: '7:8:100' }, useEvolutionItem), null);
+});
+
+test('claim clears a copied ready quiz without inventing a cooldown for a pet that never ate', () => {
+  const save = initial();
+  save.careBySpecies = { 7: { meals: 2, lastQuestionId: 'old-question', quiz: { id: 'ready-meal', status: 'ready' } } };
+  let next = startEvolutionExam(save, '8', 100);
+  for (let index = 0; index < 3; index++) next = answerEvolutionExam(next, selection(next), useEvolutionItem);
+  const claimed = claimEvolutionExam(next, { examId: next.evolutionExam.id }, useEvolutionItem, 200);
+  assert.deepEqual(claimed.careBySpecies['7'], save.careBySpecies['7']);
+  assert.deepEqual(claimed.careBySpecies['8'], {
+    meals: 2, lastQuestionId: 'old-question', quiz: null,
+  });
+  assert.equal(Object.hasOwn(claimed.careBySpecies['8'], 'lastFedAt'), false);
+  assert.equal(mealStatus(claimed, '8', 200).phase, 'start');
+});
+
+test('claim preserves a real source meal cooldown when copying care to a fresh form', () => {
+  const save = initial();
+  save.careBySpecies = { 7: { meals: 1, lastFedAt: 150, quiz: null } };
+  let next = startEvolutionExam(save, '8', 100);
+  for (let index = 0; index < 3; index++) next = answerEvolutionExam(next, selection(next), useEvolutionItem);
+  const claimed = claimEvolutionExam(next, { examId: next.evolutionExam.id }, useEvolutionItem, 200);
+  assert.equal(claimed.careBySpecies['8'].lastFedAt, 150);
+  assert.equal(claimed.careBySpecies['8'].quiz, null);
+  assert.equal(mealStatus(claimed, '8', 150 + MEAL_INTERVAL_MS - 1).phase, 'rest');
+  assert.equal(mealStatus(claimed, '8', 150 + MEAL_INTERVAL_MS).phase, 'start');
 });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createPokemonPreview } from './pokemon_preview.js?v=jungle-squirtle-pivot-20261204';
+import { createPokemonPreview } from './pokemon_preview.js?v=jungle-care-reactions-20261208';
 
 export function mountCareScene(host, entry) {
   const image = document.createElement('img');
@@ -16,6 +16,7 @@ export function mountCareScene(host, entry) {
   host.hidden = false;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0, renderer, preview, previous = 0, fedAt = null, phase = '', disposed = false;
+  let turn = 0, zoom = 1, drag = null, interaction = '', interactionAt = 0;
   const scene = new THREE.Scene();
   const rig = new THREE.Group();
   scene.add(rig);
@@ -29,10 +30,19 @@ export function mountCareScene(host, entry) {
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1,2));
     renderer.domElement.setAttribute('aria-hidden','true');
     host.prepend(renderer.domElement);
-    scene.add(new THREE.HemisphereLight(0xfffbeb,0xbac4ac,2));
-    const sun = new THREE.DirectionalLight(0xfff1cf,2.1);
+    scene.add(new THREE.HemisphereLight(0xfffbeb,0x8d8b75,1.55));
+    const sun = new THREE.DirectionalLight(0xfff1cf,2.35);
     sun.position.set(-3,5,4);
     scene.add(sun);
+    // Soft procedural contact shadow keeps the model grounded without external assets.
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = shadowCanvas.height = 128;
+    const ctx = shadowCanvas.getContext('2d');
+    const gradient = ctx.createRadialGradient(64,64,5,64,64,62);
+    gradient.addColorStop(0,'rgba(45,38,25,.32)'); gradient.addColorStop(1,'rgba(45,38,25,0)');
+    ctx.fillStyle = gradient; ctx.fillRect(0,0,128,128);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.85,1.15),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,toneMapped:false}));
+    shadow.rotation.x = -Math.PI/2; shadow.position.set(0,.012,0); scene.add(shadow);
     preview = createPokemonPreview(entry.id,rig,root);
     preview?.ready.then(ok => {
       if (!disposed && ok) {
@@ -47,7 +57,7 @@ export function mountCareScene(host, entry) {
   function paintPhase(next) {
     if (host.dataset.phase === next) return;
     host.dataset.phase = next;
-    status.textContent = ({start:'밥을 기다려요',question:'함께 생각해요',ready:'먹이 준비 완료',eating:'냠냠!',happy:'♥ 맛있어!',rest:'배가 불러요'})[next] || '';
+    status.textContent = ({start:'밥을 기다려요',question:'함께 생각해요',ready:'먹이 준비 완료',eating:'냠냠!',happy:'♥ 맛있어!',rest:'배가 불러요',observe:'천천히 살펴봐요'})[next] || '';
   }
   function draw(now) {
     if (disposed) return;
@@ -58,15 +68,22 @@ export function mountCareScene(host, entry) {
     paintPhase(eating ? 'eating' : happy ? 'happy' : phase);
     const peck = eating && !reduced.matches ? Math.sin(elapsed/1.65*3*Math.PI)**2 : 0;
     const hop = happy && !reduced.matches ? Math.abs(Math.sin((elapsed-1.65)*5)) : 0;
-    rig.rotation.x = peck*.38;
-    rig.position.y = -peck*.12 + hop*.13;
-    rig.rotation.z = happy && !reduced.matches ? Math.sin((elapsed-1.65)*8)*.10 : 0;
+    const interactionTime = (now-interactionAt)/1000;
+    const interactionActive = !reduced.matches && interaction && interactionTime < (interaction === 'ball' ? 1.7 : 1.15);
+    const play = interactionActive && interaction === 'ball' ? Math.sin(interactionTime*9) : 0;
+    const pet = interactionActive && interaction === 'pet' ? Math.sin(interactionTime*5) : 0;
+    if (!interactionActive) interaction = '';
+    rig.rotation.y = turn;
+    rig.rotation.x = peck*.38 + play*.055;
+    rig.position.y = -peck*.12 + hop*.13 + Math.max(0,play)*.11 + pet*.025;
+    rig.rotation.z = (happy && !reduced.matches ? Math.sin((elapsed-1.65)*8)*.10 : 0) + pet*.05;
     if (renderer && preview) {
       const width = host.clientWidth, height = host.clientHeight;
       if (width && height && (renderer.domElement.clientWidth !== width || renderer.domElement.clientHeight !== height || renderer.domElement.width !== Math.floor(width*renderer.getPixelRatio()) || renderer.domElement.height !== Math.floor(height*renderer.getPixelRatio()))) {
         renderer.setSize(width,height,false);
-        camera.left = -1.3*width/height; camera.right = -camera.left; camera.updateProjectionMatrix();
+        camera.left = -1.3*width/height; camera.right = -camera.left;
       }
+      camera.zoom = zoom; camera.updateProjectionMatrix();
       if (head) head.rotation.x -= headTilt;
       preview.update(Math.min((now-previous)/1000,.05),false,reduced.matches);
       headTilt = peck*.19;
@@ -76,12 +93,26 @@ export function mountCareScene(host, entry) {
     previous = now;
     frame = requestAnimationFrame(draw);
   }
+  function onPointerDown(event) { drag = {x:event.clientX,y:event.clientY,id:event.pointerId}; host.setPointerCapture?.(event.pointerId); }
+  function onPointerMove(event) { if (drag?.id === event.pointerId) turn += (event.clientX-drag.x)*.012; if (drag?.id === event.pointerId) drag.x = event.clientX; }
+  function onPointerUp(event) { if (drag?.id === event.pointerId) drag = null; }
+  function onWheel(event) { event.preventDefault(); zoom = THREE.MathUtils.clamp(zoom*Math.exp(-event.deltaY*.001),.78,1.8); }
+  host.addEventListener('pointerdown',onPointerDown); host.addEventListener('pointermove',onPointerMove);
+  host.addEventListener('pointerup',onPointerUp); host.addEventListener('pointercancel',onPointerUp);
+  host.addEventListener('wheel',onWheel,{passive:false});
   frame = requestAnimationFrame(draw);
   return { id:entry.id,
     show(next) { phase = next; if (fedAt === null) paintPhase(next); },
-    feed() { fedAt = performance.now(); preview?.react(); paintPhase('eating'); },
+    feed() { fedAt = performance.now(); preview?.react('feed'); paintPhase('eating'); },
+    ball() { interaction='ball'; interactionAt=performance.now(); preview?.react('ball'); },
+    pet() { interaction='pet'; interactionAt=performance.now(); preview?.react('pet'); },
+    rotate(radians) { turn += Number(radians) || 0; },
+    zoomBy(amount) { zoom = THREE.MathUtils.clamp(zoom*(Number(amount) || 1),.78,1.8); },
     dispose() {
       disposed = true; cancelAnimationFrame(frame); preview?.dispose();
+      scene.children.filter(child => child.isMesh).forEach(child => { child.geometry.dispose(); child.material.map?.dispose(); child.material.dispose(); });
+      host.removeEventListener('pointerdown',onPointerDown); host.removeEventListener('pointermove',onPointerMove);
+      host.removeEventListener('pointerup',onPointerUp); host.removeEventListener('pointercancel',onPointerUp); host.removeEventListener('wheel',onWheel);
       renderer?.dispose(); renderer?.forceContextLoss();
       host.replaceChildren(); host.hidden = true; delete host.dataset.phase; delete host.dataset.renderer;
     }

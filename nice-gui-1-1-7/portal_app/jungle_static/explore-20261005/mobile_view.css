@@ -19,12 +19,13 @@
   }
   .mobile-hud-button[aria-expanded="true"] { background: #234e39; color: white; }
   #mobile-minimap, #mobile-menu-body { display: none; }
+  #field-story-button { top: 50px; left: 0; transform: none; width: min(264px, 100%); justify-content: flex-start; }
   #mobile-minimap-button[aria-expanded="true"] ~ #mobile-minimap {
-    display: block; top: 50px; left: 0; right: auto;
+    display: block; top: 104px; left: 0; right: auto;
   }
   #mobile-menu-button[aria-expanded="true"] ~ #mobile-menu-body {
-    display: grid; gap: 6px; position: absolute; top: 50px; left: 0; width: min(260px, 88vw);
-    max-height: calc(100dvh - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    display: grid; gap: 6px; position: absolute; top: 104px; left: 0; width: min(260px, 88vw);
+    max-height: calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto; overscroll-behavior: contain; padding: 8px; border-radius: 16px;
     background: #fffdf0; box-shadow: 0 6px 18px #183c362e; pointer-events: auto;
   }
@@ -35,7 +36,7 @@
   #mobile-menu-body .hud-panel > div {
     position: static; width: 100%; max-height: none; margin-top: 4px; overflow: visible;
   }
-  #mobile-menu-body #field-story-button, #mobile-menu-body .quick-actions {
+  #mobile-menu-body .quick-actions {
     position: static; width: 100%; transform: none; visibility: visible;
   }
   .hud #mobile-menu-body .quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -53,7 +54,7 @@
     width: 44px; height: 44px; font-size: 24px;
     right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); bottom: auto;
   }
-  :is(#toast, #secret-route-guide) { top: max(54px, calc(env(safe-area-inset-top) + 46px)); margin: 0; padding: 5px 10px;
+  :is(#toast, #secret-route-guide) { top: calc(max(8px, env(safe-area-inset-top)) + 104px); margin: 0; padding: 5px 10px;
     width: max-content; max-width: min(86vw, 420px); text-align: center; white-space: normal; }
   #game:has(#panel:not([hidden])) :is(.hud, .controls, #toast, #secret-route-guide), body.tool-mode .hud { visibility: hidden; }
   #panel { background: transparent; backdrop-filter: none; padding: 0; align-items: flex-end; }
@@ -110,7 +111,12 @@
 }
 
 @media (max-width: 900px), (max-height: 550px), (pointer: coarse) and (max-width: 1366px) {
-  #panel[data-question="true"] .card { max-height: 76dvh; }
+  #panel[data-question="true"] .card {
+    min-height: 0;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 @media (orientation: landscape) and (max-height: 550px) {
   #panel[data-question="true"] .card {

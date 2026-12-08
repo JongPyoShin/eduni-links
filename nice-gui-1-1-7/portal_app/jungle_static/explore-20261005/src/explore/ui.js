@@ -8,6 +8,14 @@ export function createUI(onAction) {
   const tabs = document.querySelector('#panel-tabs');
   const search = document.querySelector('#panel-search');
   const cards = document.querySelector('#panel-cards');
+  const guide = document.createElement('details');
+  guide.id = 'panel-guide';
+  const guideTitle = document.createElement('summary');
+  guideTitle.textContent = '미션 진행 방법';
+  const guideText = document.createElement('p');
+  guide.append(guideTitle, guideText);
+  guide.hidden = true;
+  panel.querySelector('.card').append(guide);
   const background = [...document.querySelectorAll('#world, .hud, .controls, .hint')].map(element => [element, element.inert]);
   const setModal = open => { for (const [element, previous] of background) element.inert = open || previous; };
   let previousFocus = null;
@@ -19,7 +27,8 @@ export function createUI(onAction) {
     if (panel.hidden) return;
     if (event.key === 'Escape') { event.preventDefault(); close(); return; }
     if (event.key !== 'Tab') return;
-    const buttons = [...panel.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
+    const buttons = [...panel.querySelectorAll('button:not(:disabled), input:not(:disabled), summary')]
+      .filter(element => element.getClientRects().length);
     if (!buttons.length) return;
     const first = buttons[0], last = buttons.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -37,6 +46,9 @@ export function createUI(onAction) {
       panel.dataset.layout = view?.layout || '';
       panel.dataset.question = String(!!view?.question);
       panel.dataset.cards = String(!!(view?.cards?.length));
+      guide.hidden = !view?.guide;
+      guide.open = false;
+      guideText.textContent = view?.guide || '';
       setModal(!!view);
       if (!view) { if (!wasHidden) previousFocus?.focus?.(); return; }
       if (wasHidden) previousFocus = document.activeElement;
@@ -45,7 +57,8 @@ export function createUI(onAction) {
       }
       if (portrait(view.image)) {
         const image = document.createElement('img'); image.src = portrait(view.image); image.alt = '';
-        image.width = image.height = view.layout === 'dex-detail' ? 200 : view.layout === 'pokemon-question' ? 44 : 72;
+        image.width = image.height = view.layout === 'dex-detail' ? 200 : view.layout === 'pokemon-question' ? 44
+          : view.layout === 'mission-detail' ? 52 : 72;
         image.style.cssText = `width:${image.width}px;height:${image.height}px;max-width:100%;object-fit:contain`;
         document.querySelector('#panel-icon').replaceChildren(image);
       }

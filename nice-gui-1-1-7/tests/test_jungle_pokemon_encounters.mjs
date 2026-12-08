@@ -341,9 +341,9 @@ test('battle capture previews ball and species effects, then persists one paid r
   const miss = settleBattleCapture(saved, 1010, () => battleCatchChance(saved.active));
   assert.equal(caught.caught, true);
   assert.equal(caught.save.caught['7'].count, 1);
-  assert.deepEqual(caught.rewards, { points: 5, treasure: false });
+  assert.deepEqual(caught.rewards, { points: 5, treasure: false, megaEnergy: 1 });
   assert.equal(miss.caught, false);
-  assert.deepEqual(miss.rewards, { points: 0, treasure: false });
+  assert.deepEqual(miss.rewards, { points: 0, treasure: false, megaEnergy: 1 });
   for (const result of [caught, miss]) {
     assert.deepEqual(result.save.balls, paid.balls);
     assert.equal(result.save.active, null);

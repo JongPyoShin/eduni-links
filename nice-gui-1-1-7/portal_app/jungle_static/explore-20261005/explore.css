@@ -266,6 +266,10 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
   object-fit: contain;
 }
 .mega-preview figcaption { font-size: .8rem; }
+@media (max-width: 640px) {
+  .mega-preview img, .mega-preview canvas { height: min(12dvh, 110px); }
+  .mega-preview figcaption { font-size: .72rem; }
+}
 
 #panel[data-layout="supply-shop"] .panel-card { grid-template-columns:42px minmax(0, 1fr); min-height:82px; gap:2px 8px; }
 #panel[data-layout="supply-shop"] .panel-card-icon { grid-row:span 3; width:40px; }

@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { OFFICIAL_FORMS } from './official_form_index.js';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 import { createPokemonPreview } from './pokemon_preview.js?v=jungle-squirtle-pivot-20261204';
+import { ownsMegaPartner } from './mega_progress.js';
 
 export function megaForms(save, id) {
-  if (!save.caught[id] || !POKEMON_3D_MODEL_IDS.has(id)) return [];
+  if (!ownsMegaPartner(save, id) || !POKEMON_3D_MODEL_IDS.has(id)) return [];
   return (OFFICIAL_FORMS[id] || []).filter(([name]) => name.startsWith('메가'));
 }
 

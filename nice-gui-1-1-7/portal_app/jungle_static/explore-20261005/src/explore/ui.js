@@ -162,6 +162,7 @@ export function createUI(onAction) {
       const actions = document.querySelector('#panel-actions'); actions.replaceChildren();
       for (const item of view.actions || []) {
         const button = document.createElement('button'); button.type = 'button'; button.textContent = item.label;
+        button.disabled = !!item.disabled;
         if (item.detail) {
           const detail = document.createElement('small'); detail.textContent = item.detail; button.append(detail);
         }
@@ -170,7 +171,7 @@ export function createUI(onAction) {
       }
       // Do not leave focus on a removed answer button after a state transition.
       const focusTarget = view.cards?.length ? (tabs.querySelector('button') || cards.querySelector('button') || closeButton)
-        : (actions.querySelector('button') || closeButton);
+        : (actions.querySelector('button:not(:disabled)') || closeButton);
       if (searchFocused && view.search) {
         const input = search.querySelector('input'); input.focus({ preventScroll: true });
         input.setSelectionRange(searchPosition, searchPosition);

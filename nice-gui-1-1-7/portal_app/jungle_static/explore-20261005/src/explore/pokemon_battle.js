@@ -2,6 +2,7 @@ import { POKEMON_DEX_ENTRIES } from './pokemon_dex.js?v=national-dex-1025';
 import { ENCOUNTER_COOLDOWN_MS, encounterSlot } from './pokemon_encounters.js?v=battle-matchups-20261205';
 
 import { POTION_HEAL } from './pokemon_economy.js?v=field-potion-20261205';
+import { activeMega, megaForm } from './mega_progress.js';
 
 export const BATTLE_TURN_LIMIT = 8;
 export const BATTLE_FOCUS_MAX = 2;
@@ -47,6 +48,14 @@ const attackPower = entry => clamp(1 + Math.floor(entry.baseStats.attack / 40), 
 const quickPower = entry => clamp(1 + Math.floor(entry.baseStats.speed / 90), 1, 3);
 const wildMaxHpFor = entry => clamp(4 + Math.floor(entry.baseStatTotal / 140), 5, 10);
 const species = id => byId.get(String(id));
+
+// A battle keeps the form that was active at its start, including after reload.
+export function battlePartnerEntry(battle) {
+  const base = species(battle?.partnerId);
+  if (!base) return null;
+  const mega = megaForm(battle.partnerId, battle.megaFormId);
+  return mega ? { ...base, name:mega.name, types:mega.types ?? base.types, moveType:base.types[0], mega } : base;
+}
 const enemyTactics = {
   swift: '방어로 피해를 줄여요',
   charge: '빠른 공격으로 끊거나 방어해요',
@@ -66,11 +75,13 @@ function nextEnemyMove(target, turn) {
   return { ...move, hint: enemyTactics[move.id], type: entry?.types?.[0] || '노말' };
 }
 
-export function ownedBattlePartners(save) {
+export function ownedBattlePartners(save, now = Date.now()) {
+  const mega = activeMega(save, now);
   return Object.keys(save?.caught || {}).filter(id => ((save.caught[id]?.count || 0) > 0 || save.caught[id]?.evolvedAt) && species(id))
     .map(id => species(id)).sort((a, b) => a.number - b.number)
     .map(entry => ({ id: String(entry.id), name: entry.name, portrait: entry.portrait, types: [...entry.types],
-      strength: statBand(entry.baseStats.attack), stats: { ...entry.baseStats } }));
+      strength: statBand(entry.baseStats.attack), stats: { ...entry.baseStats },
+      ...(mega?.partnerId === String(entry.id) && { mega }) }));
 }
 
 /** Upgrade old saved battle records without discarding their current HP or result. */
@@ -92,27 +103,29 @@ export function normalizeBattle(active) {
   return { ...active, battle: next, status: next.status };
 }
 
-export function startPokemonBattle(save, partnerId) {
-  const active = save?.active, partner = ownedBattlePartners(save).find(item => item.id === String(partnerId));
+export function startPokemonBattle(save, partnerId, now = Date.now()) {
+  const active = save?.active, partner = ownedBattlePartners(save, now).find(item => item.id === String(partnerId));
   if (!active?.fieldBallFlow || active.status !== (active.target.special ? 'battle-ready' : 'question') || !partner) return null;
   const wild = species(active.target.speciesId);
   if (!wild) return null;
-  const started = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  const started = now.toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  const playerMaxHp = maxHpFor(species(partner.id)) + Number(!!partner.mega);
   const battle = { version: 2, battleId: started, partnerId: partner.id, turn: 1,
-    playerHp: maxHpFor(species(partner.id)), playerMaxHp: maxHpFor(species(partner.id)),
+    ...(partner.mega && { megaFormId: partner.mega.formId }),
+    playerHp: playerMaxHp, playerMaxHp,
     wildHp: wildMaxHpFor(wild), wildMaxHp: wildMaxHpFor(wild), focus: BATTLE_FOCUS_MAX, guard: 0,
     status: 'battle', lastMove: null, lastDamage: null, enemyMove: nextEnemyMove(active.target, 1) };
   return { ...save, active: { ...active, status: 'battle', battle } };
 }
 
 function movesFor(partner, wild, battle, potions) {
-  const chargedType = partner.types[0] || '노말';
+  const chargedType = partner.moveType || partner.types[0] || '노말';
   const quickEffect = typeEffectiveness('노말', wild.types);
   const chargedEffect = typeEffectiveness(chargedType, wild.types);
   return [
     { id: 'quick', label: '빠른 공격', type: '노말', power: quickPower(partner),
       effectiveness: quickEffect, focusCost: 0 },
-    { id: 'charged', label: chargedType === '노말' ? '강공격' : chargedType + ' 강공격', type: chargedType, power: attackPower(partner),
+    { id: 'charged', label: chargedType === '노말' ? '강공격' : chargedType + ' 강공격', type: chargedType, power: attackPower(partner) + Number(!!partner.mega),
       effectiveness: chargedEffect, focusCost: 1, disabled: battle.focus < 1 },
     { id: 'trick', label: '빈틈 찌르기', type: '무속성', power: 1, effectiveness: 1, focusCost: 0 },
     ...(potions > 0 ? [{ id:'potion', label:`회복약 ×${potions} · HP +${POTION_HEAL}`, type:null, power:0, effectiveness:1, focusCost:0, disabled:battle.playerHp >= battle.playerMaxHp }] : []),
@@ -128,7 +141,7 @@ export function playPokemonBattleTurn(save, requestedMove) {
   const raw = save?.active, active = normalizeBattle(raw), battle = active?.battle;
   const moveId = requestedMove === 'attack' ? 'quick' : requestedMove;
   if (!active?.fieldBallFlow || active.status !== 'battle' || battle?.status !== 'battle') return null;
-  const partner = species(battle.partnerId), wild = species(active.target.speciesId);
+  const partner = battlePartnerEntry(battle), wild = species(active.target.speciesId);
   if (!partner || !wild) return null;
   const move = movesFor(partner, wild, battle, save.items?.potion).find(item => item.id === moveId);
   if (!move || move.disabled) return null;
@@ -174,7 +187,7 @@ export function finishPokemonBattle(save, now = Date.now()) {
 export function pokemonBattleView(save) {
   const active = normalizeBattle(save?.active), battle = active?.battle;
   if (!battle) return null;
-  const partner = species(battle.partnerId), wild = species(active.target.speciesId);
+  const partner = battlePartnerEntry(battle), wild = species(active.target.speciesId);
   if (battle.status === 'won') return { title: '함께 이겼어요!', body: `${partner.name}와 힘을 모아 ${active.target.name}을 이겼어요. 던진 ${active.ball}로 포획을 시도해요!`, outcome: 'won' };
   if (battle.status === 'lost') return { title: '다음에 다시 도전해요', body: `${partner.name}가 끝까지 함께했어요. 던진 볼은 사용했지만 도감의 포켓몬은 안전해요.`, outcome: 'lost' };
   if (battle.status === 'retreated') return { title: '탐험을 이어가요', body: `${partner.name}와 배틀을 멈췄어요. 던진 볼은 사용했고 도감의 포켓몬은 안전해요.`, outcome: 'retreated' };
@@ -195,6 +208,6 @@ export function pokemonBattleView(save) {
     body: `${event}\n야생 기운 ${battle.wildHp} / ${battle.wildMaxHp} · 우리 기운 ${battle.playerHp} / ${battle.playerMaxHp} · 집중 ${battle.focus} · 차례 ${battle.turn} / ${BATTLE_TURN_LIMIT}`.trim(),
     enemyNextMoveHint, playerHp: battle.playerHp, playerMaxHp: battle.playerMaxHp,
     wildHp: battle.wildHp, wildMaxHp: battle.wildMaxHp, focus: battle.focus,
-    playerTypeEffectiveness: effectLabel(typeEffectiveness(partner.types[0], wild.types)),
+    playerTypeEffectiveness: effectLabel(typeEffectiveness(partner.moveType || partner.types[0], wild.types)),
     lastDamage: last, actions };
 }

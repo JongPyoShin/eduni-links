@@ -1,11 +1,11 @@
-import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=field-balls-1';
+import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=mega-evolution-1';
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, specialStatus, specialTarget } from './special_encounters.js?v=linked-maps-1';
 import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=biomes-1';
 import { mountCareScene } from './care_scene.js?v=1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
-import { pokemonShopPanel } from './pokemon_shop.js?v=field-balls-1';
+import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
 import { MAPS, getMap } from './region.js?v=biomes-1';
 import { createWorld } from './world.js?v=biomes-1';
@@ -14,8 +14,8 @@ import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=biomes-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
-import { createScene } from './scene.js?v=biomes-2';
-import { createUI } from './ui.js?v=linked-maps-1';
+import { createScene } from './scene.js?v=mega-evolution-1';
+import { createUI } from './ui.js?v=mega-evolution-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
 import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=biomes-1';
@@ -30,16 +30,17 @@ import { deriveFieldStory, FIELD_STORY_TITLE } from './field_story.js?v=jungle-e
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
-  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=biomes-1';
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=mega-evolution-1';
 import { captureRadius, livePokemonTarget } from './pokemon_roaming.js?v=jungle-expedition-20261205';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry, pokemonDexEvolutionCards } from './pokemon_dex.js?v=dex-wooper-1';
 import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205';
 import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-20261202';
-import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=special-missions-1';
-import { createBattleArena } from './battle_arena.js?v=field-battle-1';
+import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=mega-evolution-1';
+import { createBattleArena } from './battle_arena.js?v=mega-evolution-1';
 import { answerEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamView,
   retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=question-retry-1';
-import { megaForms, mountMegaPreview } from './pokemon_mega.js?v=jungle-evolution-20261205';
+import { megaForms, mountMegaPreview } from './pokemon_mega.js?v=mega-evolution-1';
+import { MEGA_COST, MEGA_DURATION_MS, activateMega, activeMega, megaEnergy, megaForm } from './mega_progress.js';
 
 const ROUTE_PARAMS = new URLSearchParams(location.search);
 let storage;
@@ -318,11 +319,12 @@ function boot() {
     } else {
       const { target, ball, rewards } = catchMode.result;
       title = catchMode.result.caught === false ? target.name + ' 도망갔어요!' : `포획 성공! ${target.name}`;
-      const bonus = [rewards?.points ? '탐험 +' + rewards.points + '포인트' : '', rewards?.treasure ? '행운의 아이템! 몬스터볼 1개' : ''].filter(Boolean);
+      const megaReward = rewards?.megaEnergy ? '배틀 승리 · 메가 에너지 +1' : '';
+      const bonus = [rewards?.points ? '탐험 +' + rewards.points + '포인트' : '', rewards?.treasure ? '행운의 아이템! 몬스터볼 1개' : '', megaReward].filter(Boolean);
       body = [catchMode.result.evolved, partnerProgress(pokemonSave), ball + '로 잡아 도감에 기록했어요.', ...bonus].filter(Boolean).join('\n');
       actions = [{ label:'도감 보기', type:'POKEMON_DEX_OPEN' }, { label:'탐험 계속하기', type:'CATCH_DONE' }];
       if (catchMode.result.caught === false) {
-        body = [catchMode.result.explanation, ball + '에서 빠져나왔어요. 다음 만남에서 다시 도전해 봐요.'].filter(Boolean).join('\n');
+        body = [catchMode.result.explanation, ball + '에서 빠져나왔어요. 다음 만남에서 다시 도전해 봐요.', megaReward].filter(Boolean).join('\n');
         actions = [{label:'탐험 계속하기', type:'CATCH_DONE'}];
       }
     }
@@ -583,9 +585,24 @@ function boot() {
     if (pokemonPanel.kind === 'special-mission') return specialMissionView(pokemonPanel.id);
     if (pokemonPanel.kind === 'evolution') return evolutionExamView(pokemonSave, pokemonPanel.evolutionTargetId);
     if (pokemonPanel.kind === 'mega') {
-      const form = megaForms(pokemonSave, pokemonPanel.id).find(([, index]) => index === pokemonPanel.megaId);
-      return { title: form?.[0] || '메가진화 미리보기', icon: '✨', kicker: '메가진화 미리보기',
-        actions: [{ label: '포켓몬 정보로', action: { type: 'MEGA_BACK' }, primary: true }] };
+      const { id, megaId, message } = pokemonPanel;
+      const form = megaForm(id, megaId);
+      const active = activeMega(pokemonSave);
+      const alreadyActive = active?.partnerId === id && active.formId === megaId;
+      const energy = megaEnergy(pokemonSave);
+      const endTime = alreadyActive ? new Date(active.expiresAt).toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit' }) : '';
+      const status = alreadyActive ? `${endTime}까지 변신 중. 배틀에서 동료로 골라요.`
+        : active ? `${active.name}의 변신이 풀리고 이 모습으로 바뀌어요.`
+        : `${MEGA_DURATION_MS / 60_000}분 동안 변신해요. 한 번에 한 마리만 변신할 수 있어요.`;
+      return { title: form?.name || '메가진화', icon: '✨', kicker: `메가 에너지 ${energy}개`,
+        dexTypes: form?.types ?? pokemonDexEntry(id)?.types,
+        body: [status, '체력 +1 · 강공격 +1',
+          energy < MEGA_COST && !alreadyActive ? '배틀에서 이기거나 탐험 상점에서 에너지를 모아요.' : '', message].filter(Boolean).join('\n'),
+        actions: [
+          { label:alreadyActive ? '메가진화 중' : `메가진화하기 · 에너지 ${MEGA_COST}개`,
+            action:{ type:'MEGA_ACTIVATE', id, formId:megaId }, primary:true, disabled:alreadyActive || energy < MEGA_COST || !form },
+          { label:'포켓몬 정보로', action:{ type:'MEGA_BACK' } },
+        ] };
     }
     if (pokemonPanel.kind === 'shop') {
       const view = pokemonShopPanel(pokemonSave);
@@ -650,7 +667,7 @@ function boot() {
         dexNotes: notes,
         dexStats: entry.baseStats,
         actions: [...evolutionExamActions(pokemonSave, entry.id),
-          ...megaForms(pokemonSave, entry.id).map(([name, index]) => ({ label: name + ' 미리보기',
+          ...megaForms(pokemonSave, entry.id).map(([name, index]) => ({ label: name + ' · 메가진화',
             action: { type: 'MEGA_OPEN', index } })),
           { label: '도감으로', action: { type: 'POKEMON_DEX_BACK' }, primary: true },
           { label: '닫기', action: { type: 'CLOSE' } }] };
@@ -660,7 +677,8 @@ function boot() {
     const entry = pokemonDexEntry(active.target.speciesId);
     if (pokemonPanel.kind === 'battle-partner') return { title: `누구와 함께 도전할까요?`, icon: '⚔️', kicker: `${entry.name} 배틀`,
       body: '동료를 고르세요. 이기면 ' + active.ball + '로 포획에 도전해요.',
-      cards: ownedBattlePartners(pokemonSave).map(partner => ({ image: partner.portrait, title: partner.name, detail: pokemonDexEntry(partner.id).types.join(' · '), action: { type: 'POKEMON_BATTLE_PARTNER', id: partner.id } })),
+      cards: ownedBattlePartners(pokemonSave).map(partner => ({ image:partner.portrait, title:partner.mega?.name ?? partner.name,
+        detail:(partner.mega?.types ?? partner.types).join(' · '), action:{ type:'POKEMON_BATTLE_PARTNER', id:partner.id } })),
       actions: [active.target.special
         ? { label:'나중에 이어하기', action:{type:'CLOSE'} }
         : { label:'문제로 도전하기', action:{type:'POKEMON_BATTLE_CANCEL'} }] };
@@ -1008,6 +1026,7 @@ function boot() {
   }
   let lastCompanionContextSignature = '';
   let disposeMegaPreview = null;
+  let megaPanelDeadline = null;
   let careWakeTimer, careScene;
   function renderPanel() {
     clearTimeout(careWakeTimer);
@@ -1047,6 +1066,7 @@ function boot() {
     document.getElementById('game').toggleAttribute('data-field-battle', !!fieldBattle.frame);
     renderWorldCatch();
     const officialForms = document.querySelector('#panel-forms');
+    megaPanelDeadline = pokemonPanel?.kind === 'mega' ? activeMega(pokemonSave)?.expiresAt ?? null : null;
     disposeMegaPreview?.();
     disposeMegaPreview = null;
     officialForms.replaceChildren();
@@ -1176,7 +1196,7 @@ function boot() {
   function dispatch(action, lockHeld = false) {
     if (arena.busy && action?.type?.startsWith('POKEMON_BATTLE_')) return;
     if (arena.preparing && action?.type==='POKEMON_BATTLE_TURN') return;
-    const mutatesEncounter = action && (['CARE_START','CARE_ANSWER','CARE_RETRY','CARE_FEED','BUY_ITEM','SUPPLY_ANSWER','CATCH_LATER','OPEN_SHOP','CATCH_DONE','POKEMON_DEX_OPEN'].includes(action.type) || ['POKEMON_ANSWER', 'POKEMON_QUESTION_RETRY', 'POKEMON_THROW', 'POKEMON_DEX_RESET_CONFIRM', 'TOUCH_POKEMON',
+    const mutatesEncounter = action && (['MEGA_ACTIVATE','CARE_START','CARE_ANSWER','CARE_RETRY','CARE_FEED','BUY_ITEM','SUPPLY_ANSWER','CATCH_LATER','OPEN_SHOP','CATCH_DONE','POKEMON_DEX_OPEN'].includes(action.type) || ['POKEMON_ANSWER', 'POKEMON_QUESTION_RETRY', 'POKEMON_THROW', 'POKEMON_DEX_RESET_CONFIRM', 'TOUCH_POKEMON',
       'POKEMON_BATTLE_CANCEL', 'POKEMON_BATTLE_PARTNER', 'POKEMON_BATTLE_TURN', 'POKEMON_BATTLE_RETREAT', 'POKEMON_BATTLE_FINISH'].includes(action.type)
       || (action.type === 'INTERACT' && nearestEncounter()?.kind === 'pokemon'));
     if ((mutatesEncounter || ['EVOLUTION_START','EVOLUTION_ANSWER','EVOLUTION_RETRY'].includes(action?.type)) && navigator.locks && !lockHeld) {
@@ -1397,6 +1417,21 @@ function boot() {
       renderPanel();
       return;
     }
+    if (action.type === 'MEGA_ACTIVATE' && pokemonPanel?.kind === 'mega' &&
+        pokemonPanel.id === action.id && pokemonPanel.megaId === action.formId) {
+      const latest = loadPokemonEncounters(storage);
+      const result = activateMega(latest, action.id, action.formId, now);
+      pokemonSave = latest;
+      if (result.ok && savePokemonEncounters(storage, result.save, JSON.stringify(latest.active), latest)) {
+        pokemonSave = result.save;
+        pokemonPanel.message = '';
+      } else {
+        const reasons = { 'already-active':'이미 메가진화 중이에요.', 'insufficient-energy':'메가 에너지가 더 필요해요.',
+          'battle-active':'진행 중인 배틀을 마친 뒤 변신할 수 있어요.', 'not-owned':'먼저 이 포켓몬을 도감에 등록해요.' };
+        pokemonPanel.message = reasons[result.reason] || '메가진화를 저장하지 못했어요. 다시 시도해 주세요.';
+      }
+      renderPanel(); return;
+    }
     if (action.type === 'MEGA_BACK' && pokemonPanel?.kind === 'mega') {
       pokemonPanel = { ...pokemonPanel, kind: 'detail' };
       renderPanel();
@@ -1448,7 +1483,7 @@ function boot() {
         let next, caught = null;
         if (action.type === 'POKEMON_BATTLE_CANCEL' && active?.status === 'question') {
           next = { ...latest, active: { ...active, status: 'question' } }; delete next.active.battle;
-        } else if (action.type === 'POKEMON_BATTLE_PARTNER' && pokemonPanel?.kind === 'battle-partner') next = startPokemonBattle(latest, action.id);
+        } else if (action.type === 'POKEMON_BATTLE_PARTNER' && pokemonPanel?.kind === 'battle-partner') next = startPokemonBattle(latest, action.id, now);
         else if (action.type === 'POKEMON_BATTLE_TURN' &&
             latest.active?.target.id === action.targetId && latest.active.battle?.turn === action.turn) {
           next = playPokemonBattleTurn(latest, action.move);
@@ -1933,6 +1968,7 @@ function boot() {
   let frameMetrics = { averageMs: null, p95Ms: null }, measuredFrames = 0, longFrames = 0, maxFrameMs = 0;
   let nextPokemonRefresh = 0;
   function frame(timestamp) {
+    if (megaPanelDeadline !== null && Date.now() >= megaPanelDeadline) renderPanel();
     if(disposed) return;
     if (Date.now() >= nextPokemonRefresh) { nextPokemonRefresh = Date.now() + 10000; refreshPokemonTargets(); }
     const workStart=qaEnabled?performance.now():0;

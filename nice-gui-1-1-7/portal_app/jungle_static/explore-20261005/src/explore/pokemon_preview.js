@@ -21,8 +21,9 @@ function release(model) {
   for (const resource of resources) resource.dispose();
 }
 
-export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locomotion = 'walk') {
+export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locomotion = 'walk', formArt = '') {
   if (!/^\d+$/.test(id || '')) return null;
+  const showsForm = /^\d+-\d+\.webp$/.test(formArt);
   const biped = ['4', '5', '6', '7', '8', '9'].includes(id);
   const holder = new THREE.Group();
   const motionRoot = new THREE.Group();
@@ -43,8 +44,9 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     if (disposed || fallbackSprite) return;
     const entry = pokemonDexEntry(id);
     if (!entry) { state.status = 'missing'; settle(false); return; }
-    state.status = 'fallback-loading'; state.renderer = 'portrait';
-    const texture = new THREE.TextureLoader().load(new URL('../../assets/pokemon-dex/' + entry.portrait, import.meta.url).href,
+    state.status = 'fallback-loading'; state.renderer = showsForm ? 'mega-portrait' : 'portrait';
+    const artwork = showsForm ? 'pokemon-forms/' + formArt : 'pokemon-dex/' + entry.portrait;
+    const texture = new THREE.TextureLoader().load(new URL('../../assets/' + artwork, import.meta.url).href,
       loaded => {
         if (disposed) { loaded.dispose(); return; }
         loaded.colorSpace = THREE.SRGBColorSpace; loaded.needsUpdate = true;
@@ -58,10 +60,11 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
     fallbackSprite.name = `pokemon-portrait-fallback-${id}`;
     fallbackSprite.visible = false;
     fallbackSprite.position.y = .76;
-    fallbackSprite.scale.set(1.35, 1.35, 1);
+    const side = showsForm ? 2 : 1.35;
+    fallbackSprite.scale.set(side, side, 1);
     motionRoot.add(fallbackSprite);
   }
-  if (!POKEMON_3D_MODEL_IDS.has(id)) {
+  if (showsForm || !POKEMON_3D_MODEL_IDS.has(id)) {
     usePortraitFallback();
   } else new GLTFLoader().load(new URL('../../assets/pokemon/' + id + '.glb', import.meta.url).href, gltf => {
     if (disposed) { release(gltf.scene); settle(false); return; }
@@ -186,7 +189,7 @@ export function createPokemonPreview(id, scene, actorRoot, anisotropy = 1, locom
           phase += reduced ? 0 : dt * (walking ? 9 : 1.8);
           const motion = portraitMotion(phase, walking, locomotion === 'fly', reduced);
           state.action = motion.action;
-          fallbackSprite.position.y = .76 + motion.bob;
+          fallbackSprite.position.y = (showsForm ? 1 : .76) + motion.bob;
           fallbackSprite.material.rotation = motion.lean;
           actorRoot.visible = false;
         }

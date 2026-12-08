@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { createPokemonPreview } from './pokemon_preview.js?v=field-battle-spacing-1';
+import { createPokemonPreview } from './pokemon_preview.js?v=mega-evolution-1';
 import { pokemonDexEntry } from './pokemon_dex.js?v=dex-wooper-1';
+import { battlePartnerEntry } from './pokemon_battle.js?v=mega-evolution-1';
 
 const smooth = value => THREE.MathUtils.smoothstep(value, 0, 1);
 const opponents = { partner: 'wild', wild: 'partner' };
@@ -54,7 +55,7 @@ export function createFieldBattle(scene, world, actor, scenery) {
   }
 
   function sync(active, liveTarget, position, groundY) {
-    const key = active.target.id + ':' + active.battle.partnerId;
+    const key = active.target.id + ':' + active.battle.partnerId + ':' + (active.battle.megaFormId ?? '');
     if (stage?.key === key) return;
     clear();
     const origin = new THREE.Vector3(position.x, groundY, position.z);
@@ -65,8 +66,9 @@ export function createFieldBattle(scene, world, actor, scenery) {
       const root = new THREE.Group();
       const home = frame[side];
       home.y = ground(home);
-      const locomotion = pokemonDexEntry(id)?.types.includes('비행') ? 'fly' : 'walk';
-      const preview = createPokemonPreview(String(id), scene, root, 1, locomotion);
+      const entry = side === 'partner' ? battlePartnerEntry(active.battle) : pokemonDexEntry(id);
+      const locomotion = entry?.types.includes('비행') ? 'fly' : 'walk';
+      const preview = createPokemonPreview(String(id), scene, root, 1, locomotion, entry?.mega?.art);
       root.position.copy(home);
       root.scale.setScalar(THREE.MathUtils.lerp(.88, 1.12, (frame.length - .55) / .45));
       stage.fighters[side] = { root, home, preview, locomotion, pose: 'idle', poseAt: 0, strike: null };

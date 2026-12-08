@@ -1,4 +1,5 @@
 import { BALL_TYPES, POKEMON_BALLS, ballStock } from './pokemon_balls.js';
+import { MEGA_ENERGY_ITEM, megaEnergy } from './mega_progress.js';
 const savedPoints = save => {
   const value = Number(save.points);
   return Number.isFinite(value) ? Math.max(0, value) : 0;
@@ -8,7 +9,7 @@ export const POTION_HEAL = 2;
 
 export const SHOP_PRICES = Object.freeze({
   ...Object.fromEntries(BALL_TYPES.map(type => ['ball:' + type, POKEMON_BALLS[type].price])),
-  evolutionStone: 40, potion: 12,
+  evolutionStone: 40, potion: 12, [MEGA_ENERGY_ITEM]: 12,
 });
 
 export function buyPokemonItem(save, itemId, quantity = 1) {
@@ -24,7 +25,7 @@ export function buyPokemonItem(save, itemId, quantity = 1) {
     const type = itemId.slice(5);
     if (!BALL_TYPES.includes(type)) return { ok: false, reason: '구매할 수 없는 상품이에요.', save };
     balls[type] += count;
-  } else items[itemId] = (Number(items[itemId]) || 0) + count;
+  } else items[itemId] = (itemId === MEGA_ENERGY_ITEM ? megaEnergy(save) : Number(items[itemId]) || 0) + count;
   return { ok: true, save: { ...save, points: savedPoints(save) - total, balls, items } };
 }
 

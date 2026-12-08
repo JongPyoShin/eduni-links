@@ -3,7 +3,8 @@ import { questionExplanation, questionRetry, retryChoiceOrder } from './question
 import { HABITAT_POOLS } from './pokemon_habitats.js?v=jungle-habitat-roster-20261202';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 import { BALL_TYPES, POKEMON_BALLS, ballMatches, ballStock } from './pokemon_balls.js?v=linked-maps-1';
-import { awardEncounter } from './pokemon_economy.js?v=field-balls-1';
+import { awardEncounter } from './pokemon_economy.js?v=mega-evolution-1';
+import { MEGA_ENERGY_ITEM, megaEnergy } from './mega_progress.js';
 
 export const POKEMON_ENCOUNTER_KEY = 'eduni.explore.pokemonEncounters.v1';
 export const ENCOUNTER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
@@ -105,7 +106,7 @@ export const ballCatchChance = (active, type) => {
   return Math.max(.05, Math.min(.98, (base + (ball.tier - POKEMON_BALLS[ballName(base)].tier) * .1 + bonus) * rarityFactor * specialFactor));
 };
 export function resetPokemonDex(save) {
-  return { ...save, caught: {}, seen: {}, careBySpecies: {}, active: null, lastBattleCapture: null, partner: null, evolutionExam: null };
+  return { ...save, caught: {}, seen: {}, careBySpecies: {}, active: null, lastBattleCapture: null, partner: null, evolutionExam: null, mega: null };
 }
 export const encounterDay = now => Math.floor(now / 86400000);
 export const encounterSlot = target => `${target.mapId}:${target.role}`;
@@ -162,10 +163,14 @@ export function loadPokemonEncounters(storage) {
   return empty();
 }
 
-export function savePokemonEncounters(storage, save, expectedActive) {
+export function savePokemonEncounters(storage, save, expectedActive, expectedSave) {
   try {
     if (!storage) return false;
-    if (expectedActive !== undefined && JSON.stringify(loadPokemonEncounters(storage).active) !== expectedActive) return false;
+    if (expectedActive !== undefined || expectedSave !== undefined) {
+      const current = loadPokemonEncounters(storage);
+      if (expectedActive !== undefined && JSON.stringify(current.active) !== expectedActive) return false;
+      if (expectedSave !== undefined && JSON.stringify(current) !== JSON.stringify(expectedSave)) return false;
+    }
     storage.setItem(POKEMON_ENCOUNTER_KEY, JSON.stringify(save));
     return true;
   }
@@ -303,9 +308,11 @@ export function settleBattleCapture(save, now = Date.now(), random = Math.random
   const chance = battleCatchChance(active);
   if (!chance) return null;
   const result = recordCatch(save, active, ball, random() < chance, chance, now, ballStock(save));
+  const rewards = { ...result.rewards, megaEnergy: 1 };
+  const items = { ...result.save.items, [MEGA_ENERGY_ITEM]: megaEnergy(result.save) + 1 };
   const lastBattleCapture = { battleId, caught: result.caught, chance, evolved: result.evolved,
-    ball, rewards: result.rewards, target, settledAt: now };
-  return { ...result, save: { ...result.save, lastBattleCapture } };
+    ball, rewards, target, settledAt: now };
+  return { ...result, rewards, save: { ...result.save, items, lastBattleCapture } };
 }
 
 export function useEvolutionItem(save, speciesId) {

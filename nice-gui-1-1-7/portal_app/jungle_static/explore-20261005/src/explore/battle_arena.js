@@ -1,4 +1,4 @@
-import { BATTLE_FOCUS_MAX, normalizeBattle } from './pokemon_battle.js?v=battle-labels-1';
+import { BATTLE_FOCUS_MAX, battlePartnerEntry, normalizeBattle } from './pokemon_battle.js?v=mega-evolution-1';
 import { pokemonDexEntry } from './pokemon_dex.js?v=national-dex-1025';
 import { battleMove, createMoveEffects } from './battle_moves.js?v=field-battle-1';
 
@@ -45,7 +45,7 @@ export function createBattleArena(root, models, redraw) {
   function paint(active) {
     const battle = active.battle;
     for (const [side, id] of [['partner', battle.partnerId], ['wild', active.target.speciesId]]) {
-      const entry = pokemonDexEntry(id);
+      const entry = side === 'partner' ? battlePartnerEntry(battle) : pokemonDexEntry(id);
       names[side] = entry.name;
       const status = root.querySelector('.arena-status.' + side);
       status.querySelector('strong').textContent = entry.name;
@@ -69,7 +69,7 @@ export function createBattleArena(root, models, redraw) {
     call.textContent = active.status === 'battle'
       ? view.enemyNextMoveHint
       : {won:`${active.ball}로 잡을 확률 ${Math.round(100 * catchChance)}%`, lost:active.battle.playerHp>0?'시간이 다 되어 상대가 물러났어요.':'동료가 지쳤어요. 다음에 다시 도전해요.', retreated:'동료와 함께 물러났어요.'}[active.status];
-    const pair=active.target.id+':'+active.battle.partnerId;
+    const pair=active.target.id+':'+active.battle.partnerId+':'+(active.battle.megaFormId ?? '');
     if (readyKey!==pair) {readyKey=pair; preparationUntil=performance.now()+3500;}
     preparing=active.status==='battle' && performance.now()<preparationUntil && models.loading();
     clearTimeout(readyTimer); readyTimer=0;

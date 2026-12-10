@@ -272,6 +272,7 @@ export function createWorld(region) {
     meshData: { positions, indices, colors },
     sampleSurface,
     canStand,
+    clearSegment,
     resolveMove,
   };
 }

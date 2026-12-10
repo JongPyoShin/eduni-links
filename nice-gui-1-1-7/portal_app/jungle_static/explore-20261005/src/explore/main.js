@@ -8,9 +8,10 @@ import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } 
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
 import { MAPS, getMap } from './region.js?v=prism-clues-1';
-import { createWorld } from './world.js?v=mew-seeds-1';
+import { createWorld } from './world.js?v=mission-walk-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202-mission-1';
 import { movePlayer } from './movement.js';
+import { planMissionWalk } from './mission_navigation.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=biomes-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
@@ -185,7 +186,8 @@ function boot() {
   if (REGION.passages?.length)
     document.querySelector('#mobile-minimap figcaption').append(' · ■ 출구');
   let groundY = world.sampleSurface(position.x, position.z).height;
-  let destination = null, destinationPointerId = null, disposed = false, contextLost = false;
+  let destination = null, destinationPointerId = null, missionWalk = null, disposed = false, contextLost = false;
+  let autoWalkNeedsManualStep = false;
   let canvasSize = null;
   let previousTime = null, elapsed = 0, rafId;
   const frameClock = createFrameClock();
@@ -513,10 +515,72 @@ function boot() {
       || visiblePokemonTargets().find(target => target.sourceId === next.target)
       || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === next.target) || REGION.bird : null;
     if (exit) storyTarget = exit;
-    setText(storyHeading, `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`);
-    setText(storyGoal, ridgeFinished() ? '바람 종을 울렸어요! · 자유 탐험' : bridge?.q.active ? '강가의 다리 고치기'
-      : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
+    syncStoryButton(next, exit);
     if (story.count > previousCount) notify(next ? `미션 완료! 다음은 ${next.goal}` : '하늘 능선까지 탐험했어요!');
+  }
+  const missionWalkAction = { label:'미션 장소로 가기', action:{type:'STORY_WALK'}, primary:true };
+  function syncStoryButton(next = localStoryObjective(), exit = guideExit(next)) {
+    storyButton.toggleAttribute('data-walking', !!missionWalk);
+    setText(storyHeading, missionWalk ? '자동 이동 · ' + missionWalk.goal.name
+      : `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`);
+    setText(storyGoal, missionWalk ? '이동 중지' : ridgeFinished() ? '바람 종을 울렸어요! · 자유 탐험'
+      : bridge?.q.active ? '강가의 다리 고치기' : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
+  }
+  function missionWalkGoal() {
+    const next = localStoryObjective();
+    const exit = guideExit(next) || REGION.passages?.find(passage => passage.to === next?.mapId &&
+      !passage.requiresDiscovery && !passage.requiresPrism);
+    if (exit) return { x:exit.x, z:exit.z, reach:0.65, exit:exit.to, name:MAPS[exit.to].title + ' 입구' };
+    if (next?.mapId !== MAP.id) return null;
+    const landmark = REGION.landmarks[next.target];
+    if (landmark) return { x:landmark.x, z:landmark.z, reach:Math.min(1.4, landmark.radius * .7),
+      name:next.target === 'riverTracks' ? '젖은 발자국' : landmark.name };
+    const pokemon = visiblePokemonTargets().find(target => target.sourceId === next.target);
+    if (!pokemon) return null;
+    const target = liveTarget(pokemon);
+    return { x:target.x, z:target.z, reach:Math.min(2.3, captureRadius(target) * .65), name:target.name, interactionRange:captureRadius(target),
+      targetId:pokemon.id };
+  }
+  function stopMissionWalk(message) {
+    if (!missionWalk) return;
+    missionWalk = null;
+    destination = null;
+    presentation.setDestination(null);
+    velocity = {x:0,z:0};
+    syncStoryButton();
+    if (message) notify(message);
+  }
+  function startMissionWalk() {
+    endCrossingFocus();
+    const goal = missionWalkGoal();
+    storyOpen = false;
+    pause();
+    syncHud();
+    renderPanel();
+    canvas.focus({ preventScroll:true });
+    if (!goal) { notify('지금은 걸어서 갈 수 없어요. 지도에서 미션 지역을 확인해요.'); return; }
+    const route = planMissionWalk(world, position, goal);
+    if (!route) { notify('걸어갈 길을 찾지 못했어요. 미니맵의 길이나 단서를 확인해요.'); return; }
+    missionWalk = { goal, route };
+    autoWalkNeedsManualStep = true;
+    syncStoryButton();
+    advanceMissionWalk();
+  }
+  function advanceMissionWalk() {
+    const { goal, route } = missionWalk;
+    if (route.length) {
+      destination = route.shift();
+      presentation.setDestination(destination);
+      return;
+    }
+    if (goal.targetId) {
+      const current = missionWalkGoal();
+      if (current?.targetId !== goal.targetId || Math.hypot(position.x - current.x, position.z - current.z) > current.interactionRange) {
+        stopMissionWalk('포켓몬이 다른 자리로 움직였어요. 미션에서 다시 찾아봐요.');
+        return;
+      }
+    }
+    stopMissionWalk(goal.name + '에 도착했어요. 직접 살펴봐요.');
   }
   function localStoryObjective() {
     const local = story.cards.find(card => card.mapId === MAP.id);
@@ -910,7 +974,7 @@ function boot() {
           camp:'발자국 끝에서 캠프로 이어지는 길을 찾았어요. 미니맵의 금색 고리까지 직접 걸어가요.',
           'giant-tree':'반딧불이 고목으로 가는 길을 비춰 줘요. 미니맵의 금색 고리까지 직접 걸어가요.',
           'sky-ridge':'바람 리본을 따라가요. 미니맵의 금색 고리까지 걸으면 하늘 능선에 도착해요.' })[exit.to],
-        actions: [{ label: '길 따라가기', action: { type: 'CLOSE' }, primary: true }] };
+        actions: [missionWalkAction, { label: '직접 걸어가기', action: { type: 'CLOSE' } }] };
       if (!next) return { icon: '🏁', title: '하늘 능선 탐험 완료!', kicker,
         body: story.cards.at(-1).report,
         actions: [{ label: '자유 탐험 계속하기', action: { type: 'CLOSE' }, primary: true }] };
@@ -922,9 +986,9 @@ function boot() {
         && targetDirection(next.target).distance <= MAX_PHOTO_DISTANCE;
       return { icon: next.icon, title: next.goal, kicker,
         body: `${FIELD_STORY_PURPOSE}\n\n${cameraLocked ? '먼저 캠프의 포켓몬을 잡으면 게임 카메라가 열려요.' : `${next.lead} ${next.how}`}`,
-        actions: destinationMap !== MAP.id
-          ? [{ label: `${MAPS[destinationMap].title} 가기`, action: { type: 'SELECT_MAP', mapId: destinationMap }, primary: true }]
-          : [{ label: canFrameBird ? '카메라 맞추기' : '탐험 계속하기', action: { type: canFrameBird ? 'STORY_CAMERA' : 'CLOSE' }, primary: true }] };
+        actions: [missionWalkAction, ...(destinationMap !== MAP.id
+          ? [{ label: `${MAPS[destinationMap].title} 가기`, action: { type: 'SELECT_MAP', mapId: destinationMap } }]
+          : [{ label: canFrameBird ? '카메라 맞추기' : '탐험 계속하기', action: { type: canFrameBird ? 'STORY_CAMERA' : 'CLOSE' } }])] };
     }
     if (mapPanel) {
       const current = progression.maps.find(item => item.current);
@@ -1334,6 +1398,7 @@ function boot() {
       pause(); syncHud(); renderPanel(); return;
     }
     if (action.type === 'OPEN_STORY' && isExploring()) {
+      if (missionWalk) { stopMissionWalk('자동 이동을 멈췄어요.'); canvas.focus({preventScroll:true}); return; }
       refreshProgression(); storyOpen = true; pause(); syncHud(); renderPanel(); return;
     }
     if (action.type === 'OPEN_SPECIAL_MISSIONS' && isExploring()) {
@@ -1361,6 +1426,7 @@ function boot() {
       pause(); syncHud(); renderPanel(); return;
     }
     if (storyOpen && action.type !== 'SYNC_CAPTURE') {
+      if (action.type === 'STORY_WALK') { startMissionWalk(); return; }
       const next = story.next;
       if (action.type === 'CLOSE') { storyOpen = false; pause(); syncHud(); renderPanel(); return; }
       if (action.type === 'STORY_CAMERA' && next?.mapId === MAP.id && next.kind === 'photo' && progression.cameraOwned &&
@@ -1934,6 +2000,7 @@ function boot() {
   const onGround = event => {
     if (!isPrimaryCanvasTap(event) || disposed || contextLost) return;
     if (isExploring()) {
+      stopMissionWalk();
       const nearbyIds = new Set(nearbyWild().map(target => target.id));
       const rect = canvas.getBoundingClientRect();
       const hit = presentation.wildPokemon.filter(actor => nearbyIds.has(actor.target.id)).map(actor => {
@@ -1975,7 +2042,7 @@ function boot() {
   };
   canvas.addEventListener('pointerdown', onGround);
   canvas.addEventListener('pointercancel', onDestinationCancel);
-  function pause(reason = 'modal') { recordBoundary(reason); input.clear(); destination = null; destinationPointerId = null; velocity = {x:0,z:0}; previousTime = null; frameClock.reset(); presentation.setDestination(null); }
+  function pause(reason = 'modal') { recordBoundary(reason); stopMissionWalk(); input.clear(); destination = null; destinationPointerId = null; velocity = {x:0,z:0}; previousTime = null; frameClock.reset(); presentation.setDestination(null); }
   const onCompanionVisibility = event => {
     const open = !!event.detail?.open;
     if (companionOpen === open) return;
@@ -1998,7 +2065,10 @@ function boot() {
     else if (!controls.includes(document.activeElement)) { event.preventDefault(); first.focus(); }
   };
   document.addEventListener('keydown', onToolKeydown);
-  const onHudFocus = () => { hudFocusGuard = true; input.releaseGamepad(); pause('hud'); };
+  const onHudFocus = event => {
+    if (missionWalk && storyButton.contains(event.target)) return;
+    hudFocusGuard = true; input.releaseGamepad(); pause('hud');
+  };
   hud.addEventListener('focusin', onHudFocus);
   hud.addEventListener('pointerdown', onHudFocus);
   const onBlur = () => pause('blur');
@@ -2111,16 +2181,18 @@ function boot() {
     const framePlan=frameClock.advance(activeFrame ? realDt : 0), dt=framePlan.acceptedSeconds;
     elapsed+=dt;
     if(activeFrame) {
+      const walkingThisFrame = !!missionWalk;
       for(let step=0;step<framePlan.steps;step++) {
         const canExplore=isExploring();
         const intent=canExplore?input.direction():{x:0,y:0};
-        if(intent.x || intent.y) { endCrossingFocus(); destination=null; destinationPointerId=null; presentation.setDestination(null); }
+        if(intent.x || intent.y) { stopMissionWalk(); endCrossingFocus(); destination=null; destinationPointerId=null; presentation.setDestination(null); }
         const before=position;
         let stepIntent=intent;
         let options={speed:2.2,radius:.25};
         if(destination) {
           const dx=destination.x-position.x, dz=destination.z-position.z, distance=Math.hypot(dx,dz);
-          if(distance<.07) { destination=null; destinationPointerId=null; presentation.setDestination(null); }
+          if(distance<.07 && missionWalk) advanceMissionWalk();
+          else if(distance<.07) { destination=null; destinationPointerId=null; presentation.setDestination(null); }
           else {
             stepIntent={x:(dx*camera.basis.right.x+dz*camera.basis.right.z)/distance,y:-(dx*camera.basis.forward.x+dz*camera.basis.forward.z)/distance};
             options.speed=Math.min(2.2,distance*60);
@@ -2129,12 +2201,20 @@ function boot() {
         if(canExplore) {
           const moved=movePlayer(world,position,stepIntent,camera.basis,1/60,options);
           position=moved.position; groundY=moved.groundY;
+          if (!missionWalk && moved.movedDistance > 0) autoWalkNeedsManualStep = false;
           velocity={x:(position.x-before.x)*60,z:(position.z-before.z)*60};
-          const exit = moved.movedDistance > 0 && openWalkingExit();
+          const plannedExit = missionWalk?.goal.exit;
+          const exit = moved.movedDistance > 0 && (missionWalk
+            ? REGION.passages?.find(passage => passage.to === plannedExit &&
+                (passage === openWalkingExit() || (!passage.requiresDiscovery && !passage.requiresPrism)))
+            : openWalkingExit());
           if (exit && Math.hypot(position.x-exit.x, position.z-exit.z) <= 1.1) {
             travelTo(exit.to, { via:true }); return;
           }
-          if(destination && moved.movedDistance<.0001) { destination=null; destinationPointerId=null; presentation.setDestination(null); }
+          if(destination && moved.movedDistance<.0001 && stepIntent !== intent) {
+            if (missionWalk) stopMissionWalk('앞길이 막혀 멈췄어요. 미니맵의 길을 확인해요.');
+            else { destination=null; destinationPointerId=null; presentation.setDestination(null); }
+          }
         } else velocity={x:0,z:0};
       }
       const simulationEnd=qaEnabled?performance.now():0;
@@ -2142,7 +2222,7 @@ function boot() {
       syncHud();
       const mapTargets = livePokemonTargets();
       const trailDestination = localTrailMission && REGION.specialRoute.destination;
-      if (trailDestination && !summonedSpecial && isExploring() &&
+      if (!walkingThisFrame && !autoWalkNeedsManualStep && trailDestination && !summonedSpecial && isExploring() &&
           Math.hypot(position.x-trailDestination.x,position.z-trailDestination.z) < 2.8 &&
           specialStatus(localTrailMission,pokemonSave,progression) === 'ready') {
         summonedSpecial = specialTarget(localTrailMission, MAP);
@@ -2156,7 +2236,7 @@ function boot() {
         : prismStep === 'open' ? openWalkingExit() : REGION.landmarks[PRISM_CANYON_IDS.find(id => !discoverySave.visitedIds.includes(id))]);
       minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : followDiscoveryTrail ? trailDestination
         : prismTarget || liveStoryTarget() || specialOnMap, mapTargets);
-      trailHunt.update(position, elapsed, isExploring() && Math.hypot(velocity.x,velocity.z) > .01, trailMotion.matches, trailReward);
+      trailHunt.update(position, elapsed, !walkingThisFrame && isExploring() && Math.hypot(velocity.x,velocity.z) > .01, trailMotion.matches, trailReward);
       presentation.riverBridge?.update(dt);
       if (crossingFocus && !presentation.riverBridge.crossing) endCrossingFocus();
       presentation.actor.update(position,groundY,velocity,dt,elapsed);
@@ -2212,6 +2292,7 @@ function boot() {
             status: pokemonSave.active.status, index: pokemonSave.active.index }, panel: pokemonPanel?.kind || null,
           catchMode: catchMode?.kind || null, catchVisual: catchVisual?.target.id || null };
         Object.assign(qaState, { panelKind: storyOpen ? 'field-story' : mapPanel ? 'map' : equipmentPanel ? 'equipment' : pokemonPanel ? `pokemon-${pokemonPanel.kind}` : qaState.panelKind,
+          missionWalk: missionWalk?.goal.name || null,
           fieldStory: { count: story.count, nextMap: story.next?.mapId || null, localEarned: story.cards.some(card => card.mapId === MAP.id && card.earned) },
           progression: { mapStamps: progression.mapStamps, photoIds: progression.photoIds, binocularsOwned: progression.binocularsOwned, cameraOwned: progression.cameraOwned,
             maps: progression.maps.map(({ id, status, stamped, complete }) => ({ id, status, stamped, complete })) }, toolMode,

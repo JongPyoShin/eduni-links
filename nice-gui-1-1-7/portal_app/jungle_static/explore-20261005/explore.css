@@ -163,6 +163,8 @@ body.tool-mode .controls, body.tool-mode .hint, body.tool-mode #adventure-progre
 #adventure-progress { margin: 7px 0; color: #345842; font-size: 12px; line-height: 1.5; }
 #adventure-progress span { display: block; }
 #field-story-button { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 9px; width: min(260px, calc(100% - 110px)); min-height: 48px; padding: 6px 10px; border: 1px solid #d6c893; border-radius: 13px; background: #fff7dff5; color: #254836; text-align: left; pointer-events: auto; touch-action: manipulation; box-shadow: 0 3px 10px #253b2624; }
+#field-story-button[data-walking] { background: #214f39; border-color: #3e7359; color: #fff9e5; }
+#field-story-button[data-walking] #field-story-goal { color: #fff9e5; }
 #field-story-button .mission-icon { font-size: 19px; }
 #field-story-title, #field-story-goal { display: block; line-height: 1.35; word-break: keep-all; }
 #field-story-title { font-size: 12px; color: #546448; }

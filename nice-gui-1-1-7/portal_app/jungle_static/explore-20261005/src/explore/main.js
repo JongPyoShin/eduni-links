@@ -1,13 +1,13 @@
 import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=mega-evolution-1';
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
-import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, specialStatus, specialTarget } from './special_encounters.js?v=mew-seeds-1';
-import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=ridge-finale-1';
+import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, specialTarget } from './special_encounters.js?v=prism-clues-1';
+import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
 import { mountCareScene } from './care_scene.js?v=pet-play-visible-1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
-import { MAPS, getMap } from './region.js?v=ridge-finale-1';
+import { MAPS, getMap } from './region.js?v=prism-clues-1';
 import { createWorld } from './world.js?v=mew-seeds-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202-mission-1';
 import { movePlayer } from './movement.js';
@@ -18,7 +18,7 @@ import { createScene } from './scene.js?v=ridge-finale-1';
 import { createUI } from './ui.js?v=firefly-gate-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
-import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=ridge-finale-1';
+import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=prism-clues-1';
 import { createFrameClock } from './frame_clock.js';
 import { createFrameDiagnostics } from './frame_diagnostics.js';
 import { classifyCanvasSize, isPrimaryCanvasTap, ownsCanvasTap } from './mobile_events.js';
@@ -227,14 +227,19 @@ function boot() {
     const url = new URL(location.href);
     url.searchParams.delete('specialMission');
     history.replaceState(null, '', url.href);
-    if (requestedMission?.mapId === MAP.id && !restored && !catchMode && !pokemonPanel)
+    if (requestedMission && (requestedMission.mapId === MAP.id ||
+        (requestedMission.speciesId === '1024' && ['cave','echo-canyon'].includes(MAP.id))) && !restored && !catchMode && !pokemonPanel)
       pokemonPanel = {kind:'special-mission', id:requestedMission.speciesId};
   }
   let notifiedPokemon = null;
   let summonedSpecial = null;
   const localMew = MAP.id === 'giant-tree' ? SPECIAL_ENCOUNTERS.find(mission => mission.speciesId === '151') : null;
   const mewLootId = 'star-seed-grove';
-  let followMewTrail = false;
+  const localPrism = MAP.id === 'prism-depths' ? SPECIAL_ENCOUNTERS.find(mission => mission.speciesId === '1024') : null;
+  const localTrailMission = localMew || localPrism;
+  const groveLootId = localMew ? mewLootId : 'prism-sanctuary';
+  let followDiscoveryTrail = false, followPrismClue = false;
+  let prismStep, prismHint;
   let catchVisual = null;
   let mapPanel = false, equipmentPanel = null, toolMode = null, binocularTargetId = null, photoCandidate = null;
   let previousToolFocus = null, previousToolHudInert = false, toolWarningShown = false;
@@ -384,7 +389,7 @@ function boot() {
     onCodex: () => { if (!companionOpen) dispatch({type:'OPEN_CODEX'}); } });
   function notify(text) { toast.textContent = text; messageUntil = performance.now() + 4500; }
   function travelTo(mapId, options = {}) {
-    if (!canEnterMap(mapId, storage)) { notify(PRISM_UNLOCK_TEXT); return; }
+    if (!canEnterMap(mapId, storage)) { notify(prismRouteHint(...loadPrismClues(storage))); return; }
     const url = new URL(location.href);
     url.searchParams.set('map', mapId); url.searchParams.delete('bird');
     url.searchParams.delete('specialMission'); url.searchParams.delete('via');
@@ -473,11 +478,18 @@ function boot() {
   }
   function refreshProgression() {
     progression = deriveProgression(readMapProgress(), progressionJournal);
-    if (localMew) {
-      const status = specialStatus(localMew, pokemonSave, progression);
-      world.setMewGrove(status !== 'locked' || pokemonSave.active?.target?.speciesId === localMew.speciesId);
-      if (status === 'ready' && pokemonSave.claimedLoot?.[`giant-tree:${mewLootId}`] && !summonedSpecial) {
-        summonedSpecial = specialTarget(localMew, MAP);
+    const clues = prismClues(progression);
+    prismStep = prismClueStep(...clues);
+    prismHint = prismRouteHint(...clues);
+    if (MAP.id === 'echo-canyon') {
+      world.setDiscoveryGate(prismStep === 'open');
+      presentation.setDiscoveryGate(prismStep === 'open');
+    }
+    if (localTrailMission) {
+      const status = specialStatus(localTrailMission, pokemonSave, progression);
+      if (localMew) world.setMewGrove(status !== 'locked' || pokemonSave.active?.target?.speciesId === localMew.speciesId);
+      if (status === 'ready' && pokemonSave.claimedLoot?.[`${MAP.id}:${groveLootId}`] && !summonedSpecial) {
+        summonedSpecial = specialTarget(localTrailMission, MAP);
         syncWildPokemon();
       }
     }
@@ -493,7 +505,7 @@ function boot() {
       world.setWaterfallBridge(!!exit);
       presentation.setWaterfallBridge(!!exit);
     }
-    if (REGION.passages?.some(passage => passage.gate)) {
+    if (REGION.passages?.some(passage => passage.gate && !passage.requiresPrism)) {
       world.setDiscoveryGate(!!exit);
       presentation.setDiscoveryGate(!!exit);
     }
@@ -516,7 +528,8 @@ function boot() {
     return story.next;
   }
   function openWalkingExit() {
-    return REGION.passages?.find(passage => passage.requiresDiscovery && discoverySave.visitedIds.includes(passage.requiresDiscovery));
+    return REGION.passages?.find(passage => passage.requiresPrism ? prismStep === 'open'
+      : passage.requiresDiscovery && discoverySave.visitedIds.includes(passage.requiresDiscovery));
   }
   function guideExit(next) {
     return REGION.waterfallBridge || MAP.id === 'cave' || MAP.id === 'giant-tree' || next?.mapId === 'camp' ? openWalkingExit() : null;
@@ -555,7 +568,7 @@ function boot() {
   function nearestEncounter() {
     return [
       ...(bridge && !bridge.q.complete ? [BRIDGE_SITE] : []),
-      ...(REGION.passages ?? []).filter(passage => !passage.requiresDiscovery),
+      ...(REGION.passages ?? []).filter(passage => !passage.requiresDiscovery && !passage.requiresPrism),
       ...livePokemonTargets().map((target, index) => ({ ...target, kind: 'pokemon', order: index })),
       ...DISCOVERY_MISSIONS.map((mission, index) => {
         const landmark = REGION.landmarks[mission.id];
@@ -604,7 +617,7 @@ function boot() {
         const lockedRoute = status !== 'caught' && !canEnterMap(item.mapId, storage);
         return {
           image:pokemonDexEntry(item.speciesId).portrait, title:item.name, detail:MAPS[item.mapId].title,
-          status:lockedRoute ? '협곡 발견 기록 필요' : item.speciesId === '151' && status === 'locked'
+          status:lockedRoute ? (prismStep === 'cave' ? '동굴 벽의 빛 단서 필요' : '협곡 빛 단서 필요') : item.speciesId === '151' && status === 'locked'
             ? `별씨 ${mewSeeds(progression)}/${MEW_SEED_IDS.length}` : statusText[status], statusKind:status,
           tint:item.speciesId === '1024' ? '#eef0fa' : '#f8eee9',
           action:{type:'SPECIAL_MISSION_SELECT', id:item.speciesId},
@@ -628,14 +641,15 @@ function boot() {
         : `${mapTitle}에서 ${mission.name}을 만날 수 있어요.`,
     };
     const back = {label:'목록', action:{type:'SPECIAL_MISSION_BACK'}};
-    const destination = canEnterMap(mission.mapId, storage) ? mission.mapId : 'echo-canyon';
-    const lockedRoute = status !== 'caught' && destination !== mission.mapId;
+    const destination = isMew || MAP.id === mission.mapId ? mission.mapId : prismStep === 'cave' ? 'cave' : 'echo-canyon';
+    const lockedRoute = !isMew && status === 'locked';
     const action = ['caught','cooldown'].includes(status) ? null : destination !== MAP.id
-      ? {label:MAPS[destination].title + ' 이동', action:{type:'SPECIAL_MISSION_TRAVEL'}, primary:true}
-      : status === 'ready' && !lockedRoute ? {label:isMew ? '별씨 오솔길 따라가기' : mission.name + ' 찾아가기', action:{type:'SPECIAL_MISSION_SUMMON'}, primary:true}
+      ? {label:MAPS[destination].title + ' 이동', action:{type:'SPECIAL_MISSION_TRAVEL', mapId:destination}, primary:true}
+      : !isMew && MAP.id !== mission.mapId ? {label:prismStep === 'open' ? '심층 출구 따라가기' : '빛 단서 찾아가기', action:{type:'PRISM_CLUE_GUIDE'},primary:true}
+      : status === 'ready' ? {label:isMew ? '별씨 오솔길 따라가기' : '빛의 성소 찾아가기', action:{type:'SPECIAL_MISSION_SUMMON'}, primary:true}
         : {label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true};
     return { layout:'mission-detail', title:mission.title, kicker:`${mission.name} · ${mapTitle}`, image:pokemonDexEntry(mission.speciesId).portrait,
-      body:lockedRoute ? PRISM_UNLOCK_TEXT : directions[status],
+      body:!isMew && (lockedRoute || (status === 'ready' && MAP.id !== mission.mapId)) ? prismHint : directions[status],
       guide:mission.hint + '\n\n' + `준비할 볼 · ${balls}\n볼을 고르고 배틀에서 이기면 포획을 시도해요. 볼을 던져도 놓칠 수 있어요.`,
       actions:[...(action ? [action] : []), back] };
   }
@@ -924,7 +938,7 @@ function boot() {
       const relevance = item => item.current ? 2 : Number(connected.has(item.id));
       const cards = [...progression.maps].sort((a,b) => relevance(b) - relevance(a)).map(item => {
         const map = MAPS[item.id], [icon, tint] = MAP_ART[item.id];
-        if (!canEnterMap(item.id, storage)) return { icon, title:map.title, detail:PRISM_UNLOCK_TEXT, tint };
+        if (!canEnterMap(item.id, storage)) return { icon, title:map.title, detail:prismHint, tint };
         const status = [item.current && '현재', connected.has(item.id) && '현장 출구', item.complete ? '완료' : item === recommended ? '추천' : !connected.has(item.id) && '이동 가능'].filter(Boolean).join(' · ');
         return { icon, title: map.title, detail: `${status} · 발견 ${item.discoveryCount}/${item.discoveryTotal} · 포획 ${Number(item.animalCaptured)}/1`,
           selected: item.current, tint, action: item.current ? { type: 'MAP_GUIDE' } : { type: 'SELECT_MAP', mapId: item.id } };
@@ -1247,14 +1261,17 @@ function boot() {
     const nearMewGrove = canExplore && localMew &&
       Math.hypot(position.x-REGION.specialRoute.destination.x, position.z-REGION.specialRoute.destination.z) < 6;
     const mewLocked = nearMewGrove && specialStatus(localMew,pokemonSave,progression) === 'locked';
-    secretRouteGuide.hidden = !followingSecretRoute && !(canExplore && localMew && (followMewTrail || mewLocked));
+    const nearPrismGate = canExplore && MAP.id === 'echo-canyon' && Math.hypot(position.x-25,position.z-2) < 5;
+    secretRouteGuide.hidden = !followingSecretRoute && !(canExplore && (followDiscoveryTrail || mewLocked || followPrismClue || nearPrismGate));
     if (mewLocked) {
       setText(secretRouteGuide, `별씨 ${mewSeeds(progression)}/${MEW_SEED_IDS.length} · 별씨 세 개가 있어야 열려요.`);
-    } else if (followingSecretRoute || (canExplore && localMew && followMewTrail)) {
+    } else if (followingSecretRoute || (canExplore && localTrailMission && followDiscoveryTrail)) {
       const { title, trailName, destination } = REGION.specialRoute;
       setText(secretRouteGuide, summonedSpecial && Math.hypot(position.x - destination.x, position.z - destination.z) < 4.3
         ? `${title} · ${summonedSpecial.name} 발견!`
         : `${trailName} → ${title}`);
+    } else if (canExplore && (followPrismClue || nearPrismGate)) {
+      setText(secretRouteGuide, prismHint);
     }
     if (wild && notifiedPokemon !== wild.id && (!followingSecretRoute || wild.special))
       notify(wild.name + ' 가까이에 있어요! 포켓몬을 눌러 봐요.');
@@ -1322,30 +1339,22 @@ function boot() {
       refreshProgression();
       pokemonPanel = {kind:'special-mission'}; pause(); syncHud(); renderPanel(); return;
     }
-    if (pokemonPanel?.kind === 'special-mission' && action.type.startsWith('SPECIAL_MISSION_')) {
+    if (pokemonPanel?.kind === 'special-mission' && (action.type.startsWith('SPECIAL_MISSION_') || action.type === 'PRISM_CLUE_GUIDE')) {
       const mission = SPECIAL_ENCOUNTERS.find(item => item.speciesId === pokemonPanel.id);
       if (action.type === 'SPECIAL_MISSION_SELECT' && SPECIAL_ENCOUNTERS.some(item => item.speciesId === action.id))
         pokemonPanel = {kind:'special-mission', id:action.id};
       else if (action.type === 'SPECIAL_MISSION_BACK') pokemonPanel = {kind:'special-mission'};
-      else if (action.type === 'SPECIAL_MISSION_TRAVEL' && mission && mission.mapId !== MAP.id) {
-        const unlocked = canEnterMap(mission.mapId, storage);
-        travelTo(unlocked ? mission.mapId : 'echo-canyon', { mission:unlocked ? mission.speciesId : null }); return;
+      else if (action.type === 'SPECIAL_MISSION_TRAVEL' && mission && action.mapId !== MAP.id) {
+        travelTo(action.mapId, { mission:mission.speciesId }); return;
+      } else if (action.type === 'PRISM_CLUE_GUIDE' && mission?.speciesId === '1024') {
+        followPrismClue = true;
+        pokemonPanel = null;
       } else if (action.type === 'SPECIAL_MISSION_SUMMON' && mission?.mapId === MAP.id) {
         pokemonSave = loadPokemonEncounters(storage);
         refreshProgression();
         if (specialStatus(mission, pokemonSave, progression, now) === 'ready') {
-          if (mission.speciesId === '151') {
-            followMewTrail = true;
-            pokemonPanel = null;
-            pause(); syncHud(); renderPanel(); return;
-          }
-          summonedSpecial = specialTarget(mission, MAP);
-          if (summonedSpecial) {
-            selectedTargetId = summonedSpecial.sourceId; selectedLearningBirdId = null;
-            pokemonPanel = null;
-            syncWildPokemon();
-            notify(`${REGION.specialRoute.trailName}을 따라 ${REGION.specialRoute.title}로 가요.`);
-          }
+          followDiscoveryTrail = true;
+          pokemonPanel = null;
         }
       }
       pause(); syncHud(); renderPanel(); return;
@@ -1373,8 +1382,8 @@ function boot() {
       const collect = () => {
         const latest = loadPokemonEncounters(storage);
         const result = claimTrailLoot(latest, MAP.id, action.treasureId);
-        if (result.ok && localMew && action.treasureId === mewLootId && !latest.seen[localMew.speciesId]) {
-          result.save.seen = { ...latest.seen, [localMew.speciesId]: now };
+        if (result.ok && localTrailMission && action.treasureId === groveLootId && !latest.seen[localTrailMission.speciesId]) {
+          result.save.seen = { ...latest.seen, [localTrailMission.speciesId]: now };
         }
         if (result.ok && savePokemonEncounters(storage, result.save, JSON.stringify(latest.active))) {
           pokemonSave = result.save; notify(action.text + ' · 몬스터볼 1개와 15포인트!');
@@ -1813,7 +1822,7 @@ function boot() {
           notify(seeds === MEW_SEED_IDS.length ? '별씨 3/3 · 특별 미션에서 별씨 오솔길을 찾아요!'
             : `별씨 ${seeds}/${MEW_SEED_IDS.length} · 고목에서 다른 단서를 찾아요.`);
         }
-        if (opensPassage && canEnterMap('prism-depths', storage)) notify('프리즘 심층이 열렸어요! 금빛 기둥 사이의 출구로 가요.');
+        if (opensPassage || (firstRecord && MAP.id === 'cave' && action.id === 'echoCrystal')) notify(prismHint);
       } else if (action.type === 'CLOSE') {
         discoveryPanel = null; pause(); syncHud(); renderPanel();
       }
@@ -2083,7 +2092,7 @@ function boot() {
   if (loadedDiscoveries.warning) notify(loadedDiscoveries.warning);
   if (loadedLearning.warning) notify(loadedLearning.warning);
   if (loadedProgression.warning) notify(loadedProgression.warning);
-  if (redirectedFromPrism) notify(PRISM_UNLOCK_TEXT);
+  if (redirectedFromPrism) notify(prismHint);
   const frameTimes = [];
   let frameMetrics = { averageMs: null, p95Ms: null }, measuredFrames = 0, longFrames = 0, maxFrameMs = 0;
   let nextPokemonRefresh = 0;
@@ -2131,17 +2140,21 @@ function boot() {
       const near=isNear(), captured=animalCaptured(), nearby=nearestEncounter();
       syncHud();
       const mapTargets = livePokemonTargets();
-      const mewDestination = localMew && REGION.specialRoute.destination;
-      if (mewDestination && !summonedSpecial && isExploring() &&
-          Math.hypot(position.x-mewDestination.x,position.z-mewDestination.z) < 2.8 &&
-          specialStatus(localMew,pokemonSave,progression) === 'ready') {
-        summonedSpecial = specialTarget(localMew, MAP);
+      const trailDestination = localTrailMission && REGION.specialRoute.destination;
+      if (trailDestination && !summonedSpecial && isExploring() &&
+          Math.hypot(position.x-trailDestination.x,position.z-trailDestination.z) < 2.8 &&
+          specialStatus(localTrailMission,pokemonSave,progression) === 'ready') {
+        summonedSpecial = specialTarget(localTrailMission, MAP);
         selectedTargetId = summonedSpecial.sourceId;
         syncWildPokemon();
-        dispatch({type:'TRAIL_LOOT', treasureId:mewLootId, text:'별씨 숲터에서 뮤를 발견했어요!'});
+        dispatch({type:'TRAIL_LOOT', treasureId:groveLootId, text:`${REGION.specialRoute.title}에서 ${localTrailMission.name}를 발견했어요!`});
       }
       const specialOnMap = mapTargets.find(target => target.special);
-      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : followMewTrail ? mewDestination : liveStoryTarget() || specialOnMap, mapTargets);
+      const prismTarget = followPrismClue && (MAP.id === 'cave'
+        ? (prismStep === 'open' ? REGION.passages?.find(passage => passage.to === 'echo-canyon') : REGION.landmarks.echoCrystal)
+        : prismStep === 'open' ? openWalkingExit() : REGION.landmarks[PRISM_CANYON_IDS.find(id => !discoverySave.visitedIds.includes(id))]);
+      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : followDiscoveryTrail ? trailDestination
+        : prismTarget || liveStoryTarget() || specialOnMap, mapTargets);
       trailHunt.update(position, elapsed, isExploring() && Math.hypot(velocity.x,velocity.z) > .01, trailMotion.matches, trailReward);
       presentation.riverBridge?.update(dt);
       if (crossingFocus && !presentation.riverBridge.crossing) endCrossingFocus();

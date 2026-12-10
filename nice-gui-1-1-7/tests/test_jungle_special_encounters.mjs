@@ -6,7 +6,7 @@ import { WILD_ENCOUNTER_POOLS, castFieldBall, encounterSlot, resolveFieldAnswer,
 import { startPokemonBattle, playPokemonBattleTurn } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_battle.js';
 import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
 import { createWorld } from '../portal_app/jungle_static/explore-20261005/src/explore/world.js';
-import { canEnterMap } from '../portal_app/jungle_static/explore-20261005/src/explore/map_passages.js';
+import { canEnterMap, PRISM_CANYON_IDS, prismClueStep, prismRouteHint } from '../portal_app/jungle_static/explore-20261005/src/explore/map_passages.js';
 import { discoveryConfig } from '../portal_app/jungle_static/explore-20261005/src/explore/discoveries.js';
 
 test('special missions use distinct authored anchors and do not enter ordinary rotations', () => {
@@ -50,7 +50,7 @@ test('secret trails are walkable from each entrance and keep supply trails intac
   }
 });
 
-test('connected maps have walkable two-way exits and require all three canyon discoveries', () => {
+test('connected maps have walkable exits and prism needs canyon and cave clues', () => {
   for (const { id, region } of Object.values(MAPS).filter(map => map.region.passages?.length)) {
     const world = createWorld(region);
     if (region.waterfallBridge) {
@@ -63,7 +63,8 @@ test('connected maps have walkable two-way exits and require all three canyon di
     for (const passage of region.passages) {
       assert.ok(MAPS[passage.to].region.passages.some(other => other.to === id));
       if (passage.gate) {
-        assert.equal(passage.requiresDiscovery, id === 'cave' ? 'glowTrail' : 'barkPattern');
+        if (id === 'echo-canyon') assert.equal(passage.requiresPrism,true);
+        else assert.equal(passage.requiresDiscovery, id === 'cave' ? 'glowTrail' : 'barkPattern');
         assert.equal(world.canStand(passage.x,passage.z,.25),false);
         world.setDiscoveryGate(true);
       }
@@ -83,16 +84,21 @@ test('connected maps have walkable two-way exits and require all three canyon di
   assert.equal(canEnterMap('prism-depths', null), false);
   for (const [ids, result] of [[[],false],[canyon.ids.slice(0,2),false],[canyon.ids,true],[['invalid', ...canyon.ids.slice(0,2)],false]]) {
     const save = { version:1, regionId:'echo-canyon', visitedIds:ids };
-    assert.equal(canEnterMap('prism-depths', { getItem:key => key === canyon.key ? JSON.stringify(save) : null }), result);
+    assert.equal(canEnterMap('prism-depths', { getItem:key => key === canyon.key ? JSON.stringify(save)
+      : key === discoveryConfig('cave').key ? JSON.stringify({version:1,regionId:'cave',visitedIds:['echoCrystal']}) : null }), result);
   }
+  assert.equal(prismClueStep(PRISM_CANYON_IDS,[]),'cave');
+  assert.match(prismRouteHint(PRISM_CANYON_IDS,[]),/수정 표면/);
+  assert.equal(prismClueStep(PRISM_CANYON_IDS,[],true),'open');
 });
 
 test('seeds, stamps, legitimate partners and special-slot cooldown gate the missions independently', () => {
-  const stamped = { maps: SPECIAL_ENCOUNTERS.map(m => ({ id: m.mapId, stamped: true, visitedIds:MEW_SEED_IDS })) };
+  const stamped = { maps: [...SPECIAL_ENCOUNTERS.map(m => ({ id: m.mapId, stamped: true, visitedIds:MEW_SEED_IDS })),
+    {id:'echo-canyon',visitedIds:PRISM_CANYON_IDS},{id:'cave',visitedIds:['echoCrystal']}] };
   for (const mission of SPECIAL_ENCOUNTERS) {
     const target = specialTarget(mission, MAPS[mission.mapId]), slot = encounterSlot(target);
     const team = { caught: { 25: { count: 0, evolvedAt: 99 } }, cooldowns: {} };
-    const otherMapStamp = { maps: stamped.maps.filter(m => m.id !== target.mapId) };
+    const otherMapStamp = { maps: stamped.maps.filter(m => m.id !== target.mapId && (target.speciesId !== '1024' || m.id !== 'cave')) };
     assert.equal(specialStatus(mission, team, otherMapStamp, 2), 'locked');
     assert.equal(specialStatus(mission, { caught: { 9999: { count: 1 }, 25: { count: 0 } } }, stamped, 2), 'team');
     team.cooldowns[target.mapId + ':bonus'] = 100;

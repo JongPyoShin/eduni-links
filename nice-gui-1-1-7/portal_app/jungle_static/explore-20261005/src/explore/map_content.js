@@ -55,7 +55,12 @@ export const MAP_CONTENT = Object.freeze({
         pattern:['길게','짧게','짧게'], hint:'위 줄의 세 번째 빛을 다시 살펴봐요.',
         explanation:'길게, 짧게, 짧게! 세 번째는 짧은 빛이에요.', answerId:'solve',
         choices:[{id:'solve',text:'짧은 빛'},{id:'other',text:'긴 빛'}] } },
-    mission('echoCrystal', '손전등을 비추면 수정이 반짝여. 손전등을 가렸다가 다시 비추면 수정이 어떻게 보일까?', '등불을 가렸을 때 달라진 것을 봐.', '등불을 가리면 수정에 닿는 빛이 줄어. 다시 비추면 반짝여.', [{"id":"other","text":"밝아졌다가 어두워져"},{"id":"another","text":"계속 똑같이 밝아"},{"id":"solve","text":"어두워졌다가 밝아져"}]),
+    { ...mission('echoCrystal','협곡에서 본 빛은 파랑, 노랑, 파랑 순서였어요. 동굴 벽에서 같은 빛을 골라요.',
+      '맨 왼쪽부터 색을 하나씩 비교해요.','가운데가 노란색이고, 양옆이 파란색인 빛이에요.',
+      [{id:'other',text:'노랑 · 파랑 · 파랑'},{id:'solve',text:'파랑 · 노랑 · 파랑'},{id:'another',text:'파랑 · 파랑 · 노랑'}]),
+      retry:{prompt:'이번 빛은 노랑, 파랑, 노랑으로 바뀌었어요. 같은 순서를 골라요.',hint:'먼저 왼쪽과 오른쪽 색을 봐요.',
+        explanation:'양옆은 노랑, 가운데는 파랑이에요.',answerId:'solve',
+        choices:[{id:'solve',text:'노랑 · 파랑 · 노랑'},{id:'other',text:'파랑 · 노랑 · 노랑'},{id:'another',text:'노랑 · 노랑 · 파랑'}]} },
     mission('crystalBridge', '돌다리는 3칸이야. 한 칸에 발자국을 2개씩 그리려고 해. 벌써 4개를 그렸어. 몇 개를 더 그려야 할까?', '모두 몇 개 필요한지 먼저 세어 봐.', '3칸에 두 개씩이면 6개야. 4개를 새겼으니 2개가 더 필요해.', [{"id":"another","text":"4개"},{"id":"solve","text":"2개"},{"id":"other","text":"3개"}]),
   ], animalAt:{x:22,z:13}, waterEdge:null, hills:[{x:-3,z:0,height:.4}], props:'cave' },
   'giant-tree': { id:'giant-tree', title:'거대한 고목 탐험', objective:'커다란 뿌리 사이 입구를 찾아보자', storyCue:'고목 곁 손님을 찾아요', animal:{id:'squirrel',name:'다람쥐',icon:'🐿️',description:'다람쥐는 나무껍질 사이와 가지 위를 오가며 도토리를 찾아요.',questions:[

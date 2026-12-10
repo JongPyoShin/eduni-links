@@ -1,5 +1,5 @@
-import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=ridge-finale-1';
-import { PASSAGES } from './map_passages.js?v=ridge-finale-1';
+import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=prism-clues-1';
+import { PASSAGES } from './map_passages.js?v=prism-clues-1';
 
 const TRAIL_POINTS = [
   { x: -8, z: 6 },

@@ -1,4 +1,4 @@
-import { MAP_CONTENT } from './map_content.js?v=ridge-finale-1';
+import { MAP_CONTENT } from './map_content.js?v=prism-clues-1';
 
 export const DISCOVERY_SAVE_KEY = 'eduni.explore.discoveries.v1';
 export const DISCOVERY_IDS = Object.freeze(['fernGrove', 'riverTracks', 'lookout']);

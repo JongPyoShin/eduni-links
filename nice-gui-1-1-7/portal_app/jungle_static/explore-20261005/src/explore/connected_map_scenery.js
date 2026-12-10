@@ -19,6 +19,7 @@ export function createConnectedMapScenery(scene, world) {
   const matrix = new THREE.Object3D(), tint = new THREE.Color();
   const occupied = [];
   const beacons = [];
+  const shoulders = [];
   const landmarks = Object.values(r.landmarks);
   const passages = r.passages || [];
   const anchors = [r.spawn,...landmarks,...passages,r.bird,r.bonusEncounterAt,r.specialRoute?.destination,...(r.wildSpots || [])].filter(Boolean);
@@ -136,6 +137,52 @@ export function createConnectedMapScenery(scene, world) {
     p(rock,ledge,.98,.13,.28,.35,.28,.40);
   }
 
+  function layeredWall(p) {
+    p(rock,0x6d3b2c,0,.52,0,2.33,1.15,1.53,.36);
+    p(rock,0xa9593d,-.08,1.34,.02,2.04,.68,1.44,.36);
+    p(rock,0xe7b578,-.07,1.76,-.12,1.90,.16,1.31,.36);
+    p(rock,0xbd7250,-.23,2.12,-.12,1.73,.56,1.18,.38);
+    p(rock,0xf0bf84,-.23,2.43,-.13,1.55,.14,1.07,.40);
+    p(rock,0x89503b,-.48,2.74,-.18,1.42,.48,.90,.42);
+    p(rock,0x704433,1.46,.36,.52,.86,.73,.63,.59);
+    p(rock,0xc78b65,-1.45,.26,.58,.57,.50,.55,.23);
+  }
+  function crystalShoulder(p) {
+    p(rock,shale,0,.39,0,1.79,.90,1.12);
+    p(rock,ledge,0,.86,0,1.51,.20,.98);
+    p(gem,mint,-.21,1.67,-.23,.57,2.41,.60,.29,-.05);
+    p(gem,glass,.53,.88,.09,.52,1.50,.49,.67,-.23);
+    p(gem,violet,-.83,.83,.30,.44,1.34,.50,.25,.25);
+  }
+  function meadowFringe(p) {
+    p(rock,0x647041,0,.28,0,1.96,.57,1.33,.3);
+    p(rock,0x8e9754,-.17,.63,-.06,1.63,.28,1.12,.3);
+    for (const [x,z,h] of [[-.9,0,1.4],[-.48,-.2,1.1],[.1,.36,.85],[.47,-.25,1.55],[.94,.18,1.22]]) {
+      p(beam,0x67733a,x,.6,z,.15,1.12,.13,0,x*.25);
+      p(rock,0xc4a457,x,h,z,.20,.44,.22,.24,x*.25);
+    }
+  }
+  function caveFlank(p) {
+    p(rock,0x4d414f,0,.88,0,1.72,1.86,1.31,.35);
+    p(rock,0x776778,-.38,2.21,-.12,1.15,.92,.83,.26);
+    p(rock,0xaf8c77,-.45,2.66,-.18,.90,.15,.73,.20);
+    p(rock,0x352f47,.65,.54,.40,.74,1.0,.68,.57);
+  }
+  if (canyon) {
+    for (const passage of passages) {
+      const anchor = passage.arrival;
+      const flank = Math.atan2(passage.z-anchor.z, passage.x-anchor.x) + Math.PI/2;
+      const identity = passage.to === 'prism-depths' ? ['crystal-flank', crystalShoulder]
+        : passage.to === 'sun-grassland' ? ['meadow-fringe', meadowFringe]
+        : passage.to === 'cave' ? ['cave-flank', caveFlank] : ['stratified-wall', layeredWall];
+      place(identity[0],anchor,2.15,4.5,flank,identity[1]);
+      place('stratified-wall',anchor,2.55,5.7,flank+Math.PI,layeredWall);
+    }
+    for (const [i, landmark] of landmarks.entries()) {
+      place('stratified-wall',landmark,2.55,6.4,-1.85-i*.21,layeredWall);
+    }
+  }
+
   const stops=[r.spawn,...landmarks,...passages];
   stops.forEach((stop,i) => {
     const phase=-2.36 + .41*(i%3), which=i%3;
@@ -158,6 +205,15 @@ export function createConnectedMapScenery(scene, world) {
     const length=Math.sqrt(sq);
     if(length<6) continue;
     const count=Math.floor(length/5);
+    if (canyon && length >= 9) {
+      for (const side of [-1,1]) for (let offset=2.9; offset<length-2; offset+=3.4) {
+        const t=offset/length, width=half+1.12;
+        const x=a.x+t*dx-side*dz/length*width, z=a.z+t*dz+side*dx/length*width;
+        if (!clear(x,z,.55) || shoulders.some(rock=>Math.hypot(x-rock.x,z-rock.z)<1.9)) continue;
+        const surface=world.sampleSurface(x,z);
+        if (surface) shoulders.push({x,z,y:surface.height,angle:Math.atan2(dz,dx),side});
+      }
+    }
     for(let j=0;j<count;j++) {
       const t=(j+.5)/count, sign=j%2===0?1:-1, side=half+.89;
       const x=a.x+t*dx-sign*dz/length*side, z=a.z+t*dz+sign*dx/length*side;
@@ -178,6 +234,20 @@ export function createConnectedMapScenery(scene, world) {
     mesh.instanceMatrix.needsUpdate=true;
     mesh.computeBoundingSphere();
     scene.add(mesh);
+  }
+  if (shoulders.length) {
+    const curb = new THREE.InstancedMesh(rock.clone(), new THREE.MeshStandardMaterial({roughness:.92}), shoulders.length);
+    curb.name='echo-canyon-path-shoulders';
+    shoulders.forEach(({x,z,y,angle,side},i) => {
+      const height = i%3 === 0 ? .43 : .24;
+      matrix.position.set(x,y + height*.31,z);
+      matrix.rotation.set(0,-angle + side*.21,0);
+      matrix.scale.set(i%3 === 0 ? 1.06 : .76,height,.51);
+      matrix.updateMatrix(); curb.setMatrixAt(i,matrix.matrix);
+      curb.setColorAt(i,tint.setHex(i%3 === 0 ? 0xb27752 : 0x9a5c3d));
+    });
+    curb.instanceMatrix.needsUpdate=true; curb.computeBoundingSphere();
+    curb.receiveShadow=true; scene.add(curb);
   }
   for(const shape of [rock,beam,tube,gem]) shape.dispose();
   return {occluders, update(time,reducedMotion) {

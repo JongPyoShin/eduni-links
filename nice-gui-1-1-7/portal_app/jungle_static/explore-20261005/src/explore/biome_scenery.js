@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const BIOMES = ['sun-grassland','shell-coast','mist-snowfield'];
+const LANDMARK_REGIONS = ['river-meadow','camp','waterfall','cave','giant-tree','sky-ridge','prism-depths',...BIOMES];
 const angleStep = Math.PI * (3 - Math.sqrt(5));
 
 export function createBiomeScenery(scene, world) {
   const region = world.region, biome = region.id, occluders = [];
-  if (!BIOMES.includes(biome)) return {occluders,update() {}};
+  if (!LANDMARK_REGIONS.includes(biome)) return {occluders,update() {}};
   const wood = 0x866346, straw = 0xdbb65e, leaf = 0x719854, pine = 0x416768;
   const snow = 0xf2faf8, ice = 0x8cbec9, coral = 0xe99278, shell = 0xf6dcc0;
   const box = new THREE.BoxGeometry(1,1,1), post = new THREE.CylinderGeometry(.42,.50,1,7);
@@ -36,7 +37,7 @@ export function createBiomeScenery(scene, world) {
     });
   }
 
-  function addFeature(name,anchor,radius,reach,angle,draw,tall=true) {
+  function addFeature(name,anchor,radius,reach,angle,draw,tall=true,scale=1) {
     for (const extra of [0,2.5,5.0]) for (const step of [0,1,-1,2,-2,3,-3,4]) {
       const h=angle+step*Math.PI/4;
       const x=anchor.x+Math.cos(h)*(reach+extra), z=anchor.z+Math.sin(h)*(reach+extra);
@@ -60,7 +61,7 @@ export function createBiomeScenery(scene, world) {
       const mesh=new THREE.Mesh(mergeGeometries(pieces),material);
       pieces.forEach(g=>g.dispose());
       mesh.name=biome+'-'+name;
-      mesh.position.set(x,point.height,z); mesh.rotation.y=h+.42;
+      mesh.position.set(x,point.height,z); mesh.rotation.y=h+.42; mesh.scale.setScalar(scale);
       mesh.castShadow=tall; mesh.receiveShadow=true; scene.add(mesh);
       if(tall) occluders.push(mesh);
       placed.push({x,z,radius});
@@ -143,11 +144,75 @@ export function createBiomeScenery(scene, world) {
     p(facet,ice,.76,1.23,.03,.46,.19,.39);
     p(box,snow,.76,.83,.265,.29,.19,.05);
   }
+  function riverTerrace(p) {
+    p(facet,0x665746,0,.38,0,2.13,.86,1.33,0,.15);
+    p(facet,0xa78354,-.05,.78,.05,1.96,.29,1.18,0,.15);
+    p(facet,0x769553,-.21,1.03,-.12,1.59,.27,1.04,0,.15);
+    for (const [i,x] of [-.85,-.51,.20,.73,1.05].entries())
+      p(cone,i%2 ? 0xc0ac62 : 0x699253,x,.41,.88,.14,.72+i*.085,.16,-.15,.2);
+  }
+  function campShelter(p) {
+    p(box,0xc3a86f,0,.14,0,2.82,.21,1.87);
+    for (const direction of [-1,1]) {
+      p(box,0xd8a85b,.67*direction,1.33,0,1.64,.13,2.51,0,0,.78*direction);
+      p(post,wood,1.11*direction,.79,-.91,.11,1.53,.11);
+      p(post,wood,1.11*direction,.79,.91,.11,1.53,.11);
+    }
+    p(box,0x72533f,-.59,.37,.64,.55,.47,.57);
+    p(box,0xb58c5a,.53,.41,.74,.63,.55,.60);
+  }
+  function basaltFall(p) {
+    for (const [x,z,h] of [[-1,.16,1.2],[-.35,-.27,2.65],[.42,.11,2.18],[1.12,.25,1.43]]) {
+      p(facet,0x4c6463,x,h*.47,z,.66,h,.80,.06,x);
+      p(facet,0x90aea2,x,h*.93,z,.43,.16,.57,.06,x);
+      p(box,0xcadfce,x+.13,h*.49,z+.56,.14,h*.81,.08,-.08);
+    }
+  }
+  function caveFin(p) {
+    p(facet,0x494762,0,.36,0,1.81,.76,1.34);
+    for (const [x,z,h] of [[-.93,-.12,1.42],[-.43,.20,2.16],[.23,-.35,2.51],[.87,.30,1.19]]) {
+      p(cone,0x696488,x,.58*h,z,.59,h,.53,.06,x);
+      p(cone,0x9ba7c1,x+.12,.27*h,z+.36,.27,.48*h,.29,-.24,x);
+    }
+  }
+  function ancientRoots(p) {
+    p(post,0x6f4c36,0,1.12,0,.92,2.24,.84,.09);
+    p(facet,0xd2ac76,0,2.14,0,.86,.14,.75,.09);
+    p(post,0x93704d,-.81,.55,.16,.45,1.87,.42,-1.12);
+    p(post,0x6d4d37,.83,.52,.22,.48,2.01,.48,1.15);
+    p(bough,0x8f9e57,-.74,.81,.31,.71,.19,.42);
+    p(bough,0xaabe68,.51,.84,.16,.58,.18,.39);
+  }
+  function ridgeCrest(p) {
+    for (const [x,z,h] of [[-.94,.12,1.77],[-.31,-.11,2.67],[.52,.22,2.24],[1.06,.40,1.18]]) {
+      p(cone,0x657b85,x,h*.5,z,.76,h,.74,.34,x);
+      p(cone,0xe0edf0,x-.29,h*.81,z,.38,h*.39,.44,.34,x);
+    }
+  }
+  function prismCluster(p) {
+    p(facet,0x343a61,0,.29,0,1.61,.69,1.25);
+    for (const [x,z,h] of [[-.8,.17,1.10],[0,-.18,2.88],[.79,.16,1.73]]) {
+      p(facet,0x6269aa,x,h*.41,z,.51,h*.86,.48,.12*x,.37);
+      p(cone,0x9cf5e2,x,h*.87,z,.51,h*.33,.49,.12*x,.37);
+    }
+  }
+  const framing = {
+    'river-meadow':['reed-bank',riverTerrace,2.25], camp:['canvas-shelter',campShelter,1.90],
+    waterfall:['basalt-water-shelf',basaltFall,2.04], cave:['stalagmite-bank',caveFin,1.95],
+    'giant-tree':['exposed-roots',ancientRoots,2.10], 'sky-ridge':['ridge-spires',ridgeCrest,1.98],
+    'prism-depths':['crystal-wall',prismCluster,1.86], 'sun-grassland':['acacia-edge',umbrella,2.24],
+    'shell-coast':['shell-bank',beachShells,1.87], 'mist-snowfield':['snow-cornice',serac,1.96],
+  };
+  const [feature,draw,radius] = framing[biome];
+  addFeature(feature,region.spawn,radius,5.5,.68,draw);
+  addFeature(feature,region.spawn,radius*.65,4.15,-.48,draw,false,.65);
+  addFeature(feature,landmarks.at(1) || region.spawn,radius,5.8,-1.1,draw);
+
   const features=biome==='sun-grassland'
     ? [['umbrella-acacia',2.24,umbrella],['woven-nest',1.52,grassNest],['wind-vane',1.45,vane]]
     : biome==='shell-coast' ? [['scallop-bank',1.87,beachShells],['driftwood-wrack',1.46,drift],['tide-watch',1.33,coastPost]]
     : [['layered-ice-fall',1.96,serac],['snow-firs',1.65,fir],['snow-gauge',1.18,snowGauge]];
-  const stops=[region.spawn,...landmarks,...passages];
+  const stops=BIOMES.includes(biome) ? [...landmarks,...passages] : [];
   for(const [i,anchor] of stops.entries()) {
     for(const [j,k] of [[0,i%3],[1,(i+1)%3]]) {
       const [name,rad,draw]=features[k];

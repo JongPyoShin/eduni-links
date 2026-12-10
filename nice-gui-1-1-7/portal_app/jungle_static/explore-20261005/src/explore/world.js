@@ -32,7 +32,7 @@ const SURFACE_COLORS = {
   cave: { grass:[.29,.27,.39], dirt:[.43,.36,.34], water:[.24,.39,.51], secret:[.22,.37,.42] },
   'giant-tree': { grass:[.26,.36,.14], dirt:[.45,.31,.17], water:[.15,.42,.52], secret:[.45,.39,.24] },
   'sky-ridge': { grass:[.39,.53,.62], dirt:[.49,.45,.36], water:[.34,.53,.65] },
-  'echo-canyon': { grass:[.60,.38,.26], dirt:[.77,.53,.33] },
+  'echo-canyon': { grass:[.46,.28,.195], dirt:[.69,.46,.29] },
   'prism-depths': { grass:[.25,.34,.49], dirt:[.36,.49,.61], secret:[.35,.65,.69] },
   'sun-grassland': { grass:[.48,.51,.24], dirt:[.62,.45,.23] },
   'shell-coast': { grass:[.73,.65,.43], dirt:[.66,.52,.34], water:[.18,.51,.60] },
@@ -124,7 +124,15 @@ export function createWorld(region) {
         [x0 + cellSize, cellHeight(row, column, row + 1, column + 1), z0 + cellSize],
         [x0, cellHeight(row, column, row + 1, column), z0 + cellSize],
       ];
-      const color = colorForSurface(cells[cell].onSecretRoute ? 'secret' : cells[cell].surface, cell, region.props);
+      const surface = cells[cell].onSecretRoute ? 'secret' : cells[cell].surface;
+      const color = colorForSurface(surface, cell, region.props);
+      if (surface === 'grass' || surface === 'dirt') {
+        const wave = Math.sin(x0 * .25 + Math.sin(z0 * .19)) * Math.cos(z0 * .29);
+        const tone = wave * (surface === 'dirt' ? .026 : .058);
+        color[0] += tone;
+        color[1] += tone * .78;
+        color[2] += tone * .61;
+      }
       for (let i = 0; i < 4; i += 1) {
         positions.set(points[i], (base + i) * 3);
         colors.set(color, (base + i) * 3);

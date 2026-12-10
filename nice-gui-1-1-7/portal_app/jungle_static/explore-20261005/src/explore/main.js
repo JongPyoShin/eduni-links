@@ -30,7 +30,7 @@ import { deriveFieldStory, FIELD_STORY_TITLE, FIELD_STORY_PURPOSE } from './fiel
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
-  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=mew-battle-first-1';
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=prism-battle-first-1';
 import { captureRadius, livePokemonTarget } from './pokemon_roaming.js?v=jungle-expedition-20261205';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry, pokemonDexEvolutionCards } from './pokemon_dex.js?v=dex-wooper-1';
 import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205';
@@ -648,8 +648,7 @@ function boot() {
       : !isMew && MAP.id !== mission.mapId ? {label:prismStep === 'open' ? '심층 출구 따라가기' : '빛 단서 찾아가기', action:{type:'PRISM_CLUE_GUIDE'},primary:true}
       : status === 'ready' ? {label:isMew ? '별씨 오솔길 따라가기' : '빛의 성소 찾아가기', action:{type:'SPECIAL_MISSION_SUMMON'}, primary:true}
         : {label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true};
-    const captureGuide = isMew ? '배틀에서 이긴 뒤 하이퍼볼을 골라 던져요.'
-      : '볼을 고르고 배틀에서 이기면 포획을 시도해요.';
+    const captureGuide = '배틀에서 이긴 뒤 볼을 골라 던져요.';
     return { layout:'mission-detail', title:mission.title, kicker:`${mission.name} · ${mapTitle}`, image:pokemonDexEntry(mission.speciesId).portrait,
       body:!isMew && (lockedRoute || (status === 'ready' && MAP.id !== mission.mapId)) ? prismHint : directions[status],
       guide:mission.hint + '\n\n' + `준비할 볼 · ${balls}\n${captureGuide} 볼을 던져도 놓칠 수 있어요.`,

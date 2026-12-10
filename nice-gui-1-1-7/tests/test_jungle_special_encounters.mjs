@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, specialTarget, specialStatus } from '../portal_app/jungle_static/explore-20261005/src/explore/special_encounters.js';
 import { WILD_ENCOUNTER_POOLS, castFieldBall, encounterSlot, resolveFieldAnswer, settleBattleCapture,
   startFieldEncounter } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
-import { startPokemonBattle, playPokemonBattleTurn } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_battle.js';
+import { finishPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, startPokemonBattle } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_battle.js';
 import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
 import { createWorld } from '../portal_app/jungle_static/explore-20261005/src/explore/world.js';
 import { canEnterMap, PRISM_CANYON_IDS, prismClueStep, prismRouteHint } from '../portal_app/jungle_static/explore-20261005/src/explore/map_passages.js';
@@ -130,21 +130,38 @@ test('a special encounter can only be captured after winning a battle with a sui
   for (const [mission, partner] of SPECIAL_ENCOUNTERS.map((item, index) => [item, ['68', '430'][index]])) {
     const target = specialTarget(mission, MAPS[mission.mapId]);
     const initial = { caught: { [partner]: { count: 1 } }, seen: {}, cooldowns: {}, roles: {},
-      balls: { 몬스터볼: 3, 하이퍼볼: 2 }, items: {} };
-    const offered = startFieldEncounter(initial, target, null, 100);
-    assert.equal(castFieldBall(offered, '몬스터볼'), null);
-    const ballAfterWin = mission.speciesId === '151';
-    const chosenBall = ballAfterWin ? '하이퍼볼' : undefined;
-    const ready = ballAfterWin ? offered : castFieldBall(offered, '하이퍼볼');
+      balls: { 몬스터볼: 3, 하이퍼볼: 2, 동굴볼: 2 }, items: {} };
+    const ready = startFieldEncounter(initial, target, null, 100);
+    assert.equal(castFieldBall(ready, '하이퍼볼'), null);
+    const chosenBall = mission.speciesId === '1024' ? '동굴볼' : '하이퍼볼';
+    const unpaid = { ...ready, active: { ...ready.active, status: 'choose', battleFirst: false } };
+    assert.deepEqual(startFieldEncounter(unpaid, target, null, 100), ready);
     assert.equal(ready.active.status, 'battle-ready');
     assert.deepEqual(ready.active.questionIds, []);
     assert.equal(resolveFieldAnswer(ready, 'yes', {id:'q', answerId:'yes', choices:[{id:'yes'}]}, 110), null);
     assert.equal(settleBattleCapture(ready, 110, () => 0), null);
-    const won = playPokemonBattleTurn(startPokemonBattle(ready, partner), 'charged');
+    const battle = startPokemonBattle(ready, partner);
+    let lost = battle;
+    while (lost.active.status === 'battle') lost = playPokemonBattleTurn(lost, 'defend');
+    for (const stopped of [lost, retreatPokemonBattle(battle)]) {
+      const finished = finishPokemonBattle(stopped, 120);
+      assert.deepEqual(finished.balls, initial.balls);
+      assert.deepEqual(finished.items, initial.items);
+      assert.deepEqual(finished.caught, initial.caught);
+    }
+    const won = playPokemonBattleTurn(battle, 'charged');
     assert.equal(won.active.status, 'won');
-    const success = settleBattleCapture(won, 120, () => 0, chosenBall);
+    assert.deepEqual(won.balls, initial.balls);
+    assert.equal(settleBattleCapture(won, 120, assert.fail, '몬스터볼'), null);
+    const success = settleBattleCapture(JSON.parse(JSON.stringify(won)), 120, () => 0, chosenBall);
     assert.equal(success.save.caught[mission.speciesId].count, 1);
-    assert.equal(success.save.balls.하이퍼볼, 1);
+    assert.equal(success.save.balls[chosenBall], 1);
+    assert.equal(settleBattleCapture(success.save, 121, assert.fail, chosenBall), null);
+    const legacy = { ...won, balls: success.save.balls, active: { ...won.active, battleFirst: false, ball: chosenBall } };
+    assert.deepEqual(startFieldEncounter(legacy, target, null, 120), legacy);
+    const migrated = settleBattleCapture(legacy, 120, () => 0).save;
+    assert.equal(migrated.caught[mission.speciesId].count, 1);
+    assert.equal(migrated.balls[chosenBall], 1);
     assert.equal(startFieldEncounter(success.save, target, null, 24 * 60 * 60 * 1000 + 121), null);
     const escape = settleBattleCapture(won, 120, () => .999, chosenBall);
     assert.equal(escape.caught, false);

@@ -92,8 +92,6 @@ test('a new Mew encounter saves the ball for victory and keeps already-paid Mew 
   const legacyCapture = settleBattleCapture(resumed, 3000, () => 0).save;
   assert.equal(legacyCapture.caught['151'].count, 1);
   assert.equal(legacyCapture.balls.하이퍼볼, 1);
-  assert.equal(startFieldEncounter(save, { ...target, id:'special:1024', speciesId:'1024' }, null, 1000).active.status,
-    'choose');
 });
 
 test('all Dex partners require an owned record, including evolved forms with zero count', () => {

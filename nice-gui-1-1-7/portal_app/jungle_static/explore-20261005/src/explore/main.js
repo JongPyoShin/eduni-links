@@ -9,7 +9,7 @@ import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
 import { MAPS, getMap } from './region.js?v=prism-clues-1';
 import { createWorld } from './world.js?v=mission-walk-1';
-import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202-mission-1';
+import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=bridge-practice-1';
 import { movePlayer } from './movement.js';
 import { planMissionWalk } from './mission_navigation.js';
 import { createInput } from './input.js?v=field-story-20261202';
@@ -527,6 +527,7 @@ function boot() {
       : bridge?.q.active ? '강가의 다리 고치기' : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
   }
   function missionWalkGoal() {
+    if (bridge?.q.active && !bridge.q.complete) return { ...BRIDGE_SITE, reach:1.4, name:'강가 다리 수리 현장' };
     const next = localStoryObjective();
     const exit = guideExit(next) || REGION.passages?.find(passage => passage.to === next?.mapId &&
       !passage.requiresDiscovery && !passage.requiresPrism);
@@ -961,7 +962,7 @@ function boot() {
     return null;
   }
   function activePanelView() {
-    if (bridge?.q.mode) return bridge.view(learningSave.difficulty === 'easy');
+    if (bridge?.q.mode) return bridge.view();
     if (storyOpen) {
       const next = localStoryObjective();
       const kicker = `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`;
@@ -1198,7 +1199,7 @@ function boot() {
     }
     const view = activePanelView();
     if (bridge && storyOpen && view) {
-      const action = {label:'다리 수리 미션 보기',action:{type:'BRIDGE_RADIO'}};
+      const action = {label:'강가 다리 안내',action:{type:'BRIDGE_RADIO'}};
       if (bridge.q.active) {
         view.actions.forEach(item => { item.primary = false; });
         view.actions.unshift({...action, primary:true});
@@ -1248,6 +1249,7 @@ function boot() {
     slots.hidden = bridge?.q.mode !== 'build';
     if (!slots.hidden) {
       const plan = bridge.q.plan;
+      slots.toggleAttribute('data-joint-error', bridge.q.jointError);
       if (plan === null) delete slots.dataset.joint;
       else slots.dataset.joint = plan === 0 ? '🌊' : '🪨';
       slots.setAttribute('aria-label', plan === null ? '강 위의 네 칸' : `2번과 3번 사이에 ${plan === 0 ? '급류' : '받침돌'}가 있는 네 칸`);
@@ -1343,7 +1345,7 @@ function boot() {
     if (canExplore) notifiedPokemon = wild?.id || null;
     interact.classList.toggle('map-passage-action', nearby?.kind === 'passage');
     setText(interact, nearby?.kind === 'passage' ? `${nearby.name} 이동`
-      : nearby?.kind === 'bridge' ? '다리 고치기' : nearby?.kind === 'pokemon' ? '포켓몬 만나기' : nearby ? '발견 관찰' : '관찰하기');
+      : nearby?.kind === 'bridge' ? '강가 다리 수리' : nearby?.kind === 'pokemon' ? '포켓몬 만나기' : nearby ? '발견 관찰' : '관찰하기');
     syncProgressCount();
     syncLearningCount();
     syncAdventureProgress();
@@ -1393,6 +1395,7 @@ function boot() {
       storyOpen=false;
       const wasComplete=bridge.q.complete;
       bridge.handle(encountered?.kind === 'bridge' ? 'BRIDGE_BUILD' : action.type,action.value);
+      if (action.type === 'BRIDGE_GO') { startMissionWalk(); return; }
       if (!wasComplete && bridge.q.complete) crossingFocus=camera.setFocus({x:0,y:.4,z:-10},1);
       refreshStory();
       pause(); syncHud(); renderPanel(); return;

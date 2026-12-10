@@ -42,3 +42,14 @@ test('visible faces of the scout point in the direction of their shading normals
     }
   }
 });
+
+test('the imported explorer uses a local skin and the three required gameplay clips', () => {
+  const newModel = readFileSync(new URL('./scout-animated.glb',url));
+  assert.equal(newModel.toString('ascii',0,4),'glTF');
+  assert.equal(newModel.readUInt32LE(8),newModel.length);
+  const data = JSON.parse(newModel.toString('utf8',20,20+newModel.readUInt32LE(12)));
+  assert.ok(data.skins[0].joints.length>10);
+  assert.ok(data.images.every(image=>image.bufferView!==undefined));
+  assert.ok(data.nodes.some(node=>node.name==='ThrowHandAnchor'));
+  assert.deepEqual(data.animations.map(clip=>clip.name).sort(),['Idle','Throw','Walk']);
+});

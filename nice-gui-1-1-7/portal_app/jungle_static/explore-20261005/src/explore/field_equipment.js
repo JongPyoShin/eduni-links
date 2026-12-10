@@ -3,9 +3,12 @@ import * as THREE from 'three';
 // Low props leave the centre of the trail clear, including on portrait screens.
 export function addFieldEquipment(scene, world) {
   const { id, spawn } = world.region;
-  const x = spawn.x - 2.5, z = spawn.z + 1.0;
+  const {x,z} = id === 'river-meadow' ? {x:spawn.x-1.6,z:spawn.z+3.5}
+    : {x:spawn.x-2.5,z:spawn.z+1};
   const surface = world.sampleSurface(x, z);
-  if (!surface) return;
+  const footprint = { 'river-meadow':.81, camp:.81, waterfall:.40, cave:.49, 'giant-tree':.72, 'sky-ridge':.14 }[id];
+  if (!surface || !footprint) return;
+  world.addObstacle(x,z,footprint);
   const station = new THREE.Group();
   station.name = 'field-equipment-' + id;
   station.position.set(x, surface.height, z);

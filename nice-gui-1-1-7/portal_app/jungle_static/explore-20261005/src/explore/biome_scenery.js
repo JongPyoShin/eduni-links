@@ -17,7 +17,7 @@ export function createBiomeScenery(scene, world) {
   const material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.77});
   const dummy = new THREE.Object3D(), tint = new THREE.Color();
   const landmarks = Object.values(region.landmarks || {}), passages = region.passages || [];
-  const anchors = [region.spawn,...landmarks,...passages,region.bird,region.bonusEncounterAt,
+  const anchors = [region.spawn,...landmarks,...passages,...passages.map(p=>p.arrival),region.bird,region.bonusEncounterAt,
     ...(region.wildSpots || []),region.specialRoute?.destination].filter(Boolean);
   const segments = [region.trail,...(region.trails || []),...(region.passageTrails || []),region.specialRoute]
     .filter(Boolean).flatMap(path => path.points.slice(1).map((b,i)=> {
@@ -66,6 +66,8 @@ export function createBiomeScenery(scene, world) {
       mesh.position.set(x,point.height,z); mesh.rotation.y=h+.42; mesh.scale.setScalar(scale);
       mesh.castShadow=tall; mesh.receiveShadow=true; scene.add(mesh);
       if(tall) occluders.push(mesh);
+      mesh.geometry.computeBoundingBox();
+      if(mesh.geometry.boundingBox.max.y*scale >= .65) world.addObstacle(x,z,radius*scale*.82);
       placed.push({x,z,radius});
       return;
     }

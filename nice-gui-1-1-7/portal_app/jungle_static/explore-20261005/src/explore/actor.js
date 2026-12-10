@@ -108,15 +108,19 @@ export function createActor() {
     currentAction = name;
   };
   try {
-    new GLTFLoader().load(new URL('../../assets/explorer/scout.glb', import.meta.url).href, gltf => {
+    new GLTFLoader().load(new URL('../../assets/explorer/scout-animated.glb', import.meta.url).href, gltf => {
       if (disposed) { disposeResources(gltf.scene); return; }
       const clips = Object.fromEntries(gltf.animations.map(clip => [clip.name, clip]));
       if (!['Idle', 'Walk', 'Throw'].every(name => clips[name])) {
         disposeResources(gltf.scene); assetStatus = 'fallback'; return;
       }
       model = gltf.scene; model.name = 'scout-glb';
+      const bounds = new THREE.Box3().setFromObject(model, true);
+      const scale = 1.65 / (bounds.max.y-bounds.min.y);
+      model.scale.setScalar(scale);
+      model.position.y = -bounds.min.y*scale;
       model.traverse(part => { if (part.isMesh) part.castShadow = true; });
-      throwHand = model.getObjectByName('ThrowHandAnchor') || model.getObjectByName('HandR');
+      throwHand = model.getObjectByName('ThrowHandAnchor');
       throwDuration = clips.Throw.duration;
       root.add(model); fallback.visible = false;
       mixer = new THREE.AnimationMixer(model);
@@ -165,6 +169,7 @@ export function createActor() {
       throwTime = Math.max(0, throwTime - dt);
       animationState = throwTime > 0 ? 'throw' : speed > .02 ? 'walk' : 'idle';
       playAction(animationState === 'throw' ? 'Throw' : animationState === 'walk' ? 'Walk' : 'Idle');
+      if (animationState === 'walk') actions.Walk?.setEffectiveTimeScale(THREE.MathUtils.clamp(speed / 3.2,.68,1.25));
       mixer?.update(dt);
       if (assetStatus !== 'ready') {
         const gait = speed > .02 ? Math.sin(phase) * .55 : 0;

@@ -49,7 +49,7 @@ test('the scout is the only playable entry while encounter and dex data stay ava
   const chooser = readFileSync(new URL('../portal_app/jungle_static/explore-20261005/explore-app/choose.html', import.meta.url), 'utf8');
   const game = readFileSync(new URL('../portal_app/jungle_static/explore-20261005/explore-app/index.html', import.meta.url), 'utf8');
   assert.match(chooser, /id="explorer-choice"[^>]+href="\.\/index\.html\?v=jungle-scout-20261202"/);
-  assert.match(chooser, /\.\.\/assets\/explorer\/scout-portrait\.png/);
+  assert.match(chooser, /\.\.\/assets\/explorer\/scout-animated-portrait\.png/);
   assert.doesNotMatch(chooser, /pokemonPreview=|earned-characters|character-search/);
   assert.doesNotMatch(game, /id="avatar-select"|id="evolution-button"/);
 });

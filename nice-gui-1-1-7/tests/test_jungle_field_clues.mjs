@@ -51,7 +51,7 @@ test('bridge plans reject a fitting but misplaced joint and preserve an existing
   const original = JSON.stringify({version:1, pieces:[{start:0,length:2},{start:2,length:2}]});
   const storage = { getItem: () => original, setItem: () => assert.fail('draft wrote to storage') };
   let opened = 0;
-  const quest = createBridgeQuest(storage, { openRiverBridge: () => opened++ }, { finish() {} }, () => {});
+  const quest = createBridgeQuest(storage, { openRiverBridge: () => opened++ }, { finish() {} }, () => {}, () => true);
   const place = (start, length) => { quest.handle('BRIDGE_PICK',length); quest.handle('BRIDGE_PLACE',start); };
   quest.handle('BRIDGE_RADIO'); quest.handle('BRIDGE_PLAN',0);
   place(0,2); place(2,2);

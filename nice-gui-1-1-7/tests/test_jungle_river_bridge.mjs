@@ -4,12 +4,12 @@ import { BRIDGE_KEY, createBridgeQuest, filled, placeLog, readBridge } from '../
 import { MAPS, REGION } from '../portal_app/jungle_static/explore-20261005/src/explore/region.js';
 import { createWorld } from '../portal_app/jungle_static/explore-20261005/src/explore/world.js';
 
-function makeQuest(store = new Map()) {
+function makeQuest(store = new Map(), atSite = () => true) {
   const storage = { getItem:key=>store.get(key), setItem:(k,v)=>store.set(k,v) };
   const animations=[];
   const world=createWorld(REGION);
   const model={finish:(pieces,animate)=>animations.push(animate)};
-  return { quest:createBridgeQuest(storage,world,model,()=>{}), animations, world, store };
+  return { quest:createBridgeQuest(storage,world,model,()=>{},atSite), animations, world, store };
 }
 test('repair is reversible until complete, and rejects overlap and an overhanging log', () => {
   const {quest,store}=makeQuest();
@@ -61,4 +61,43 @@ test('unbuilt water blocks movement, repaired shortcut joins both banks, other m
   assert.equal(world.canStand(2,-10,.25),false);
   const other=createWorld(MAPS.waterfall.region); other.openRiverBridge();
   assert.equal(other.canStand(0,-11,.25),false);
+});
+
+test('bridge guide away from the site opens no practice or repair, including stale actions', () => {
+  let atSite = false;
+  const {quest,store} = makeQuest(new Map(), () => atSite);
+  quest.handle('BRIDGE_RADIO');
+  assert.deepEqual(quest.view().actions.map(item=>item.action.type), ['BRIDGE_GO','CLOSE']);
+  quest.handle('BRIDGE_PLAN',0);
+  quest.handle('BRIDGE_BUILD');
+  assert.equal(quest.q.mode,'radio');
+  quest.handle('BRIDGE_GO');
+  assert.equal(quest.q.mode,null);
+  atSite = true;
+  quest.handle('BRIDGE_RADIO');
+  assert.ok(quest.view().actions.some(item=>item.action.type==='BRIDGE_PLAN'));
+  quest.handle('BRIDGE_PLAN',0);
+  assert.equal(quest.q.mode,'build');
+  quest.handle('CLOSE');
+  quest.handle('BRIDGE_BUILD');
+  quest.handle('BRIDGE_PICK',3);
+  atSite = false;
+  quest.handle('BRIDGE_PLACE',0);
+  assert.equal(quest.q.pieces.length,0);
+  assert.equal(store.has(BRIDGE_KEY),false);
+});
+
+test('placed solid scenery stops the shared movement and swept path checks', () => {
+  const world = createWorld(REGION);
+  const {x,z} = REGION.spawn;
+  const obstacle = { x:x-1.6, z:z+3.5 };
+  const before = world.canStand(obstacle.x,obstacle.z,.25);
+  assert.equal(before,true);
+  world.addObstacle(obstacle.x,obstacle.z,.81);
+  assert.equal(world.canStand(obstacle.x,obstacle.z,.25),false);
+  assert.equal(world.clearSegment({x,z},obstacle,.25),false);
+  assert.equal(world.clearSegment({x,z},{ x:-16,z:9 },.25),true);
+  const moved = world.resolveMove({x,z},{x:obstacle.x-x,z:obstacle.z-z},.25);
+  assert.ok(Math.hypot(moved.position.x-obstacle.x,moved.position.z-obstacle.z)>=1.06);
+  assert.equal(createWorld(REGION).canStand(obstacle.x,obstacle.z,.25),true);
 });

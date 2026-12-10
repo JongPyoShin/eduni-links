@@ -22,7 +22,7 @@ export function createConnectedMapScenery(scene, world) {
   const shoulders = [];
   const landmarks = Object.values(r.landmarks);
   const passages = r.passages || [];
-  const anchors = [r.spawn,...landmarks,...passages,r.bird,r.bonusEncounterAt,r.specialRoute?.destination,...(r.wildSpots || [])].filter(Boolean);
+  const anchors = [r.spawn,...landmarks,...passages,...passages.map(p=>p.arrival),r.bird,r.bonusEncounterAt,r.specialRoute?.destination,...(r.wildSpots || [])].filter(Boolean);
   const trails = [r.trail,...r.trails,...(r.passageTrails || []),r.specialRoute].filter(Boolean);
   const segments = trails.flatMap(trail => trail.points.slice(1).map((b,i) => {
     const a=trail.points[i], dx=b.x-a.x, dz=b.z-a.z;
@@ -72,6 +72,7 @@ export function createConnectedMapScenery(scene, world) {
         mesh.castShadow=true;
         mesh.receiveShadow=true;
         scene.add(mesh);
+        world.addObstacle(x,z,radius*.82);
         occupied.push({x,z,radius});
         occluders.push(mesh);
         return mesh;

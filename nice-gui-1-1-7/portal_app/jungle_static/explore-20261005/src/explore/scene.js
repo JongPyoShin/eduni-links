@@ -1,7 +1,7 @@
-import { addFieldEquipment } from './field_equipment.js';
+import { addFieldEquipment } from './field_equipment.js?v=expedition-field-1';
 import * as THREE from 'three';
 import { createRiverBridge } from './river_bridge_scene.js?v=river-bridge-20261202';
-import { createActor } from './actor.js?v=field-battle-1';
+import { createActor } from './actor.js?v=expedition-field-1';
 import { createPokemonPreview } from './pokemon_preview.js?v=field-battle-spacing-1';
 import { createPokemonPatrol } from './pokemon_roaming.js?v=jungle-squirtle-20261204';
 import { createEnvironmentAssets } from './environment_assets.js';
@@ -10,8 +10,8 @@ import { POKEMON_BALLS } from './pokemon_balls.js';
 import { createFieldBattle } from './field_battle.js?v=mega-evolution-1';
 import { createCaveSecretRoute } from './cave_hidden_route.js';
 import { createGiantTreeSecretRoute } from './giant_tree_hidden_route.js';
-import { createConnectedMapScenery } from './connected_map_scenery.js?v=expedition-verges-1';
-import { createBiomeScenery } from './biome_scenery.js?v=expedition-verges-1';
+import { createConnectedMapScenery } from './connected_map_scenery.js?v=expedition-field-1';
+import { createBiomeScenery } from './biome_scenery.js?v=expedition-field-1';
 
 export function createForestCanopy(scene, world, trees, registerTreeParts) {
   if (!trees.length) return [];

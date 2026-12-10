@@ -45,14 +45,15 @@ const BLUEPRINTS = [
   { title: '받침돌 위 이음새', rule: '통나무 두 개로 네 칸을 덮어요. 이번에는 🪨 받침돌 위에서 두 통나무의 끝이 꼭 만나야 해요.', middleJoint: true },
 ];
 
-export function bridgePanel(mode, pieces, selected, message, plan = null) {
+export function bridgePanel(mode, pieces, selected, message, plan = null, atSite = false) {
   const action = (label, type, value) => ({ label, action: { type, value } });
   if (mode === 'radio') return { icon: '📋', title: '강가에서 다리 수리',
-    body: '강가의 끊어진 숲길에 도착하면 다리를 고칠 수 있어요. 설계 연습은 어디서든 할 수 있어요.',
-    actions: [action('수리 현장으로 가기', 'BRIDGE_GO'), action('설계 연습 시작', 'BRIDGE_PLAN', 0), action('나중에 하기', 'CLOSE')] };
+    body: '강가의 금색 고리까지 가요. 도착한 뒤 수리할 수 있어요.',
+    actions: [action('수리 현장으로 가기', 'BRIDGE_GO'),
+      ...(atSite ? [action('설계 연습 시작', 'BRIDGE_PLAN', 0)] : []), action('나중에 하기', 'CLOSE')] };
   if (mode === 'finished') return { icon: '🐿️', kicker: '강가 미션 완료', title: '강가 숲길이 열렸어!',
     body: '네 통나무 다리가 여기에 있어. 강 건너 작은 섬으로 걸어가 봐!',
-    actions: [action('설계 연습 시작', 'BRIDGE_PLAN', 0), action('탐험으로', 'CLOSE')] };
+    actions: [...(atSite ? [action('설계 연습 시작', 'BRIDGE_PLAN', 0)] : []), action('탐험으로', 'CLOSE')] };
   if (mode === 'approved') return { icon: '🦫', kicker: '설계 연습', title: '설계 연습 성공!',
     body: BLUEPRINTS[plan].middleJoint ? '두 통나무의 끝이 받침돌 위에서 만났어. 두 가지 설계를 모두 해냈어!' : '통나무 하나가 가운데 급류를 통째로 덮었어. 이번에는 가운데에 받침돌이 생기면 어떨까?',
     actions: [...(plan === 0 ? [action('받침돌 연습', 'BRIDGE_PLAN', 1)] : []), action('탐험으로', 'CLOSE')] };
@@ -68,7 +69,7 @@ export function bridgePanel(mode, pieces, selected, message, plan = null) {
       ...(slots || pieces.length ? [action('되돌리기', 'BRIDGE_UNDO')] : []), action(plan === null ? '잠시 쉬기' : '연습 끝내기', 'CLOSE')] };
 }
 
-export function createBridgeQuest(storage, world, model, announce) {
+export function createBridgeQuest(storage, world, model, announce, atSite) {
   if (!model) return null;
   const q = { active: false, complete: false, mode: null, selected: null, pieces: [], message: '', plan: null, draft: [], jointError: false };
   const currentPieces = () => q.plan === null ? q.pieces : q.draft;
@@ -82,12 +83,13 @@ export function createBridgeQuest(storage, world, model, announce) {
   }
   sync();
   function handle(type, value) {
+    if (!atSite() && ['BRIDGE_PLAN','BRIDGE_BUILD','BRIDGE_PICK','BRIDGE_PLACE','BRIDGE_UNDO'].includes(type)) return;
     q.jointError=false;
     if (type === 'BRIDGE_PLAN' && ['radio','finished','approved'].includes(q.mode) && (value === 0 || value === 1)) {
       q.plan=value; q.draft=[]; q.mode='build'; q.selected=null; q.message=''; return;
     }
     if (type === 'BRIDGE_RADIO') { q.mode=q.complete ? 'finished' : 'radio'; return; }
-    if (type === 'BRIDGE_BUILD') { q.active=true; q.plan=null; q.selected=null; q.mode='build'; q.message=''; return; }
+    if (type === 'BRIDGE_BUILD' && !q.complete) { q.active=true; q.plan=null; q.selected=null; q.mode='build'; q.message=''; return; }
     if (type === 'CLOSE' || type === 'BRIDGE_GO') {
       if (q.plan === null) q.active=type === 'BRIDGE_GO';
       if (type === 'BRIDGE_GO') { q.active=true; announce('금색 고리가 있는 강가에서 다리를 고쳐 줘!'); }
@@ -124,5 +126,5 @@ export function createBridgeQuest(storage, world, model, announce) {
       }
     }
   }
-  return { q, sync, handle, currentPieces, view: () => bridgePanel(q.mode,currentPieces(),q.selected,q.message,q.plan) };
+  return { q, sync, handle, currentPieces, view: () => bridgePanel(q.mode,currentPieces(),q.selected,q.message,q.plan,atSite()) };
 }

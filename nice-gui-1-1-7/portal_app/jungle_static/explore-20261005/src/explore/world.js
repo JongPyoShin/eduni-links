@@ -62,6 +62,7 @@ function colorForSurface(surface, seed, props = 'river-meadow') {
 }
 
 export function createWorld(region) {
+  const obstacles = [...(region.obstacles || [])];
   const river = region.id === 'river-meadow';
   let bridgeComplete = false;
   let waterfallBridgeOpen = false;
@@ -203,7 +204,7 @@ export function createWorld(region) {
     if (!center || !center.walkable) return false;
     if (gate && !discoveryGateOpen && Math.hypot(x-gate.x,z-gate.z) < 1.3+radius) return false;
     if (mewGrove && !mewGroveOpen && Math.hypot(x-mewGrove.x,z-mewGrove.z) < 3.2+radius) return false;
-    for (const obstacle of region.obstacles || []) {
+    for (const obstacle of obstacles) {
       if ((x - obstacle.x) ** 2 + (z - obstacle.z) ** 2 <= (radius + Math.max(0, obstacle.radius)) ** 2 + 1e-10) return false;
     }
 
@@ -248,7 +249,7 @@ export function createWorld(region) {
       const t = step / steps;
       if (!canStand(from.x + dx * t, from.z + dz * t, radius)) return false;
     }
-    for (const obstacle of region.obstacles || []) {
+    for (const obstacle of obstacles) {
       const combined = radius + Math.max(0, obstacle.radius);
       if (pointSegmentDistanceSq(obstacle.x, obstacle.z, from.x, from.z, to.x, to.z) < combined * combined - 1e-10) return false;
     }
@@ -288,6 +289,7 @@ export function createWorld(region) {
 
   return {
     region,
+    addObstacle(x,z,radius) { obstacles.push({x,z,radius}); },
     openRiverBridge() { bridgeComplete = true; },
     setWaterfallBridge(open) { waterfallBridgeOpen = !!open; },
     setDiscoveryGate(open) { discoveryGateOpen = !!open; },

@@ -1,13 +1,13 @@
 import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=mega-evolution-1';
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, specialStatus, specialTarget } from './special_encounters.js?v=linked-maps-1';
-import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=biomes-1';
+import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=river-camp-1';
 import { mountCareScene } from './care_scene.js?v=pet-play-visible-1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
-import { MAPS, getMap } from './region.js?v=biomes-1';
+import { MAPS, getMap } from './region.js?v=river-camp-1';
 import { createWorld } from './world.js?v=biomes-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202-mission-1';
 import { movePlayer } from './movement.js';
@@ -477,12 +477,17 @@ function boot() {
     const previousCount = story?.count;
     story = deriveFieldStory(progression, learningSave.collected, pokemonSave.roles);
     const next = story.next;
+    const exit = next?.mapId === 'camp' && riverCampExit();
     storyTarget = next?.mapId === MAP.id ? REGION.landmarks[next.target]
       || visiblePokemonTargets().find(target => target.sourceId === next.target)
       || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === next.target) || REGION.bird : null;
+    if (exit) storyTarget = exit;
     setText(storyHeading, `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`);
-    setText(storyGoal, bridge?.q.active ? '강가의 다리 고치기' : next?.goal ?? '하늘 능선 탐험 완료!');
+    setText(storyGoal, bridge?.q.active ? '강가의 다리 고치기' : exit ? '열린 길을 따라 캠프로 가기' : next?.goal ?? '하늘 능선 탐험 완료!');
     if (story.count > previousCount) notify(next ? `미션 완료! 다음은 ${next.goal}` : '하늘 능선까지 탐험했어요!');
+  }
+  function riverCampExit() {
+    return REGION.passages?.find(passage => passage.requiresDiscovery && discoverySave.visitedIds.includes(passage.requiresDiscovery));
   }
   function persistToolJournal(next) {
     const result = saveProgressionJournal(next, storage);
@@ -512,7 +517,7 @@ function boot() {
   function nearestEncounter() {
     return [
       ...(bridge && !bridge.q.complete ? [BRIDGE_SITE] : []),
-      ...(REGION.passages ?? []),
+      ...(REGION.passages ?? []).filter(passage => !passage.requiresDiscovery),
       ...livePokemonTargets().map((target, index) => ({ ...target, kind: 'pokemon', order: index })),
       ...DISCOVERY_MISSIONS.map((mission, index) => {
         const landmark = REGION.landmarks[mission.id];
@@ -827,6 +832,9 @@ function boot() {
     if (storyOpen) {
       const next = story.next;
       const kicker = `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`;
+      if (next?.mapId === 'camp' && riverCampExit()) return { icon: '🧭', title: '열린 길을 따라 캠프로 가기', kicker,
+        body: '발자국 끝에서 캠프로 이어지는 길을 찾았어요. 미니맵의 금색 고리까지 직접 걸어가요.',
+        actions: [{ label: '길 따라가기', action: { type: 'CLOSE' }, primary: true }] };
       if (!next) return { icon: '🏁', title: '하늘 능선 탐험 완료!', kicker,
         body: story.cards.at(-1).report,
         actions: [{ label: '자유 탐험 계속하기', action: { type: 'CLOSE' }, primary: true }] };
@@ -2016,6 +2024,10 @@ function boot() {
           const moved=movePlayer(world,position,stepIntent,camera.basis,1/60,options);
           position=moved.position; groundY=moved.groundY;
           velocity={x:(position.x-before.x)*60,z:(position.z-before.z)*60};
+          const exit = MAP.id === 'river-meadow' && moved.movedDistance > 0 && riverCampExit();
+          if (exit && Math.hypot(position.x-exit.x, position.z-exit.z) <= 1.1) {
+            travelTo(exit.to, { via:true }); return;
+          }
           if(destination && moved.movedDistance<.0001) { destination=null; destinationPointerId=null; presentation.setDestination(null); }
         } else velocity={x:0,z:0};
       }

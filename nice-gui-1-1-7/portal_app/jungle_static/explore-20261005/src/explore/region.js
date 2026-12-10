@@ -1,5 +1,5 @@
 import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=biomes-1';
-import { PASSAGES } from './map_passages.js?v=biomes-1';
+import { PASSAGES } from './map_passages.js?v=river-camp-1';
 
 const TRAIL_POINTS = [
   { x: -8, z: 6 },
@@ -30,7 +30,7 @@ function distanceToSegment(x, z, a, b) {
 
 function createDecorations(region) {
   const items = [];
-  const paths = [region.trail, ...region.trails];
+  const paths = [region.trail, ...region.trails, ...(region.passageTrails ?? [])];
   const trailSegments = paths.flatMap(({ points, width }) => points.slice(1).map((point, index) => ({
     a: points[index], b: point, clearance: (width || 0) / 2,
   })));
@@ -75,6 +75,10 @@ const region = {
   bird: { id: "riverBird", name: "물가새", x: 2, z: -3, radius: 1.8 },
   landmarks: LANDMARKS,
   trails: TRAILS,
+  passageTrails: [{ width: 2.4, points: [LANDMARKS.riverTracks, PASSAGES['river-meadow'][0]] }],
+  passages: PASSAGES['river-meadow'].map(passage => ({
+    ...passage, id: 'passage:camp', kind: 'passage', radius: 2.8, name: MAP_CONTENT.camp.title,
+  })),
   water: { edgeZ: -8, surfaceY: 0.08, bedDepth: 0.55 },
   trail: { points: TRAIL_POINTS, width: 2.4 },
   // Heights are sampled only at mesh vertices; world.js uses those same triangles for grounding.
@@ -167,7 +171,7 @@ function createMapRegion(content) {
     specialRoute,
     passages,
     passageTrails,
-    wildSpots: passages.length
+    wildSpots: passages.length && content.id !== 'camp'
       ? [{ id:'trail-wild', x:-10, z:4, radius:1.3 }, { id:'ridge-wild', x:10, z:-3, radius:1.3 }]
       : null,
     trail: baseTrail,
@@ -191,7 +195,7 @@ function createMapRegion(content) {
     const t = Math.max(0, Math.min(1, ((x-a.x)*dx + (z-a.z)*dz) / (dx*dx + dz*dz || 1)));
     return Math.hypot(x-a.x-t*dx, z-a.z-t*dz) < clearance;
   };
-  const treeCount = content.props === 'cave' || passages.length ? 0 : content.props === 'giant-tree' ? 24 : 48;
+  const treeCount = content.props === 'cave' || (passages.length && content.id !== 'camp') ? 0 : content.props === 'giant-tree' ? 24 : 48;
   const rockCount = content.props === 'cave' || content.props === 'sky-ridge' ? 32 : 18;
   const grassCount = ['cave','prism-depths','mist-snowfield','shell-coast'].includes(content.props) ? 20 : 100;
   for (const [type, count] of [['tree', treeCount], ['rock', rockCount], ['grass', grassCount]]) {

@@ -64,6 +64,8 @@ test('a new Mew encounter saves the ball for victory and keeps already-paid Mew 
   assert.equal(ready.active.status, 'battle-ready');
   assert.equal(ready.active.battleFirst, true);
   assert.equal(castFieldBall(ready, '하이퍼볼'), null);
+  const unpaid = { ...ready, active: { ...ready.active, battleFirst: false, status: 'choose' } };
+  assert.deepEqual(startFieldEncounter(unpaid, target, null, 1000), ready);
   const battle = startPokemonBattle(ready, '197', 1000);
   let lost = battle;
   while (lost.active.status === 'battle') lost = playPokemonBattleTurn(lost, 'defend');

@@ -2,6 +2,7 @@
 .wild-pokemon-name { max-width: min(150px, 42vw); padding: 3px 8px; font-size: 12px; }
 .mobile-hud-button { display: none; }
 #mobile-menu-body { display: contents; }
+#field-location { display: none; }
 
 @media (max-width: 900px), (max-height: 550px), (pointer: coarse) and (max-width: 1366px) {
   .hud {
@@ -19,7 +20,22 @@
   }
   .mobile-hud-button[aria-expanded="true"] { background: #234e39; color: white; }
   #mobile-minimap, #mobile-menu-body { display: none; }
-  #field-story-button { top: 50px; left: 0; transform: none; width: min(264px, 100%); justify-content: flex-start; }
+  #field-location {
+    display: block; align-self: center; max-width: calc(100% - 224px);
+    padding: 5px 8px; border-radius: 12px; background: #173c30ef; color: #fff9e5;
+    font: 750 12px/1.2 system-ui, sans-serif; text-align: center; word-break: keep-all;
+  }
+  #field-story-button {
+    top: 48px; left: 0; transform: none; width: fit-content; max-width: min(320px, 100%);
+    min-height: 44px; padding: 4px 9px; justify-content: flex-start;
+  }
+  #field-story-button .mission-icon {
+    display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 26px;
+    border-radius: 50%; background: #eadca9; color: #224b37; font-size: 17px;
+  }
+  #field-story-title { font-size: 10px; }
+  #field-story-goal { line-height: 1.2; }
+  #field-story-button[data-walking] #field-story-title { color: #f7eac4; }
   #mobile-minimap-button[aria-expanded="true"] ~ #mobile-minimap {
     display: block; top: 104px; left: 0; right: auto;
   }
@@ -54,7 +70,9 @@
     width: 44px; height: 44px; font-size: 24px;
     right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); bottom: auto;
   }
-  :is(#toast, #secret-route-guide) { top: calc(max(8px, env(safe-area-inset-top)) + 104px); margin: 0; padding: 5px 10px;
+  :is(#toast, #secret-route-guide) {
+    top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 86px);
+    margin: 0; padding: 5px 10px;
     width: max-content; max-width: min(86vw, 420px); text-align: center; white-space: normal; }
   #game:has(#panel:not([hidden])) :is(.hud, .controls, #toast, #secret-route-guide), body.tool-mode .hud { visibility: hidden; }
   #panel { background: transparent; backdrop-filter: none; padding: 0; align-items: flex-end; }
@@ -62,6 +80,10 @@
     width: min(100%, 640px); max-height: 46dvh; border-radius: 18px 18px 0 0;
     padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
     overscroll-behavior: contain; box-shadow: 0 -3px 12px #102d2833;
+  }
+  #panel[data-layout="mission-current"] .card, #panel.bridge-puzzle .card {
+    max-height: min(72dvh, calc(100dvh - max(8px, env(safe-area-inset-top))));
+    scroll-padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
   #panel .panel-icon { display: none; }
   #panel .panel-icon:has(> img) { display: grid; place-items: center; margin: 2px auto 6px; width: fit-content; }
@@ -79,6 +101,9 @@
     width: min(44vw, 460px); max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     margin-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
     border-radius: 18px 0 0 18px;
+  }
+  #panel[data-layout="mission-current"] .card, #panel.bridge-puzzle .card {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   body.eduni-jungle:has(#panel:not([hidden])) #eduni-companion-launch {
     left: max(8px, env(safe-area-inset-left)); right: auto;

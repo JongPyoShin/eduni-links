@@ -14,8 +14,8 @@ import { movePlayer } from './movement.js';
 import { planMissionWalk } from './mission_navigation.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
-import { createCamera } from './camera.js?v=field-battle-spacing-1';
-import { createScene } from './scene.js?v=expedition-landmarks-1';
+import { createCamera } from './camera.js?v=expedition-wayfinding-1';
+import { createScene } from './scene.js?v=expedition-wayfinding-1';
 import { createUI } from './ui.js?v=firefly-gate-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
@@ -76,6 +76,8 @@ const worldmapButton = document.querySelector('#worldmap-button');
 const storyButton = document.querySelector('#field-story-button');
 const specialMissionButton = document.querySelector('#special-mission-button');
 const storyHeading = document.querySelector('#field-story-title');
+const storyDirection = document.querySelector('#field-story-direction');
+document.querySelector('#field-location').textContent = MAP.title;
 const storyGoal = document.querySelector('#field-story-goal');
 const storyAlbum = document.querySelector('#field-album');
 const equipmentButton = document.querySelector('#equipment-button');
@@ -136,6 +138,7 @@ function boot() {
       label.remove(); pokemonLabels.delete(id);
     }
     const rect = canvas.getBoundingClientRect();
+    const gateLabel = passageSign.hidden ? null : passageSign.getBoundingClientRect();
     for (const { target, position: actorPosition } of actors) {
       let label = pokemonLabels.get(target.id);
       if (!label) {
@@ -156,7 +159,9 @@ function boot() {
       }
       const labelRect = label.getBoundingClientRect();
       label.hidden = !inView || labelRect.left < rect.left || labelRect.right > rect.right ||
-        labelRect.top < rect.top || labelRect.bottom > rect.bottom;
+        labelRect.top < rect.top || labelRect.bottom > rect.bottom ||
+        !!gateLabel && labelRect.left < gateLabel.right && labelRect.right > gateLabel.left &&
+          labelRect.top < gateLabel.bottom && labelRect.bottom > gateLabel.top;
     }
   }
   const trailHunt = createTrailHunt(world, presentation.scene, storage);
@@ -176,7 +181,8 @@ function boot() {
     const gl=presentation.renderer.getContext(), debug=gl.getExtension('WEBGL_debug_renderer_info');
     gpu={renderer:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)};
   }
-  const camera = createCamera();
+  const campArrival = MAP.id === 'camp' && ROUTE_PARAMS.get('via') === 'river-meadow' ? REGION.passages[0]?.arrival : null;
+  const camera = createCamera(campArrival);
   let crossingFocus = false;
   function endCrossingFocus() {
     if (crossingFocus) { crossingFocus=false; camera.clearFocus(); }
@@ -577,7 +583,7 @@ function boot() {
   function syncStoryButton(next = localStoryObjective(), exit = guideExit(next)) {
     storyButton.toggleAttribute('data-walking', !!missionWalk);
     setText(storyHeading, missionWalk ? '자동 이동 · ' + missionWalk.goal.name
-      : `메인 미션 · ${MAP.title}`);
+      : '다음 미션');
     setText(storyGoal, missionWalk ? '이동 중지' : ridgeFinished() ? '바람 종을 울렸어요! · 자유 탐험'
       : bridge?.q.active ? '강가의 다리 고치기' : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
   }
@@ -705,14 +711,19 @@ function boot() {
     const target = REGION.landmarks[id] || (pokemon ? liveTarget(pokemon) : null)
       || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === id) || (REGION.bird.id === id ? REGION.bird : null);
     if (!target) return { distance: Infinity, direction: '찾을 수 없어요' };
+    return directionTo(target);
+  }
+  const screenDirections = ['화면 위','화면 오른쪽 위','화면 오른쪽','화면 오른쪽 아래',
+    '화면 아래','화면 왼쪽 아래','화면 왼쪽','화면 왼쪽 위'];
+  const directionArrows = ['↑','↗','→','↘','↓','↙','←','↖'];
+  function directionTo(target) {
     const dx = target.x - position.x, dz = target.z - position.z;
     const distance = Math.hypot(dx, dz);
-    if (distance < .05) return { distance, direction: '여기에 있어요' };
+    if (distance < .05) return { distance, direction: '여기에 있어요', arrow:'◎' };
     const screenRight = dx * camera.basis.right.x + dz * camera.basis.right.z;
     const screenUp = dx * camera.basis.forward.x + dz * camera.basis.forward.z;
-    const directions = ['화면 위', '화면 오른쪽 위', '화면 오른쪽', '화면 오른쪽 아래', '화면 아래', '화면 왼쪽 아래', '화면 왼쪽', '화면 왼쪽 위'];
     const index = (Math.round(Math.atan2(screenRight, screenUp) / (Math.PI / 4)) + 8) % 8;
-    return { distance, direction: directions[index] };
+    return { distance, direction: screenDirections[index], arrow: directionArrows[index] };
   }
   const pokemonForSource = sourceId => visiblePokemonTargets().find(target => target.sourceId === sourceId)
     || pokemonTargets.find(target => target.sourceId === sourceId);
@@ -1028,7 +1039,7 @@ function boot() {
       const exit = guideExit(next);
       if (exit) return { icon: '🧭', title: exitGoal(exit), kicker,
         body: ({ cave:'다리 끝에 초록빛이 보여요. 판자 위를 걸어서 동굴 입구까지 가요.',
-          camp:'발자국 끝에서 캠프로 이어지는 길을 찾았어요. 미니맵의 금색 고리까지 직접 걸어가요.',
+          camp:'미션의 화살표를 따라 캠프 관문까지 걸어가요.',
           'giant-tree':'반딧불이 고목으로 가는 길을 비춰 줘요. 미니맵의 금색 고리까지 직접 걸어가요.',
           'sky-ridge':'바람 리본을 따라가요. 미니맵의 금색 고리까지 걸으면 하늘 능선에 도착해요.' })[exit.to],
         actions: [missionWalkAction, { label: '직접 걸어가기', action: { type: 'CLOSE' } }] };
@@ -1042,7 +1053,9 @@ function boot() {
         && visiblePokemonTargets().some(target => target.sourceId === next.target)
         && targetDirection(next.target).distance <= MAX_PHOTO_DISTANCE;
       return { icon: next.icon, title: next.goal, kicker,
-        body: cameraLocked ? '먼저 캠프의 동료를 만나면 카메라가 열려요.' : next.how,
+        body: cameraLocked ? '먼저 캠프의 동료를 만나면 카메라가 열려요.'
+          : MAP.id === 'river-meadow' && next.target === 'riverTracks' ? '화살표를 따라 젖은 발자국을 살펴봐요.'
+          : MAP.id === 'camp' && local ? '화살표가 가리키는 쪽에서 캠프의 동료를 찾아요.' : next.how,
         actions: [missionWalkAction, ...(destinationMap !== MAP.id
           ? [{ label: `${MAPS[destinationMap].title} 가기`, action: { type: 'SELECT_MAP', mapId: destinationMap } }]
           : [{ label: canFrameBird ? '카메라 맞추기' : '탐험 계속하기', action: { type: canFrameBird ? 'STORY_CAMERA' : 'CLOSE' } }])] };
@@ -1254,14 +1267,11 @@ function boot() {
       if (nextAt) careWakeTimer = setTimeout(renderPanel, Math.max(1,nextAt-Date.now()));
     }
     const view = activePanelView();
-    if (bridge && storyOpen && view) {
+    if (storyOpen && view) view.layout = 'mission-current';
+    if (bridge?.q.active && storyOpen && view) {
       const action = {label:'강가 다리 안내',action:{type:'BRIDGE_RADIO'}};
-      if (bridge.q.active) {
-        view.actions.forEach(item => { item.primary = false; });
-        view.actions.unshift({...action, primary:true});
-      } else {
-        view.actions.push(action);
-      }
+      view.actions.forEach(item => { item.primary = false; });
+      view.actions.unshift({...action, primary:true});
     }
     ui.render(view);
     if (view?.layout === 'pet-care' || view?.layout === 'dex-detail' && ownsCarePet(pokemonSave, pokemonPanel.id)) {
@@ -1396,7 +1406,9 @@ function boot() {
     } else if (canExplore && (followPrismClue || nearPrismGate)) {
       setText(secretRouteGuide, prismHint);
     }
-    if (wild && notifiedPokemon !== wild.id && (!followingSecretRoute || wild.special))
+    const focusedOnFirstMission = storyTarget && (MAP.id === 'river-meadow' || MAP.id === 'camp');
+    if (wild && notifiedPokemon !== wild.id && (!focusedOnFirstMission || wild.special) &&
+        (!followingSecretRoute || wild.special))
       notify(wild.name + ' 가까이에 있어요! 포켓몬을 눌러 봐요.');
     if (canExplore) notifiedPokemon = wild?.id || null;
     interact.classList.toggle('map-passage-action', nearby?.kind === 'passage');
@@ -2297,15 +2309,19 @@ function boot() {
       const prismTarget = followPrismClue && (MAP.id === 'cave'
         ? (prismStep === 'open' ? REGION.passages?.find(passage => passage.to === 'echo-canyon') : REGION.landmarks.echoCrystal)
         : prismStep === 'open' ? openWalkingExit() : REGION.landmarks[PRISM_CANYON_IDS.find(id => !discoverySave.visitedIds.includes(id))]);
+      const storyObjective = bridge?.q.active ? BRIDGE_SITE : liveStoryTarget();
+      const guiding = missionWalk?.goal || storyObjective;
+      const bearing = guiding ? directionTo(guiding) : null;
+      setText(storyDirection, bearing && bearing.distance > 1.7 ? bearing.arrow : '◎');
       minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : followDiscoveryTrail ? trailDestination
-        : prismTarget || liveStoryTarget() || specialOnMap, mapTargets);
+        : prismTarget || storyObjective || specialOnMap, mapTargets);
       trailHunt.update(position, elapsed, !walkingThisFrame && isExploring() && Math.hypot(velocity.x,velocity.z) > .01, trailMotion.matches, trailReward);
       presentation.riverBridge?.update(dt);
       if (crossingFocus && !presentation.riverBridge.crossing) endCrossingFocus();
       presentation.actor.update(position,groundY,velocity,dt,elapsed);
       camera.update(position,groundY,dt,fieldBattle.frame);
       presentation.update(dt,elapsed,near,captured,nearby?.kind === 'learning-bird' ? nearby.id : null);
-      presentation.render(camera.camera); updatePokemonLabels(); updatePassageSign(); updateToolView();
+      presentation.render(camera.camera); updatePassageSign(); updatePokemonLabels(); updateToolView();
       if (catchMode?.kind === 'choose') {
         const anchor = new Vector3(position.x, groundY + .9, position.z).project(camera.camera);
         const rect = canvas.getBoundingClientRect();

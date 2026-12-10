@@ -598,6 +598,25 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     scene.add(waterfallDeck);
   }
   const storySign = createSpawnStoryVignette(scene, world);
+  if (world.region.id === 'camp') {
+    const from = world.region.passages[0].arrival, to = world.region.spawn;
+    const dx = to.x-from.x, dz = to.z-from.z, length = Math.hypot(dx,dz);
+    const fx = dx/length, fz = dz/length;
+    const curb = [[-.18,-.50], [.18,-.45], [.16,.48], [-.18,-.50], [.16,.48], [-.14,.39]];
+    const paint = [];
+    for (const offset of [1.4,3.5,5.8,8.0,10.3]) for (const side of [-1,1]) {
+      for (const [edge,along] of curb) {
+        const across=side*(1.23+edge);
+        const x=from.x+fx*(offset+along)-fz*across, z=from.z+fz*(offset+along)+fx*across;
+        paint.push(x,world.sampleSurface(x,z).height+.018,z);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(paint,3));
+    const trailEdges = new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:0xdac691, side:THREE.DoubleSide}));
+    trailEdges.name = 'camp-trail-edges';
+    scene.add(trailEdges);
+  }
   addFieldEquipment(scene, world);
   const actor = createActor(); scene.add(actor.root);
   const fieldBattle = createFieldBattle(scene, world, actor, storySign);

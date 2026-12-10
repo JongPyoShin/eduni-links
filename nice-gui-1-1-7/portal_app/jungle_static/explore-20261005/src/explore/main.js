@@ -1,6 +1,6 @@
 import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=mega-evolution-1';
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
-import { SPECIAL_ENCOUNTERS, specialStatus, specialTarget } from './special_encounters.js?v=linked-maps-1';
+import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, specialStatus, specialTarget } from './special_encounters.js?v=mew-seeds-1';
 import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=ridge-finale-1';
 import { mountCareScene } from './care_scene.js?v=pet-play-visible-1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
@@ -8,7 +8,7 @@ import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } 
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
 import { MAPS, getMap } from './region.js?v=ridge-finale-1';
-import { createWorld } from './world.js?v=firefly-gate-1';
+import { createWorld } from './world.js?v=mew-seeds-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202-mission-1';
 import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
@@ -232,6 +232,9 @@ function boot() {
   }
   let notifiedPokemon = null;
   let summonedSpecial = null;
+  const localMew = MAP.id === 'giant-tree' ? SPECIAL_ENCOUNTERS.find(mission => mission.speciesId === '151') : null;
+  const mewLootId = 'star-seed-grove';
+  let followMewTrail = false;
   let catchVisual = null;
   let mapPanel = false, equipmentPanel = null, toolMode = null, binocularTargetId = null, photoCandidate = null;
   let previousToolFocus = null, previousToolHudInert = false, toolWarningShown = false;
@@ -470,6 +473,14 @@ function boot() {
   }
   function refreshProgression() {
     progression = deriveProgression(readMapProgress(), progressionJournal);
+    if (localMew) {
+      const status = specialStatus(localMew, pokemonSave, progression);
+      world.setMewGrove(status !== 'locked' || pokemonSave.active?.target?.speciesId === localMew.speciesId);
+      if (status === 'ready' && pokemonSave.claimedLoot?.[`giant-tree:${mewLootId}`] && !summonedSpecial) {
+        summonedSpecial = specialTarget(localMew, MAP);
+        syncWildPokemon();
+      }
+    }
     refreshStory();
     return progression;
   }
@@ -587,27 +598,33 @@ function boot() {
     const statusText = { caught:'도감에 등록했어요', locked:'지역 도장 필요', team:'배틀 동료 필요',
       cooldown:'하루 뒤 다시 도전', ready:'만날 수 있어요' };
     if (!mission) return {
-      title:'특별 미션', layout:'mission-list', body:'도장을 모아 특별한 포켓몬을 만나러 가요.',
+      title:'특별 미션', layout:'mission-list', body:'발견을 기록해 특별한 포켓몬을 만나러 가요.',
       cards:SPECIAL_ENCOUNTERS.map(item => {
         const status = specialStatus(item, pokemonSave, progression);
         const lockedRoute = status !== 'caught' && !canEnterMap(item.mapId, storage);
         return {
           image:pokemonDexEntry(item.speciesId).portrait, title:item.name, detail:MAPS[item.mapId].title,
-          status:lockedRoute ? '협곡 발견 기록 필요' : statusText[status], statusKind:status,
+          status:lockedRoute ? '협곡 발견 기록 필요' : item.speciesId === '151' && status === 'locked'
+            ? `별씨 ${mewSeeds(progression)}/${MEW_SEED_IDS.length}` : statusText[status], statusKind:status,
           tint:item.speciesId === '1024' ? '#eef0fa' : '#f8eee9',
           action:{type:'SPECIAL_MISSION_SELECT', id:item.speciesId},
         };
       }),
     };
     const status = specialStatus(mission, pokemonSave, progression);
+    const isMew = mission.speciesId === '151';
+    const mewMap = isMew && progression.maps.find(map => map.id === mission.mapId);
+    const unvisited = isMew && MEW_SEED_IDS.find(id => !mewMap?.visitedIds?.includes(id));
+    const seedLabel = isMew ? `별씨 ${mewSeeds(progression)}/${MEW_SEED_IDS.length} · ` : '';
     const mapTitle = MAPS[mission.mapId].title;
     const balls = mission.speciesId === '1024' ? '하이퍼볼 또는 동굴볼' : '하이퍼볼';
     const directions = {
-      locked:'발견 장소 3곳을 기록하고 대표 포켓몬 1마리를 잡아 지역 도장을 받아요.',
+      locked:isMew ? `${seedLabel}아직 숲길이 닫혀 있어요. 다음 별씨는 ${MAPS[mission.mapId].region.landmarks[unvisited]?.name || '고목'}에서 찾아요.`
+        : '발견 장소 3곳을 기록하고 대표 포켓몬 1마리를 잡아 지역 도장을 받아요.',
       team:'야생 포켓몬 한 마리를 잡아 배틀 동료를 준비해요.',
       cooldown:'마지막 도전에서 24시간이 지나면 다시 만날 수 있어요.',
       caught:`${mission.name} 포획을 마쳤어요. 도감에서 볼 수 있어요.`,
-      ready: MAP.id === mission.mapId ? `${REGION.specialRoute.trailName}을 따라 ${REGION.specialRoute.title}로 가요.`
+      ready: MAP.id === mission.mapId ? `${seedLabel}${REGION.specialRoute.trailName}을 따라 ${REGION.specialRoute.title}로 가요.`
         : `${mapTitle}에서 ${mission.name}을 만날 수 있어요.`,
     };
     const back = {label:'목록', action:{type:'SPECIAL_MISSION_BACK'}};
@@ -615,7 +632,7 @@ function boot() {
     const lockedRoute = status !== 'caught' && destination !== mission.mapId;
     const action = ['caught','cooldown'].includes(status) ? null : destination !== MAP.id
       ? {label:MAPS[destination].title + ' 이동', action:{type:'SPECIAL_MISSION_TRAVEL'}, primary:true}
-      : status === 'ready' && !lockedRoute ? {label:mission.name + ' 찾아가기', action:{type:'SPECIAL_MISSION_SUMMON'}, primary:true}
+      : status === 'ready' && !lockedRoute ? {label:isMew ? '별씨 오솔길 따라가기' : mission.name + ' 찾아가기', action:{type:'SPECIAL_MISSION_SUMMON'}, primary:true}
         : {label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true};
     return { layout:'mission-detail', title:mission.title, kicker:`${mission.name} · ${mapTitle}`, image:pokemonDexEntry(mission.speciesId).portrait,
       body:lockedRoute ? PRISM_UNLOCK_TEXT : directions[status],
@@ -1227,10 +1244,15 @@ function boot() {
     setDisabled(interact, !canExplore || !nearby);
     const wild = canExplore ? nearbyWild().sort((a,b) => Number(!!b.special) - Number(!!a.special) || a.distance-b.distance)[0] : null;
     const followingSecretRoute = canExplore && summonedSpecial && selectedTargetId === summonedSpecial.sourceId;
-    secretRouteGuide.hidden = !followingSecretRoute;
-    if (followingSecretRoute) {
+    const nearMewGrove = canExplore && localMew &&
+      Math.hypot(position.x-REGION.specialRoute.destination.x, position.z-REGION.specialRoute.destination.z) < 6;
+    const mewLocked = nearMewGrove && specialStatus(localMew,pokemonSave,progression) === 'locked';
+    secretRouteGuide.hidden = !followingSecretRoute && !(canExplore && localMew && (followMewTrail || mewLocked));
+    if (mewLocked) {
+      setText(secretRouteGuide, `별씨 ${mewSeeds(progression)}/${MEW_SEED_IDS.length} · 별씨 세 개가 있어야 열려요.`);
+    } else if (followingSecretRoute || (canExplore && localMew && followMewTrail)) {
       const { title, trailName, destination } = REGION.specialRoute;
-      setText(secretRouteGuide, Math.hypot(position.x - destination.x, position.z - destination.z) < 4.3
+      setText(secretRouteGuide, summonedSpecial && Math.hypot(position.x - destination.x, position.z - destination.z) < 4.3
         ? `${title} · ${summonedSpecial.name} 발견!`
         : `${trailName} → ${title}`);
     }
@@ -1312,6 +1334,11 @@ function boot() {
         pokemonSave = loadPokemonEncounters(storage);
         refreshProgression();
         if (specialStatus(mission, pokemonSave, progression, now) === 'ready') {
+          if (mission.speciesId === '151') {
+            followMewTrail = true;
+            pokemonPanel = null;
+            pause(); syncHud(); renderPanel(); return;
+          }
           summonedSpecial = specialTarget(mission, MAP);
           if (summonedSpecial) {
             selectedTargetId = summonedSpecial.sourceId; selectedLearningBirdId = null;
@@ -1346,6 +1373,9 @@ function boot() {
       const collect = () => {
         const latest = loadPokemonEncounters(storage);
         const result = claimTrailLoot(latest, MAP.id, action.treasureId);
+        if (result.ok && localMew && action.treasureId === mewLootId && !latest.seen[localMew.speciesId]) {
+          result.save.seen = { ...latest.seen, [localMew.speciesId]: now };
+        }
         if (result.ok && savePokemonEncounters(storage, result.save, JSON.stringify(latest.active))) {
           pokemonSave = result.save; notify(action.text + ' · 몬스터볼 1개와 15포인트!');
         } else notify(action.text);
@@ -1778,6 +1808,11 @@ function boot() {
         if (rangBell) storyOpen = true;
         else if (mapComplete()) guideOpen = true;
         awardMapStamp(); refreshProgression(); pause(); syncHud(); renderPanel();
+        if (firstRecord && localMew && MEW_SEED_IDS.includes(action.id)) {
+          const seeds = mewSeeds(progression);
+          notify(seeds === MEW_SEED_IDS.length ? '별씨 3/3 · 특별 미션에서 별씨 오솔길을 찾아요!'
+            : `별씨 ${seeds}/${MEW_SEED_IDS.length} · 고목에서 다른 단서를 찾아요.`);
+        }
         if (opensPassage && canEnterMap('prism-depths', storage)) notify('프리즘 심층이 열렸어요! 금빛 기둥 사이의 출구로 가요.');
       } else if (action.type === 'CLOSE') {
         discoveryPanel = null; pause(); syncHud(); renderPanel();
@@ -2096,8 +2131,17 @@ function boot() {
       const near=isNear(), captured=animalCaptured(), nearby=nearestEncounter();
       syncHud();
       const mapTargets = livePokemonTargets();
+      const mewDestination = localMew && REGION.specialRoute.destination;
+      if (mewDestination && !summonedSpecial && isExploring() &&
+          Math.hypot(position.x-mewDestination.x,position.z-mewDestination.z) < 2.8 &&
+          specialStatus(localMew,pokemonSave,progression) === 'ready') {
+        summonedSpecial = specialTarget(localMew, MAP);
+        selectedTargetId = summonedSpecial.sourceId;
+        syncWildPokemon();
+        dispatch({type:'TRAIL_LOOT', treasureId:mewLootId, text:'별씨 숲터에서 뮤를 발견했어요!'});
+      }
       const specialOnMap = mapTargets.find(target => target.special);
-      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : liveStoryTarget() || specialOnMap, mapTargets);
+      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : followMewTrail ? mewDestination : liveStoryTarget() || specialOnMap, mapTargets);
       trailHunt.update(position, elapsed, isExploring() && Math.hypot(velocity.x,velocity.z) > .01, trailMotion.matches, trailReward);
       presentation.riverBridge?.update(dt);
       if (crossingFocus && !presentation.riverBridge.crossing) endCrossingFocus();

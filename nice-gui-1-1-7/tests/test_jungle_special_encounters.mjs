@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECIAL_ENCOUNTERS, specialTarget, specialStatus } from '../portal_app/jungle_static/explore-20261005/src/explore/special_encounters.js';
+import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, specialTarget, specialStatus } from '../portal_app/jungle_static/explore-20261005/src/explore/special_encounters.js';
 import { WILD_ENCOUNTER_POOLS, castFieldBall, encounterSlot, resolveFieldAnswer, settleBattleCapture,
   startFieldEncounter } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 import { startPokemonBattle, playPokemonBattleTurn } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_battle.js';
@@ -32,6 +32,10 @@ test('secret trails are walkable from each entrance and keep supply trails intac
     const { region } = MAPS[mission.mapId];
     const route = region.specialRoute;
     const world = createWorld(region);
+    if (mission.speciesId === '151') {
+      assert.equal(world.canStand(route.destination.x,route.destination.z,.25),false);
+      world.setMewGrove(true);
+    }
     assert.deepEqual(route.points[0], region.spawn);
     assert.ok(Math.hypot(region.spawn.x - route.destination.x, region.spawn.z - route.destination.z) > 35);
     assert.equal(region.trails.length, 3);
@@ -83,8 +87,8 @@ test('connected maps have walkable two-way exits and require all three canyon di
   }
 });
 
-test('stamps, legitimate partners, capture count and special-slot cooldown gate each mission independently', () => {
-  const stamped = { maps: SPECIAL_ENCOUNTERS.map(m => ({ id: m.mapId, stamped: true })) };
+test('seeds, stamps, legitimate partners and special-slot cooldown gate the missions independently', () => {
+  const stamped = { maps: SPECIAL_ENCOUNTERS.map(m => ({ id: m.mapId, stamped: true, visitedIds:MEW_SEED_IDS })) };
   for (const mission of SPECIAL_ENCOUNTERS) {
     const target = specialTarget(mission, MAPS[mission.mapId]), slot = encounterSlot(target);
     const team = { caught: { 25: { count: 0, evolvedAt: 99 } }, cooldowns: {} };
@@ -101,6 +105,19 @@ test('stamps, legitimate partners, capture count and special-slot cooldown gate 
     team.caught[target.speciesId] = { count: 1 };
     assert.equal(specialStatus(mission, team, otherMapStamp, 99), 'caught');
   }
+});
+
+test('Mew counts distinct discovery records and stays locked with two seeds even with a stamp', () => {
+  const mission = SPECIAL_ENCOUNTERS.find(item => item.speciesId === '151');
+  const save = { caught: {25:{count:1}},cooldowns:{} };
+  const map = {id:mission.mapId,stamped:true,visitedIds:['seedTrail','barkPattern','barkPattern','unknown']};
+  const progress = {maps:[map]};
+  assert.equal(mewSeeds(progress),2);
+  assert.equal(specialStatus(mission,save,progress,100),'locked');
+  map.stamped = false;
+  map.visitedIds.push('hollowEcho');
+  assert.equal(mewSeeds(progress),3);
+  assert.equal(specialStatus(mission,save,progress,100),'ready');
 });
 
 test('a special encounter can only be captured after winning a battle with a suitable ball', () => {

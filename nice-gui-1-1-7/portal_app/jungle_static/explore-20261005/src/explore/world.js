@@ -57,8 +57,10 @@ export function createWorld(region) {
   let bridgeComplete = false;
   let waterfallBridgeOpen = false;
   let discoveryGateOpen = false;
+  let mewGroveOpen = false;
   const deck = region.waterfallBridge;
   const gate = region.passages?.find(passage => passage.gate);
+  const mewGrove = region.id === 'giant-tree' ? region.specialRoute?.destination : null;
   const onWaterfallDeck = (x,z) => waterfallBridgeOpen &&
     Math.abs(x-deck.x) <= deck.width/2 && z >= deck.farZ && z <= deck.nearZ;
   const { minX, maxX, minZ, maxZ } = region.bounds;
@@ -177,6 +179,7 @@ export function createWorld(region) {
     const center = sampleSurface(x, z);
     if (!center || !center.walkable) return false;
     if (gate && !discoveryGateOpen && Math.hypot(x-gate.x,z-gate.z) < 1.3+radius) return false;
+    if (mewGrove && !mewGroveOpen && Math.hypot(x-mewGrove.x,z-mewGrove.z) < 3.2+radius) return false;
     for (const obstacle of region.obstacles || []) {
       if ((x - obstacle.x) ** 2 + (z - obstacle.z) ** 2 <= (radius + Math.max(0, obstacle.radius)) ** 2 + 1e-10) return false;
     }
@@ -265,6 +268,7 @@ export function createWorld(region) {
     openRiverBridge() { bridgeComplete = true; },
     setWaterfallBridge(open) { waterfallBridgeOpen = !!open; },
     setDiscoveryGate(open) { discoveryGateOpen = !!open; },
+    setMewGrove(open) { mewGroveOpen = !!open; },
     meshData: { positions, indices, colors },
     sampleSurface,
     canStand,

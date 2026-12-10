@@ -1,4 +1,4 @@
-import { EXPEDITION_ROWS } from './expedition_questions.js?v=clear-questions-20261205';
+import { EXPEDITION_ROWS } from './expedition_questions.js?v=learning-coach-1';
 import { FIELD_CLUE_ROWS } from './field_clues.js?v=clear-questions-20261205';
 
 export const LEARNING_BIRDS = Object.freeze([

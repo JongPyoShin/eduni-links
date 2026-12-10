@@ -23,7 +23,8 @@ test('one care quiz unlocks one explicit meal; wrong answers and reload preserve
   assert.equal(updatePetCare(save,begin,'easy',now,rng),null);
   const answer = {type:'CARE_ANSWER',id,quizId:quiz.id};
   save = updatePetCare(save,{...answer,choice:quiz.choices.find(c=>c!==q.answerId)},'easy',now);
-  assert.equal(careView(save,entry,now).body,q.explanation);
+  assert.equal(careView(save,entry,now).body,q.hint);
+  assert.notEqual(careView(save,entry,now).body,q.explanation);
   assert.equal(careView(save,entry,now).actions[0].label,'새 문제');
   assert.ok(savePokemonEncounters(store,save));
   save = loadPokemonEncounters(store);

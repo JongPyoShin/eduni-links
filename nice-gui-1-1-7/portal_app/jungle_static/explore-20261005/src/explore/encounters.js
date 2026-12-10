@@ -1,4 +1,4 @@
-import { buildMixedQuestionSet } from './bird_learning.js?v=field-clues-20261202';
+import { buildMixedQuestionSet } from './bird_learning.js?v=learning-coach-1';
 import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=jungle-discovery-20261205';
 
 export const EXPLORE_SAVE_KEY = "eduni.explore.save.v1";

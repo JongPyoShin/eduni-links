@@ -37,6 +37,25 @@ test('new rounds draw clue questions across seven subjects at both levels; old r
   }
 });
 
+test('each reviewed skill has two playable levels and a different same-concept retry', () => {
+  const rows = LEARNING_QUESTIONS.filter(q => q.id.startsWith('clue-exp-coach-'));
+  assert.equal(rows.length,18);
+  for (const skill of ['reason','read','english','arithmetic','math','space','shape','vocab','hanja']) {
+    for (const level of ['easy','challenge']) {
+      const id = 'clue-exp-coach-' + skill + '-' + level;
+      const q = rows.find(q => q.id === id);
+      const retry = getBirdQuestion(id + '-retry');
+      assert.equal(q.difficulty,level,id);
+      assert.equal(retry.subject,q.subject,id);
+      assert.notEqual(retry.prompt,q.prompt,id);
+      assert.notEqual(q.hint,q.explanation,id);
+      assert.equal(new Set(retry.choices.map(choice => choice.text)).size,3,id);
+      assert.equal(retry.choices.filter(choice => choice.id === retry.answerId).length,1,id);
+      assert.ok(retry.explanation.trim(),id);
+    }
+  }
+});
+
 test('new discoveries require the correct inference, while previously recorded places remain available', () => {
   for (const map of MAP_IDS) for (const mission of discoveryConfig(map).missions) {
     assert.ok(mission.hint && mission.hint !== mission.explanation);

@@ -1,5 +1,5 @@
 import { POKEMON_DEX_ENTRIES, POKEMON_DEX_FAMILIES } from './pokemon_dex.js?v=dex-wooper-1';
-import { questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=question-retry-1';
+import { questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=learning-coach-1';
 import { HABITAT_POOLS } from './pokemon_habitats.js?v=jungle-habitat-roster-20261202';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 import { BALL_TYPES, POKEMON_BALLS, ballMatches, ballStock } from './pokemon_balls.js?v=linked-maps-1';

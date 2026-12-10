@@ -1,5 +1,5 @@
-import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=jungle-discovery-20261205';
-import { EXPEDITION_RETRY_ROWS } from './expedition_retry_rows.js';
+import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=learning-coach-1';
+import { EXPEDITION_RETRY_ROWS } from './expedition_retry_rows.js?v=learning-coach-1';
 import { LEGACY_RETRY_ROWS } from './legacy_retry_rows.js';
 import { DISCOVERY_RETRY_ROWS } from './discovery_retry_rows.js';
 
@@ -38,6 +38,8 @@ export function retryChoiceOrder(question, random = Math.random) {
   }
   return ids;
 }
+
+export const questionHint = question => question?.hint || '묻는 조건을 하나씩 살펴보고 보기와 비교해요.';
 
 export function questionExplanation(question) {
   return question?.explanation || question?.hint || '문제에서 묻는 조건을 하나씩 살펴봐요.';

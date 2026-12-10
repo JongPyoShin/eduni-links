@@ -31,7 +31,7 @@ function questionsFor(fromId, targetId, seed, retry = false) {
   const used = retry ? 3 : 2;
   const remaining = baskets - used;
   return [
-    { prompt: retry ? '얕은 물길을 건너요. 밟을 돌이 네 개 있는 길은 무엇일까요?'
+    { prompt: retry ? '물이 얕고 밟을 돌이 네 개 있는 길을 골라요. 어느 길일까요?'
       : '물이 깊은 곳은 피하고, 밟을 돌이 세 개 있는 길을 골라요. 어느 길일까요?',
       choices: retry ? ['얕은 길 · 돌 4개', '깊은 길 · 돌 4개', '얕은 길 · 돌 3개', '깊은 길 · 돌 2개']
         : ['얕은 길 · 돌 3개', '깊은 길 · 돌 3개', '얕은 길 · 돌 2개', '깊은 길 · 돌 4개'],
@@ -140,7 +140,11 @@ export function evolutionExamView(save, targetId) {
   }
   const exam = save.evolutionExam;
   if (exam?.status === 'active' && exam.retryStep === 'offered') return { title:'함께 생각해요',
-    layout:'pokemon-question', body:exam.explanation,
+    layout:'pokemon-question', body:[
+      '깊이와 돌의 수를 각각 확인해요.',
+      '열매 전체에서 나눠 준 개수를 빼요.',
+      '본 사실로 알 수 있는 특징을 골라요.',
+    ][exam.index],
     actions:[{label:'새 문제', primary:true, action:{type:'EVOLUTION_RETRY',examId:exam.id,index:exam.index}},exit] };
   const question = evolutionExamQuestion(exam);
   if (question) return { title: pokemonDexEntry(exam.targetId).name + ' 진화 시험',

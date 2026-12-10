@@ -139,7 +139,7 @@ export function evolutionExamView(save, targetId) {
       actions: [...(stock ? [{ label: '시험 시작', primary: true, action: { type: 'EVOLUTION_START', id: targetId } }] : []), exit] };
   }
   const exam = save.evolutionExam;
-  if (exam?.status === 'active' && exam.retryStep === 'offered') return { title:'함께 생각해요',
+  if (exam?.status === 'active' && exam.retryStep === 'offered') return { title:'함께 생각해요', quizFeedback:true,
     layout:'pokemon-question', body:[
       '깊이와 돌의 수를 각각 확인해요.',
       '열매 전체에서 나눠 준 개수를 빼요.',
@@ -156,7 +156,7 @@ export function evolutionExamView(save, targetId) {
   const passed = exam.status === 'passed' || exam.status === 'claimed';
   const entry = pokemonDexEntry(exam.targetId);
   return { title: exam.claimReady ? '진화 시험 합격!' : passed ? entry.name + ' 진화 성공!' : '진화 시험 결과',
-    layout: 'pokemon-question', image: exam.status === 'claimed' ? null : entry.portrait,
+    layout: 'pokemon-question', quizFeedback: exam.status === 'failed', image: exam.status === 'claimed' ? null : entry.portrait,
     evolutionReveal: exam.status === 'claimed' ? [pokemonDexEntry(exam.fromId), entry] : null,
     kicker: '정답 ' + exam.correct + ' / 3',
     body: exam.claimReady ? (save.items?.evolutionStone > 0 ? '세 문제를 모두 맞혔어요. 진화의 돌 한 개를 사용해 진화할 수 있어요.'

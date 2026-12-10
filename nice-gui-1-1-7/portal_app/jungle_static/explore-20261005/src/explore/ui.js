@@ -53,6 +53,7 @@ export function createUI(onAction) {
       if (card) card.scrollTop = 0;
       panel.dataset.layout = view?.layout || '';
       panel.dataset.question = String(!!view?.question);
+      panel.dataset.quizFeedback = String(!!view?.quizFeedback);
       panel.dataset.cards = String(!!(view?.cards?.length));
       guide.hidden = !view?.guide;
       guide.open = false;
@@ -253,7 +254,7 @@ export function createUI(onAction) {
       if (searchFocused && view.search) {
         const input = search.querySelector('input'); input.focus({ preventScroll: true });
         input.setSelectionRange(searchPosition, searchPosition);
-      } else (view.question ? prompt : focusTarget).focus({ preventScroll: true });
+      } else (view.question || view.quizFeedback ? prompt : focusTarget).focus({ preventScroll: true });
       if (card && view.restoreScrollTop) card.scrollTop = view.restoreScrollTop;
     },
     dispose() { setModal(false); closeButton.removeEventListener('click', close); document.removeEventListener('keydown', keydown); window.removeEventListener('eduni-companion-visibility', onCompanionVisibility); },

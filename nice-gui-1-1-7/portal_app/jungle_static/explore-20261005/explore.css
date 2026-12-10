@@ -214,28 +214,69 @@ body.eduni-jungle #eduni-companion-launch { right: 24px; bottom: calc(max(35px, 
 #bridge-slots button { width:100%; min-height:44px; color:inherit; background:transparent; border:0; border-radius:4px; cursor:pointer; font:inherit; }
 #bridge-slots button:focus-visible { outline:3px solid #714900; background:#ffdb8d; }
 
-#panel[data-question="true"] .card { width: min(500px, 100%); text-align: start; }
-#panel[data-question="true"] #panel-icon { display: none; }
-#panel[data-question="true"] #panel-title,
-#panel[data-question="true"] #panel-kicker { margin: 0; padding-inline: 0 50px; color: #45634e; overflow-wrap: anywhere; }
-#panel[data-question="true"] #panel-title { font-size: 14px; }
-#panel[data-question="true"] #panel-kicker { font-size: 12px; letter-spacing: normal; }
-#panel[data-question="true"] #panel-kicker:empty { display: none; }
-#panel[data-question="true"] #panel-body {
-  margin: 12px 0 0;
-  padding: 12px 14px;
-  border-inline-start: 4px solid #578467;
-  border-radius: 10px;
-  background: #e8efdc;
-  color: #163626;
-  font-size: clamp(21px, 6vw, 25px);
-  font-weight: 800;
-  line-height: 1.4;
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) .card {
+  width: min(520px, 100%);
+  text-align: start;
+  font-family: system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif;
+  scroll-padding-block: 3.125rem max(12px, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-icon { display: none; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-close {
+  position: sticky;
+  float: inline-end;
+  inset: 0 0 auto auto;
+  z-index: 2;
+  color: #234437;
+  background: #fffdf4;
+  border: 1px solid #b1c3aa;
+  border-radius: 12px;
+  margin-inline-start: .5rem;
+}
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) :is(#panel-title, #panel-kicker) {
+  margin: 0;
+  padding-inline: 0;
+  color: #294639;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-#panel[data-question="true"] #panel-actions { margin-top: 12px; }
-#panel[data-question="true"] #panel-actions button { touch-action: manipulation; word-break: keep-all; overflow-wrap: anywhere; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-title { font-size: 1rem; font-weight: 750; line-height: 1.4; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-kicker { font-size: .8125rem; letter-spacing: normal; line-height: 1.45; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-kicker:empty { display: none; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-body {
+  clear: both;
+  margin: .55rem 0 0;
+  padding: .65rem .75rem;
+  border-inline-start: 4px solid #528367;
+  border-radius: 10px;
+  background: #e8efdc;
+  color: #163626;
+  font-size: clamp(1.25rem, 1.12rem + .6vw, 1.375rem);
+  font-weight: 700;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#panel[data-quiz-feedback="true"] #panel-body { background: #f4efdb; border-color: #86622c; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #care-stage:not([hidden]) { clear: both; margin-top: .45rem; max-height: 3.75rem; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-actions { grid-template-columns: minmax(0, 1fr); margin-top: .75rem; gap: .5rem; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-actions button {
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.4;
+  min-height: 3rem;
+  padding: .65rem .75rem;
+  color: #1f4232;
+  text-align: start;
+  border-color: #afc3a9;
+  touch-action: manipulation;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-actions button.primary { color: #fffdf4; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-actions button:focus { outline: 3px solid #253f31; outline-offset: -3px; }
+#panel:is([data-question="true"], [data-quiz-feedback="true"]) #panel-actions button.primary:focus { outline-color: #fffdf4; }
 
 /* The palette follows the explorer while the world remains visible around it. */
 #world-catch.ball-wheel:not([hidden]) {

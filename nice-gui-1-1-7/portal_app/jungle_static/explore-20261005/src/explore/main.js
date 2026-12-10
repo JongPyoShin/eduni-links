@@ -3,7 +3,7 @@ import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, specialTarget } from './special_encounters.js?v=prism-clues-1';
 import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
 import { mountCareScene } from './care_scene.js?v=care-continuity-1';
-import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=learning-coach-1';
+import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=quiz-readability-1';
 import { discoveryRetry, questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=learning-coach-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
@@ -16,7 +16,7 @@ import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=expedition-wayfinding-1';
 import { createScene } from './scene.js?v=expedition-wayfinding-1';
-import { createUI } from './ui.js?v=care-growth-1';
+import { createUI } from './ui.js?v=quiz-readability-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=learning-coach-1';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=learning-coach-1';
 import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=prism-clues-1';
@@ -39,7 +39,7 @@ import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-202612
 import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=battle-first-1';
 import { createBattleArena } from './battle_arena.js?v=battle-first-1';
 import { answerEvolutionExam, canResumeEvolutionExam, claimEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionReadiness,
-  evolutionExamView, retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=learning-coach-1';
+  evolutionExamView, retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=quiz-readability-1';
 import { megaForms, mountMegaPreview } from './pokemon_mega.js?v=mega-evolution-1';
 import { MEGA_COST, MEGA_DURATION_MS, activateMega, activeMega, megaEnergy, megaForm } from './mega_progress.js';
 
@@ -818,7 +818,7 @@ function boot() {
     }
     if (pokemonPanel.kind === 'supply') {
       const question = getBirdQuestion(pokemonPanel.id);
-      if (pokemonPanel.feedback) return { title:'상점 포인트 문제',
+      if (pokemonPanel.feedback) return { quizFeedback:true, title:'상점 포인트 문제',
         body:questionRetry(question) ? questionHint(question) : questionExplanation(question),
         actions:[questionRetry(question) ? {label:'새 문제', primary:true, action:{type:'SUPPLY_RETRY',id:question.id}}
           : {label:'상점으로', primary:true, action:{type:'SUPPLY_BACK'}}] };
@@ -917,7 +917,7 @@ function boot() {
     const question = getBirdQuestion(active.questionIds[0]);
     if (!question) return { title: '문제를 열 수 없어요', actions: [{ label:'닫기', action:{type:'CLOSE'} }] };
     if (active.status === 'quiz-feedback' || active.lastCorrect === false) {
-      return { layout:'pokemon-question', title:entry.name + ' 포획 도전', kicker:'함께 생각해요',
+      return { quizFeedback:true, layout:'pokemon-question', title:entry.name + ' 포획 도전', kicker:'함께 생각해요',
         body:questionRetry(question) ? questionHint(question) : questionExplanation(question), actions:[{ label:questionRetry(question) ? '새 문제' : '탐험 계속하기',
           action:{type:'POKEMON_QUESTION_RETRY',questionId:question.id}, primary:true }] };
     }
@@ -1012,7 +1012,7 @@ function boot() {
         const selected = question.choices.find(choice => choice.id === session.lastChoiceId);
         const correct = question.answerId === session.lastChoiceId;
         const canRetry = !correct && !session.retryRound && questionRetry(question);
-        return { title: correct ? '잘 풀었어요!' : '함께 생각해요', body: canRetry ? questionHint(question) : questionExplanation(question),
+        return { quizFeedback:true, title: correct ? '잘 풀었어요!' : '함께 생각해요', body: canRetry ? questionHint(question) : questionExplanation(question),
           icon: correct ? '✨' : '🌱', kicker: `${bird.name} · ${session.index + 1} / 3`, companionContext: { activity: 'jungle', question: question.prompt,
             choices: choiceOrder.map(id => question.choices.find(choice => choice.id === id).text), selected: selected?.text || '' }, actions: [
             { label: canRetry ? '새 문제' : session.index === 2 ? '마치기' : '다음 문제',
@@ -1130,6 +1130,7 @@ function boot() {
       const correct = choice?.id === question.answerId;
       const alreadyVisited = discoverySave.visitedIds.includes(mission.id);
       return {
+        quizFeedback: true,
         title: correct ? '잘 살펴봤어요!' : '함께 다시 살펴봐요',
         body: questionExplanation(question) + (alreadyVisited ? '\n이 장소는 이미 기록했어요.' : ''),
         icon: correct ? '✨' : '🌱',

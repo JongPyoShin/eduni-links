@@ -136,7 +136,7 @@
 }
 
 @media (max-width: 900px), (max-height: 550px), (pointer: coarse) and (max-width: 1366px) {
-  #panel:is([data-question="true"],[data-layout="pokemon-question"]) .card {
+  #panel:is([data-question="true"], [data-quiz-feedback="true"], [data-layout="pokemon-question"]) .card {
     min-height: 0;
     max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
     overflow-y: auto;
@@ -144,10 +144,8 @@
   }
 }
 @media (orientation: landscape) and (max-height: 550px) {
-  #panel[data-question="true"] .card {
-    width: min(60vw, 500px);
+  #panel:is([data-question="true"], [data-quiz-feedback="true"]) .card {
+    width: min(64vw, 520px);
     max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
-  #panel[data-question="true"] #panel-body { font-size: 21px; }
-  #panel[data-question="true"] #panel-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); }
 }

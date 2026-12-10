@@ -1,7 +1,7 @@
 import { buildMixedQuestionSet, getBirdQuestion } from './bird_learning.js?v=learning-coach-1';
 import { questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=learning-coach-1';
 
-import { evolutionReadiness } from './pokemon_evolution_exam.js?v=learning-coach-1';
+import { evolutionReadiness } from './pokemon_evolution_exam.js?v=quiz-readability-1';
 
 export const MEAL_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
@@ -83,13 +83,13 @@ export function careView(save, entry, now = Date.now()) {
       body:q.prompt, actions:quiz.choices.map(choice => ({label:q.choices.find(c=>c.id===choice).text,
         action:{type:'CARE_ANSWER',id,quizId:quiz.id,choice}}))};
   }
-  if (phase === 'retry') return {...base, question:true, title:'함께 생각해요',
+  if (phase === 'retry') return {...base, question:true, quizFeedback:true, title:'함께 생각해요',
     body:questionHint(getBirdQuestion(quiz.questionId)),
     actions:[{label:'새 문제', primary:true, action:{type:'CARE_RETRY',id,quizId:quiz.id}},back]};
-  if (phase === 'failed') return {...base, title:'이번 돌봄 시험을 마쳤어요',
+  if (phase === 'failed') return {...base, quizFeedback:true, title:'이번 돌봄 시험을 마쳤어요',
     body:questionExplanation(getBirdQuestion(quiz.questionId)),
     actions:[back, {label:'새 돌봄 시작', action:{type:'CARE_START',id}}]};
-  if (phase === 'ready') return {...base, body:questionExplanation(getBirdQuestion(quiz.questionId)) + '\n먹이가 준비됐어. 이제 밥을 줘 봐.' +
+  if (phase === 'ready') return {...base, quizFeedback:true, body:questionExplanation(getBirdQuestion(quiz.questionId)) + '\n먹이가 준비됐어. 이제 밥을 줘 봐.' +
     (!record.meals && save.partner?.id === id && save.partner.points < save.partner.needed
       ? ' 첫 식사로 친밀도가 1 올라요.' : ''),
     actions:[{label:'밥 주기',primary:true,action:{type:'CARE_FEED',id,quizId:quiz.id}},back]};

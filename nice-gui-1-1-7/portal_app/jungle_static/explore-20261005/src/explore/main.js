@@ -13,9 +13,9 @@ import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=
 import { movePlayer } from './movement.js';
 import { planMissionWalk } from './mission_navigation.js';
 import { createInput } from './input.js?v=field-story-20261202';
-import { createMinimap } from './minimap.js?v=biomes-1';
+import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
-import { createScene } from './scene.js?v=ridge-finale-1';
+import { createScene } from './scene.js?v=passage-signs-1';
 import { createUI } from './ui.js?v=firefly-gate-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
@@ -27,7 +27,7 @@ import { BIRD_LEARNING_KEY, birdRound, birdSessionVersion, buildBirdSession, bui
 import { LEARNING_BIRDS } from './bird_learning_content.js?v=jungle-discovery-20261205';
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=biomes-1';
 import { Vector3 } from 'three';
-import { deriveFieldStory, FIELD_STORY_TITLE, FIELD_STORY_PURPOSE } from './field_story.js?v=ridge-finale-1';
+import { deriveFieldStory } from './field_story.js?v=ridge-finale-1';
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
@@ -183,8 +183,59 @@ function boot() {
   const arrival = !redirectedFromPrism && REGION.passages?.find(passage => passage.to === ROUTE_PARAMS.get('via'))?.arrival;
   let position = { ...(arrival && world.canStand(arrival.x, arrival.z, .25) ? arrival : REGION.spawn) }, velocity = { x: 0, z: 0 };
   const minimap = createMinimap(document.querySelector('#minimap'), REGION);
-  if (REGION.passages?.length)
-    document.querySelector('#mobile-minimap figcaption').append(' · ■ 출구');
+  const passageSign = document.querySelector('#passage-sign');
+  const passageLegend = document.querySelector('#minimap-passages');
+  const passageAnchor = new Vector3();
+  let passageViews = [];
+  function refreshPassageSigns() {
+    passageViews = (REGION.passages ?? []).map(passage => {
+      const locked = passage.requiresPrism ? prismStep !== 'open'
+        : !!passage.requiresDiscovery && !discoverySave.visitedIds.includes(passage.requiresDiscovery);
+      const clue = passage.requiresPrism ? (prismStep === 'cave' ? '동굴 벽의 빛 단서가 필요해요' : '협곡 단서를 더 찾아요')
+        : (REGION.landmarks[passage.requiresDiscovery]?.name ?? '먼저 미션 단서를 기록해요');
+      return { ...passage, title:MAPS[passage.to].title, locked, clue };
+    });
+    presentation.setPassageLights(passageViews);
+    minimap.setPassages(passageViews);
+    const labels = passageViews.map(passage => {
+      const label = document.createElement('li');
+      label.textContent = (passage.locked ? '🔒 ' : '↓ ') + passage.title;
+      return label;
+    });
+    passageLegend.replaceChildren(...labels);
+    passageLegend.hidden = labels.length === 0;
+  }
+  function updatePassageSign() {
+    let nearest = null;
+    let closest = 9;
+    let projectedX, projectedY;
+    if (isExploring()) for (const passage of passageViews) {
+      const distance = Math.hypot(position.x - passage.x, position.z - passage.z);
+      if (distance > closest) continue;
+      passageAnchor.set(passage.x, (world.sampleSurface(passage.x,passage.z)?.height ?? 0) + 3.05, passage.z).project(camera.camera);
+      if (Math.abs(passageAnchor.x) > 1 || Math.abs(passageAnchor.y) > 1 || Math.abs(passageAnchor.z) > 1) continue;
+      closest = distance;
+      nearest = passage;
+      projectedX = passageAnchor.x;
+      projectedY = passageAnchor.y;
+    }
+    passageSign.hidden = !nearest;
+    if (!nearest) return;
+    const rect = canvas.getBoundingClientRect();
+    passageSign.dataset.state = nearest.locked ? 'locked' : 'open';
+    setText(passageSign.firstElementChild, (nearest.locked ? '🔒 ' : '↓ ') + nearest.title + ' 입구');
+    setText(passageSign.lastElementChild, nearest.locked ? '잠김 · ' + nearest.clue : '');
+    const half = passageSign.offsetWidth / 2;
+    const height = passageSign.offsetHeight;
+    const projectedLeft = rect.left + (projectedX + 1) * rect.width / 2;
+    const left = Math.min(rect.right - half - 8, Math.max(rect.left + half + 8, projectedLeft));
+    const mapRect = passageLegend.closest('figure').getBoundingClientRect();
+    const mapBottom = left - half < mapRect.right && left + half > mapRect.left ? mapRect.bottom : 0;
+    const hudBottom = Math.max(storyButton.getBoundingClientRect().bottom, mapBottom);
+    const projectedTop = rect.top + (1 - projectedY) * rect.height / 2;
+    passageSign.style.left = left + 'px';
+    passageSign.style.top = Math.min(rect.bottom - 10, Math.max(hudBottom + height + 7, projectedTop)) + 'px';
+  }
   let groundY = world.sampleSurface(position.x, position.z).height;
   let destination = null, destinationPointerId = null, missionWalk = null, disposed = false, contextLost = false;
   let autoWalkNeedsManualStep = false;
@@ -516,13 +567,14 @@ function boot() {
       || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === next.target) || REGION.bird : null;
     if (exit) storyTarget = exit;
     syncStoryButton(next, exit);
+    refreshPassageSigns();
     if (story.count > previousCount) notify(next ? `미션 완료! 다음은 ${next.goal}` : '하늘 능선까지 탐험했어요!');
   }
   const missionWalkAction = { label:'미션 장소로 가기', action:{type:'STORY_WALK'}, primary:true };
   function syncStoryButton(next = localStoryObjective(), exit = guideExit(next)) {
     storyButton.toggleAttribute('data-walking', !!missionWalk);
     setText(storyHeading, missionWalk ? '자동 이동 · ' + missionWalk.goal.name
-      : `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`);
+      : `메인 미션 · ${MAP.title}`);
     setText(storyGoal, missionWalk ? '이동 중지' : ridgeFinished() ? '바람 종을 울렸어요! · 자유 탐험'
       : bridge?.q.active ? '강가의 다리 고치기' : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
   }
@@ -965,7 +1017,7 @@ function boot() {
     if (bridge?.q.mode) return bridge.view();
     if (storyOpen) {
       const next = localStoryObjective();
-      const kicker = `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`;
+      const kicker = `메인 미션 · ${MAP.title} · ${story.count}/${story.cards.length}`;
       if (ridgeFinished()) return { icon:'🔔', title:'바람 종을 울렸어요!', kicker:'하늘 능선 도착',
         body:'딸랑! 동료와 함께 하늘 능선에 도착했어요. 지도에서 자유롭게 탐험하거나 메뉴에서 특별 미션을 찾아봐요.',
         actions:[{label:'자유 탐험 계속하기', action:{type:'CLOSE'},primary:true}] };
@@ -986,7 +1038,7 @@ function boot() {
         && visiblePokemonTargets().some(target => target.sourceId === next.target)
         && targetDirection(next.target).distance <= MAX_PHOTO_DISTANCE;
       return { icon: next.icon, title: next.goal, kicker,
-        body: `${FIELD_STORY_PURPOSE}\n\n${cameraLocked ? '먼저 캠프의 포켓몬을 잡으면 게임 카메라가 열려요.' : `${next.lead} ${next.how}`}`,
+        body: cameraLocked ? '먼저 캠프의 동료를 만나면 카메라가 열려요.' : next.how,
         actions: [missionWalkAction, ...(destinationMap !== MAP.id
           ? [{ label: `${MAPS[destinationMap].title} 가기`, action: { type: 'SELECT_MAP', mapId: destinationMap } }]
           : [{ label: canFrameBird ? '카메라 맞추기' : '탐험 계속하기', action: { type: canFrameBird ? 'STORY_CAMERA' : 'CLOSE' } }])] };
@@ -2245,7 +2297,7 @@ function boot() {
       presentation.actor.update(position,groundY,velocity,dt,elapsed);
       camera.update(position,groundY,dt,fieldBattle.frame);
       presentation.update(dt,elapsed,near,captured,nearby?.kind === 'learning-bird' ? nearby.id : null);
-      presentation.render(camera.camera); updatePokemonLabels(); updateToolView();
+      presentation.render(camera.camera); updatePokemonLabels(); updatePassageSign(); updateToolView();
       if (catchMode?.kind === 'choose') {
         const anchor = new Vector3(position.x, groundY + .9, position.z).project(camera.camera);
         const rect = canvas.getBoundingClientRect();

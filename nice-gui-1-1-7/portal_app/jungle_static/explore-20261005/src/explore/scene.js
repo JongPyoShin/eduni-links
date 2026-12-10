@@ -548,19 +548,28 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   for (const object of [...routeScenery.occluders, ...biomeScenery.occluders]) battleTrees.registerObject(object);
   const gatePost = new THREE.BoxGeometry(.35, 1.8, .38);
   const gateLight = new THREE.BoxGeometry(.58, .28, .56);
+  const gateLintel = new THREE.BoxGeometry(3.12, .28, .4);
   const stoneMaterial = new THREE.MeshStandardMaterial({ color:0x504f65, roughness:.9 });
   const lightMaterial = new THREE.MeshBasicMaterial({ color:0xffcd7c });
+  const lockedLight = new THREE.MeshBasicMaterial({ color:0xe67e64 });
+  const passageLights = new Map();
   let discoveryGate;
-  for (const {x,z,arrival,gate} of world.region.passages ?? []) {
+  for (const {x,z,arrival,gate,to} of world.region.passages ?? []) {
     const portal = new THREE.Group();
     portal.name = 'map-passage-beacons';
     portal.position.set(x,world.sampleSurface(x,z)?.height ?? 0,z);
     portal.rotation.y = Math.atan2(x-arrival.x,z-arrival.z);
+    const lights = [];
     for (const side of [-1,1]) {
       const post = new THREE.Mesh(gatePost,stoneMaterial), glow = new THREE.Mesh(gateLight,lightMaterial);
       post.position.set(side*1.28,.9,0); glow.position.set(side*1.28,1.89,0);
       portal.add(post,glow);
+      lights.push(glow);
     }
+    const lintel = new THREE.Mesh(gateLintel,stoneMaterial);
+    lintel.position.y = 2.13;
+    portal.add(lintel);
+    passageLights.set(to, lights);
     if (gate) {
       discoveryGate = new THREE.Mesh(new THREE.BoxGeometry(2.4,.52,.22), mat(0xb17d51));
       discoveryGate.position.y = .85;
@@ -656,6 +665,11 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     renderer, scene, actor, ground, bird, riverBridge, fieldBattle, learningBirds: learningBirds.birds,
     setWaterfallBridge(open) { waterfallDeck.visible = !!open; },
     setDiscoveryGate(open) { if (discoveryGate) discoveryGate.visible = !open; },
+    setPassageLights(passages) {
+      for (const {to, locked} of passages) {
+        for (const glow of passageLights.get(to) ?? []) glow.material = locked ? lockedLight : lightMaterial;
+      }
+    },
     ringWindChime() { landmarkAnimation?.ringBell(); },
     setWildPokemon(targets) {
       bird.visible = false;

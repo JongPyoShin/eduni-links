@@ -40,19 +40,21 @@ export function createMinimap(canvas, region, learningBirds = []) {
     map.beginPath(); map.arc(...point(landmark), 3, 0, Math.PI * 2);
     map.fillStyle = '#f7df72'; map.fill();
   }
-  for (const passage of region.passages ?? []) {
-    const [x,z] = point(passage);
-    map.fillStyle = '#753941';
-    map.fillRect(x-3,z-3,6,6);
-  }
+  let passages = [];
   let targets = learningBirds;
   let lastUpdate = -Infinity;
   return {
     setTargets(items) { targets = items; lastUpdate = -Infinity; },
+    setPassages(items) { passages = items; lastUpdate = -Infinity; },
     update(position, timestamp, storyTarget, liveTargets = targets) {
       if (timestamp - lastUpdate < 100) return;
       lastUpdate = timestamp;
       context.drawImage(background, 0, 0);
+      for (const passage of passages) {
+        const [x,z] = point(passage);
+        context.fillStyle = passage.locked ? '#8b2927' : '#12604b';
+        context.fillRect(x-3,z-3,6,6);
+      }
       for (const target of liveTargets) {
         context.beginPath(); context.arc(...point(target), 2.6, 0, Math.PI * 2);
         context.fillStyle = '#d87640'; context.fill();

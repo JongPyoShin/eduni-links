@@ -5,6 +5,14 @@ button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparen
 button:focus-visible { outline: 3px solid #f6c858; outline-offset: 3px; }
 #game, #world { position: fixed; inset: 0; width: 100%; height: 100%; }
 #world { display: block; touch-action: none; }
+#passage-sign { position: absolute; z-index: 1; transform: translate(-50%, -100%); pointer-events: none;
+  padding: 6px 10px; max-width: min(245px, calc(100vw - 24px)); border: 1px solid #fff5c7;
+  border-radius: 11px; background: #174d3c; color: #fffbed; text-align: center; box-shadow: 0 3px 10px #16302e44; }
+#passage-sign[data-state="locked"] { background: #763b29; border-color: #ffd2b8; }
+#passage-sign[hidden], #passage-sign small:empty, #game:has(#mobile-menu-button[aria-expanded="true"]) #passage-sign { display: none; }
+#passage-sign strong { display: block; font-size: 14px; }
+#passage-sign small { display: block; margin-top: 3px; font-size: 12px; }
+#minimap-passages { list-style: none; margin: 4px 0 0; padding: 0; text-align: left; font-size: 11px; line-height: 1.35; }
 #wild-pokemon-labels { position: fixed; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
 .wild-pokemon-name { position: absolute; transform: translate(-50%, -100%); max-width: min(180px, 42vw); padding: 3px 9px; border: 1px solid #fff9; border-radius: 999px; background: #173f35e8; color: #fffbe8; font-size: 14px; font-weight: 800; line-height: 1.35; text-align: center; white-space: nowrap; text-shadow: 0 1px 2px #102d28; box-shadow: 0 2px 8px #102d2855; pointer-events: none; }
 .wild-pokemon-name[hidden] { display: none; }

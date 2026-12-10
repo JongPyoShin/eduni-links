@@ -43,8 +43,12 @@ function questionsFor(fromId, targetId, seed, retry = false) {
   });
 }
 
+export function canResumeEvolutionExam(exam) {
+  return exam?.status === 'active' || (exam?.status === 'passed' && exam.claimReady === true);
+}
+
 export function startEvolutionExam(save, targetId, now = Date.now()) {
-  if (save.evolutionExam?.status === 'active' ||
+  if (canResumeEvolutionExam(save.evolutionExam) ||
       !evolutionExamOptions(save).some(entry => entry.id === targetId) ||
       !(save.items?.evolutionStone > 0)) return null;
   const fromId = save.partner.id;
@@ -104,9 +108,10 @@ export function claimEvolutionExam(save, { examId }, useEvolutionItem, now = Dat
 
 export function evolutionExamActions(save, fromId) {
   const exam = save.evolutionExam;
-  if (exam?.status === 'active') {
+  if (canResumeEvolutionExam(exam)) {
     return !fromId || exam.fromId === fromId
-      ? [{ label: '진화 시험 이어하기', primary: true, action: { type: 'EVOLUTION_OPEN' } }] : [];
+      ? [{ label: exam.claimReady ? '진화 결과 이어보기' : '진화 시험 이어하기',
+        primary: true, action: { type: 'EVOLUTION_OPEN' } }] : [];
   }
   if (fromId && save.partner?.id !== fromId) return [];
   return evolutionExamOptions(save).map(entry => ({ label: entry.name + ' 진화 시험',

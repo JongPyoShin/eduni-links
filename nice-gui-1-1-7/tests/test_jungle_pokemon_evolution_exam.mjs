@@ -58,7 +58,11 @@ test('three correct answers pass without spending; claim evolves once and preser
   assert.deepEqual(next.partner, save.partner);
   assert.deepEqual(next.careBySpecies, save.careBySpecies);
   next = JSON.parse(JSON.stringify(next));
+  assert.equal(evolutionExamActions(next, '7')[0].action.type, 'EVOLUTION_OPEN');
+  assert.deepEqual(evolutionExamActions(next, '8'), []);
+  assert.equal(startEvolutionExam(next, '8', 190), null);
   const action = evolutionExamView(next).actions.find(item => item.action.type === 'EVOLUTION_CLAIM').action;
+  assert.equal(claimEvolutionExam({ ...next, items: {} }, action, useEvolutionItem), null);
   const passed = claimEvolutionExam(next, action, useEvolutionItem, 200);
   assert.equal(passed.evolutionExam.status, 'claimed');
   assert.equal(passed.items.evolutionStone, 0);

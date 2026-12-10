@@ -75,7 +75,7 @@ export function partnerProgress(save) {
   const partner = save.partner;
   if (!partner) return '';
   if (partner.points >= partner.needed) return speciesById.get(partner.id).name + ' 진화 시험 준비 완료!';
-  return speciesById.get(partner.id).name + ' 키우는 중! 포켓몬을 ' +
+  return speciesById.get(partner.id).name + ' 키우는 중! ' +
     '친밀도를 ' + (partner.needed - partner.points) + ' 더 모으면 진화 시험에 도전할 수 있어요.';
 }
 

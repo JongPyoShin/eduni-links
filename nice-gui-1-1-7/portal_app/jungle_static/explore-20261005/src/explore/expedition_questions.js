@@ -102,7 +102,7 @@ EXPEDITION_ROWS['국어'].push(
   ["clue-exp-coach-vocab-challenge","challenge","“두 친구는 물을 길어 오는 일을 번갈아 맡았어.” 지수가 오늘 했다면 ‘번갈아’ 하는 일정은?","내일 민호, 모레 지수",["내일 지수, 모레 민호","내일 둘 다, 모레 둘 다"],"한 사람이 한 뒤에는 누구 차례일까?","번갈아는 서로 차례를 하나씩 바꾸어 한다는 뜻이야."],
 );
 EXPEDITION_ROWS['영어'].push(
-  ["clue-exp-coach-english-easy","easy","사진 속 여우는 탁자 아래에 있어. 관찰 노트에 들어갈 말은? ‘The fox is ___ the table.’","under",["on","beside"],"여우가 탁자에 올라간 건지, 탁자 밑에 숨은 건지 떠올려 봐.","탁자 아래에 있으니 under the table이라고 해."],
+  ["clue-exp-coach-english-easy","easy","여우가 탁자 아래에 숨었어. 관찰 노트에 들어갈 말은? ‘The fox is ___ the table.’","under",["on","beside"],"여우가 탁자에 올라간 건지, 탁자 밑에 숨은 건지 떠올려 봐.","탁자 아래에 있으니 under the table이라고 해."],
   ["clue-exp-coach-english-challenge","challenge","‘Take the small bag near the gate.’ near는 ‘가까이’라는 뜻이야. 어느 가방을 챙길까?","입구 가까이 있는 작은 가방",["입구 가까이 있는 큰 가방","입구에서 멀리 있는 작은 가방"],"small은 크기, near the gate는 장소를 알려 줘.","small과 near the gate를 함께 보면 입구 가까이 있는 작은 가방이야."],
 );
 EXPEDITION_ROWS['수학'].push(

@@ -5,10 +5,10 @@ export function createUI(onAction) {
   const closeButton = document.querySelector('#panel-close');
   const prompt = document.querySelector('#panel-body');
   prompt.tabIndex = -1;
-  const evolution = document.createElement('div');
-  evolution.className = 'evolution-reveal';
-  evolution.hidden = true;
-  prompt.before(evolution);
+  const reveal = document.createElement('div');
+  reveal.className = 'evolution-reveal';
+  reveal.hidden = true;
+  prompt.before(reveal);
   const growth = document.createElement('p');
   growth.className = 'care-growth';
   growth.hidden = true;
@@ -65,9 +65,9 @@ export function createUI(onAction) {
       }
       growth.textContent = view.growth || '';
       growth.hidden = !view.growth;
-      evolution.replaceChildren();
-      evolution.hidden = !view.evolutionReveal;
-      evolution.classList.remove('is-revealing');
+      reveal.replaceChildren();
+      reveal.hidden = !view.evolutionReveal;
+      reveal.classList.remove('is-revealing');
       if (view.evolutionReveal) {
         const stages = document.createElement('div');
         stages.className = 'evolution-stages';
@@ -88,11 +88,11 @@ export function createUI(onAction) {
         }
         const controls = document.createElement('div');
         controls.className = 'evolution-animation-controls';
-        const finish = () => evolution.classList.remove('is-revealing');
+        const finish = () => reveal.classList.remove('is-revealing');
         const play = () => {
           finish();
           void stages.offsetWidth;
-          evolution.classList.add('is-revealing');
+          reveal.classList.add('is-revealing');
         };
         for (const [label, action] of [['다시 보기', play], ['건너뛰기', finish]]) {
           const button = document.createElement('button');
@@ -104,7 +104,7 @@ export function createUI(onAction) {
         stages.addEventListener('animationend', event => {
           if (event.animationName === 'evolution-appear') finish();
         });
-        evolution.append(stages, controls);
+        reveal.append(stages, controls);
         play();
       }
       if (view.pattern) {

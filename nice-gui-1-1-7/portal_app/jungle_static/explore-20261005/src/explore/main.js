@@ -448,7 +448,7 @@ function boot() {
     url.searchParams.delete('specialMission'); url.searchParams.delete('via');
     if (options.via) url.searchParams.set('via', MAP.id);
     if (options.mission) url.searchParams.set('specialMission', options.mission);
-    location.assign(url.href);
+    location.replace(url.href);
   }
   function recordBoundary(reason) {
     if (frameDiagnostics) frameDiagnostics.boundary(reason, performance.now(), { focused: document.hasFocus(), visibility: document.visibilityState });
@@ -1807,7 +1807,7 @@ function boot() {
     if (action.type === 'CODEX_BACK' && learningPanel) { learningPanel = { kind: 'collection', tab: codexTab }; renderPanel(); return; }
     if (action.type === 'CODEX_BIRD_FIND' && LEARNING_BIRD_BY_ID.has(action.id)) {
       const bird = LEARNING_BIRD_BY_ID.get(action.id);
-      if (bird.mapId !== MAP.id) { const url = new URL(location.href); url.searchParams.set('map', bird.mapId); url.searchParams.set('bird', bird.id); location.assign(url.href); return; }
+      if (bird.mapId !== MAP.id) { const url = new URL(location.href); url.searchParams.set('map', bird.mapId); url.searchParams.set('bird', bird.id); location.replace(url.href); return; }
       learningPanel = null; selectedLearningBirdId = bird.id; guideOpen = true; pause(); syncHud(); renderPanel(); return;
     }
     if (action.type === 'CODEX_BIRD_START' && learningPanel?.kind === 'bird-detail' && action.id === learningPanel.birdId) {

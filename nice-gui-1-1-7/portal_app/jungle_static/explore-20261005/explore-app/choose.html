@@ -68,5 +68,12 @@
     </a>
     <nav aria-label="탐험 메뉴"><a href="/portal/games">게임 목록으로</a></nav>
   </main>
+  <script>
+    document.getElementById('explorer-choice').addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      location.replace(event.currentTarget.href);
+    });
+  </script>
 </body>
 </html>

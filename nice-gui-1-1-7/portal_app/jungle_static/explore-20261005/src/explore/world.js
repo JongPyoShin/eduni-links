@@ -39,6 +39,15 @@ const SURFACE_COLORS = {
   'mist-snowfield': { grass:[.75,.84,.90], dirt:[.53,.66,.77] },
 };
 
+// Broad strata and the weathered shoulder are painted into the existing terrain mesh.
+const GROUND_TINTS = {
+  'river-meadow': [.16,.28,.10], camp: [.32,.24,.12], waterfall: [.19,.32,.30],
+  cave: [.24,.21,.36], 'giant-tree': [.22,.23,.09], 'sky-ridge': [.44,.43,.37],
+  'echo-canyon': [.44,.22,.13], 'prism-depths': [.24,.34,.54],
+  'sun-grassland': [.47,.40,.15], 'shell-coast': [.83,.72,.48],
+  'mist-snowfield': [.54,.68,.79],
+};
+
 function colorForSurface(surface, seed, props = 'river-meadow') {
   const jitter = ((seed * 1103515245 + 12345) >>> 16 & 255) / 255;
   if (props === 'river' || props === 'river-meadow') {
@@ -99,9 +108,10 @@ export function createWorld(region) {
       const isWater = Boolean(region.water && z < region.water.edgeZ);
       const onSecretRoute = secretSegments.some(([a,b]) => distanceToSegment(x,z,a,b) <= secret.width / 2) ||
         !!secret && Math.hypot(x-secret.destination.x,z-secret.destination.z) < 4.3;
-      const onTrail = onSecretRoute || trailSegments.some(({ a, b, halfWidth }) => distanceToSegment(x, z, a, b) <= halfWidth);
-      const surface = isWater ? "water" : onTrail ? "dirt" : "grass";
-      cells[row * columns + column] = { surface, walkable: !isWater, onSecretRoute };
+      const trailEdge = trailSegments.reduce((nearest, {a,b,halfWidth}) =>
+        Math.min(nearest, distanceToSegment(x,z,a,b) - halfWidth), Infinity);
+      const surface = isWater ? "water" : onSecretRoute || trailEdge <= 0 ? "dirt" : "grass";
+      cells[row * columns + column] = { surface, walkable: !isWater, onSecretRoute, trailEdge };
     }
   }
   const cellHeight = (cellRow, cellColumn, vertexRow, vertexColumn) => {
@@ -127,11 +137,16 @@ export function createWorld(region) {
       const surface = cells[cell].onSecretRoute ? 'secret' : cells[cell].surface;
       const color = colorForSurface(surface, cell, region.props);
       if (surface === 'grass' || surface === 'dirt') {
-        const wave = Math.sin(x0 * .25 + Math.sin(z0 * .19)) * Math.cos(z0 * .29);
-        const tone = wave * (surface === 'dirt' ? .026 : .058);
-        color[0] += tone;
-        color[1] += tone * .78;
-        color[2] += tone * .61;
+        const x = x0 + cellSize / 2, z = z0 + cellSize / 2;
+        const {trailEdge} = cells[cell];
+        const patch = Math.sin(x * .33 + Math.sin(z * .48)) * Math.cos(z * .37 + Math.sin(x * .26));
+        const grain = Math.sin(x * 2.94 + z * 1.42) * Math.cos(z * 3.1);
+        const shoreline = region.water ? Math.max(0, 1 - (z-region.water.edgeZ)/3.1) : 0;
+        const shoulder = Math.max(0, 1 - Math.abs(trailEdge-.34)/1.28);
+        const tint = GROUND_TINTS[region.id] || GROUND_TINTS['river-meadow'];
+        const blend = surface === 'grass' ? .20 + .24 * patch + .38 * shoulder + .32 * shoreline : .14 * shoulder;
+        for (let k = 0; k < 3; k++) color[k] += (tint[k] - color[k]) * Math.min(.82, Math.max(0,blend))
+          + (surface === 'grass' ? .055 : .031)*patch + .019*grain;
       }
       for (let i = 0; i < 4; i += 1) {
         positions.set(points[i], (base + i) * 3);

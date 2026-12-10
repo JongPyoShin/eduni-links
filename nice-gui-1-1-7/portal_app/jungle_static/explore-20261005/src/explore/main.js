@@ -8,14 +8,14 @@ import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } 
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
 import { MAPS, getMap } from './region.js?v=prism-clues-1';
-import { createWorld } from './world.js?v=journey-feedback-1';
+import { createWorld } from './world.js?v=expedition-verges-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=bridge-practice-1';
 import { movePlayer } from './movement.js';
 import { planMissionWalk } from './mission_navigation.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
-import { createScene } from './scene.js?v=journey-feedback-1';
+import { createScene } from './scene.js?v=expedition-verges-1';
 import { createUI } from './ui.js?v=firefly-gate-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';

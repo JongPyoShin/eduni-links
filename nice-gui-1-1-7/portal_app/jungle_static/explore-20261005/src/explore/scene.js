@@ -10,8 +10,8 @@ import { POKEMON_BALLS } from './pokemon_balls.js';
 import { createFieldBattle } from './field_battle.js?v=mega-evolution-1';
 import { createCaveSecretRoute } from './cave_hidden_route.js';
 import { createGiantTreeSecretRoute } from './giant_tree_hidden_route.js';
-import { createConnectedMapScenery } from './connected_map_scenery.js?v=echo-canyon-landscape-1';
-import { createBiomeScenery } from './biome_scenery.js?v=journey-feedback-1';
+import { createConnectedMapScenery } from './connected_map_scenery.js?v=expedition-verges-1';
+import { createBiomeScenery } from './biome_scenery.js?v=expedition-verges-1';
 
 export function createForestCanopy(scene, world, trees, registerTreeParts) {
   if (!trees.length) return [];

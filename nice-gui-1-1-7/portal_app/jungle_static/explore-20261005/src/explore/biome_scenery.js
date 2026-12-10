@@ -25,12 +25,14 @@ export function createBiomeScenery(scene, world) {
       return {a,dx,dz,den:dx*dx+dz*dz,half:(path.width || 2.8)/2};
     }));
   const placed = [];
+  const obstacles = region.obstacles || [];
   function clear(x,z,radius) {
     const {minX,maxX,minZ,maxZ}=region.bounds;
     if (x-radius<minX || x+radius>maxX || z-radius<minZ || z+radius>maxZ) return false;
     if (biome==='shell-coast' && z-radius<(region.water?.edgeZ ?? -12)+.2) return false;
     if (anchors.some(a=>Math.hypot(x-a.x,z-a.z)<radius+Math.max(a.radius || 0,2.9))) return false;
     if (placed.some(a=>Math.hypot(x-a.x,z-a.z)<radius+a.radius+.5)) return false;
+    if (obstacles.some(a=>Math.hypot(x-a.x,z-a.z)<radius+a.radius*.55)) return false;
     return segments.every(({a,dx,dz,den,half})=>{
       const t=den ? Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/den)) : 0;
       return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)>radius+half+.4;
@@ -161,6 +163,18 @@ export function createBiomeScenery(scene, world) {
     p(box,0x72533f,-.59,.37,.64,.55,.47,.57);
     p(box,0xb58c5a,.53,.41,.74,.63,.55,.60);
   }
+  function campHearth(p) {
+    p(facet,0xa6875e,0,.08,0,1.46,.16,1.26);
+    for (let i=0; i<7; i++) {
+      const a=i*2*Math.PI/7;
+      p(bough,0x7e6b55,Math.cos(a)*.83,.20,Math.sin(a)*.83,.29,.19,.23,0,a);
+    }
+    p(post,0x694a32,0,.29,0,.19,1.12,.18,Math.PI/2,0,.62);
+    p(post,0x9f6a3b,0,.31,0,.18,1.11,.18,Math.PI/2,0,-.62);
+    p(facet,0xed883b,-.14,.44,.05,.25,.57,.29,.19);
+    p(cone,0xffd37a,.09,.57,-.02,.24,.66,.24,-.24);
+    for (const side of [-1,1]) p(post,0x7c5738,1.06*side,.24,.18,.28,1.38,.30,Math.PI/2,0,.8);
+  }
   function basaltFall(p) {
     for (const [x,z,h] of [[-1,.16,1.2],[-.35,-.27,2.65],[.42,.11,2.18],[1.12,.25,1.43]]) {
       p(facet,0x4c6463,x,h*.47,z,.66,h,.80,.06,x);
@@ -204,6 +218,24 @@ export function createBiomeScenery(scene, world) {
     'shell-coast':['shell-bank',beachShells,1.87], 'mist-snowfield':['snow-cornice',serac,1.96],
   };
   const [feature,draw,radius] = framing[biome];
+  if (biome==='camp') {
+    // The footpath enters here before the player ever sees the camp spawn.
+    const arrival = passages[0]?.arrival || region.spawn;
+    addFeature('arrival-shelter',arrival,1.66,4.2,-2.34,campShelter,true,1.22);
+    addFeature('arrival-hearth',arrival,1.24,4.0,-.87,campHearth,false,.86);
+    addFeature('camp-lookout',landmarks[1] || arrival,1.45,3.9,-2.25,campShelter,true,.89);
+  }
+  const routes = [...(region.trails || []), ...(region.passageTrails || [])].filter(path=>path.points.length>1);
+  for (const [index, path] of routes.entries()) {
+    const middle=Math.max(1,Math.floor(path.points.length/2)), a=path.points[middle-1], b=path.points[middle];
+    const length=Math.hypot(b.x-a.x,b.z-a.z);
+    if (length<4) continue;
+    const bearing=Math.atan2(b.z-a.z,b.x-a.x);
+    const shoulder={x:(a.x+b.x)/2,z:(a.z+b.z)/2};
+    const side=index%2 ? 1 : -1;
+    addFeature(feature+'-bend',shoulder,radius*.79,3.7,bearing+side*Math.PI/2,draw,false,.76);
+    addFeature(feature+'-verge',b,radius*.72,4.0,bearing-side*Math.PI/2,draw,false,.67);
+  }
   addFeature(feature,region.spawn,radius,5.5,.68,draw);
   addFeature(feature,region.spawn,radius*.65,4.15,-.48,draw,false,.65);
   addFeature(feature,landmarks.at(1) || region.spawn,radius,5.8,-1.1,draw);

@@ -178,6 +178,15 @@ export function createConnectedMapScenery(scene, world) {
       place(identity[0],anchor,2.15,4.5,flank,identity[1]);
       place('stratified-wall',anchor,2.55,5.7,flank+Math.PI,layeredWall);
     }
+    for (const [index, path] of r.passageTrails.entries()) {
+      const middle = Math.max(1, Math.floor(path.points.length / 2));
+      const a = path.points[middle-1], b = path.points[middle];
+      if (Math.hypot(b.x-a.x,b.z-a.z)<8) continue;
+      const stop = { x:(a.x+b.x)/2, z:(a.z+b.z)/2 };
+      const side = Math.atan2(b.z-a.z,b.x-a.x) + (index%2 ? 1 : -1)*Math.PI/2;
+      place('route-wall',stop,2.50,4.5,side,layeredWall);
+      place('route-shoulder',stop,1.80,4.4,side+Math.PI,p=>mesa(p,index%3));
+    }
     for (const [i, landmark] of landmarks.entries()) {
       place('stratified-wall',landmark,2.55,6.4,-1.85-i*.21,layeredWall);
     }

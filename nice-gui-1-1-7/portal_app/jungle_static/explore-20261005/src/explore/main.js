@@ -8,14 +8,14 @@ import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } 
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
 import { MAPS, getMap } from './region.js?v=prism-clues-1';
-import { createWorld } from './world.js?v=map-framing-1';
+import { createWorld } from './world.js?v=journey-feedback-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=bridge-practice-1';
 import { movePlayer } from './movement.js';
 import { planMissionWalk } from './mission_navigation.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
-import { createScene } from './scene.js?v=map-framing-1';
+import { createScene } from './scene.js?v=journey-feedback-1';
 import { createUI } from './ui.js?v=firefly-gate-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
@@ -468,7 +468,9 @@ function boot() {
       audioContext ||= new AudioContextCtor();
       if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
       const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
-      const now = audioContext.currentTime, notes = kind === 'bell' ? [1047, 784] : kind === 'collection' ? [660, 880] : kind === 'correct' ? [587, 740] : [440, 554];
+      const cues = { bell:[1047,784], collection:[660,880], correct:[587,740], arrival:[523,659],
+        gate:[523,784], retry:[392,330] };
+      const now = audioContext.currentTime, notes = cues[kind] ?? [440,554];
       oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(notes[0], now);
       if (notes[1]) oscillator.frequency.setValueAtTime(notes[1], now + .07);
       gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(.055, now + .025); gain.gain.exponentialRampToValueAtTime(.0001, now + .2);
@@ -633,6 +635,7 @@ function boot() {
         return;
       }
     }
+    feedbackAt('arrival', position);
     stopMissionWalk(goal.name + '에 도착했어요. 직접 살펴봐요.');
   }
   function localStoryObjective() {
@@ -1447,6 +1450,7 @@ function boot() {
       storyOpen=false;
       const wasComplete=bridge.q.complete;
       bridge.handle(encountered?.kind === 'bridge' ? 'BRIDGE_BUILD' : action.type,action.value);
+      if (action.type === 'BRIDGE_PLACE' && bridge.q.message) playCue('retry');
       if (action.type === 'BRIDGE_GO') { startMissionWalk(); return; }
       if (!wasComplete && bridge.q.complete) crossingFocus=camera.setFocus({x:0,y:.4,z:-10},1);
       refreshStory();
@@ -1904,7 +1908,7 @@ function boot() {
       const question = discoveryPanel.retry || mission;
       if (action.type === 'DISCOVERY_ANSWER' && action.id === discoveryPanel.id && discoveryPanel.kind === 'question' &&
           question.choices.some(choice => choice.id === action.choiceId)) {
-        if (question.answerId === action.choiceId) feedbackAt('correct', REGION.landmarks[action.id]);
+        feedbackAt(question.answerId === action.choiceId ? 'correct' : 'retry', REGION.landmarks[action.id]);
         discoveryPanel = { ...discoveryPanel, kind:'feedback', choiceId:action.choiceId };
         renderPanel();
       } else if (action.type === 'DISCOVERY_RETRY' && action.id === discoveryPanel.id && discoveryPanel.kind === 'feedback' &&
@@ -1931,14 +1935,17 @@ function boot() {
               dispatch({type:'TRAIL_LOOT', treasureId:'ridge-bell', text:'하늘 능선 탐험 완료!'});
           }
         }
+        const openedWalk = firstRecord && REGION.passages?.find(passage => passage.requiresDiscovery === action.id);
         const rangBell = firstRecord && MAP.id === 'sky-ridge' && action.id === 'windChime';
-        if (firstRecord) feedbackAt('collection', REGION.landmarks[action.id], {cue:rangBell ? 'bell' : 'collection'});
+        if (firstRecord) feedbackAt(openedWalk ? 'gate' : 'collection', openedWalk || REGION.landmarks[action.id],
+          { fallbackIfFar:true, cue:rangBell ? 'bell' : openedWalk ? 'gate' : 'collection' });
         if (rangBell) presentation.ringWindChime();
         if (selectedTargetId === action.id) selectedTargetId = null;
         discoveryPanel = null;
         if (rangBell) storyOpen = true;
         else if (mapComplete()) guideOpen = true;
         awardMapStamp(); refreshProgression(); pause(); syncHud(); renderPanel();
+        if (openedWalk) notify(MAPS[openedWalk.to].title + ' 입구가 열렸어요.');
         if (firstRecord && localMew && MEW_SEED_IDS.includes(action.id)) {
           const seeds = mewSeeds(progression);
           notify(seeds === MEW_SEED_IDS.length ? '별씨 3/3 · 특별 미션에서 별씨 오솔길을 찾아요!'

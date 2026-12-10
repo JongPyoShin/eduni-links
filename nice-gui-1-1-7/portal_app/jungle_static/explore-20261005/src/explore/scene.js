@@ -431,24 +431,28 @@ function createFeedbackEffects(scene, isReducedMotion) {
   particles.name = 'reused-feedback-points'; particles.visible = false; scene.add(particles);
   const ring = new THREE.Mesh(new THREE.RingGeometry(.24, .32, 24), new THREE.MeshBasicMaterial({ color: 0xffe58b, transparent: true, opacity: .8, depthWrite: false }));
   ring.name = 'reused-feedback-ring'; ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
-  const colors = { discovery: 0xffe58b, correct: 0x9de3b0, collection: 0x9edcff };
-  const burstCounts = { discovery: 12, correct: 20, collection: 32 };
+  const colors = { discovery: 0xffe58b, correct: 0x9de3b0, collection: 0x9edcff,
+    arrival: 0xfff0aa, gate: 0xb5f1df, retry: 0xffac88 };
+  const burstCounts = { discovery: 12, correct: 20, collection: 32, arrival: 8, gate: 16, retry: 0 };
+  let lastKind = null;
   let activeCount = 0, elapsed = 1, emittedCount = 0, lastBurstCount = 0, ringStartScale = .55, ringGrowth = 1.15;
   function emit(kind, x, y, z) {
     if (![x, y, z].every(Number.isFinite)) return;
     elapsed = 0;
+    lastKind = kind;
     const color = colors[kind] || colors.discovery;
-    ringStartScale = kind === 'collection' ? 1.05 : .55; ringGrowth = kind === 'collection' ? 2 : 1.15;
+    ringStartScale = kind === 'collection' || kind === 'gate' ? 1.05 : .55;
+    ringGrowth = kind === 'retry' ? .2 : kind === 'collection' || kind === 'gate' ? 2 : 1.15;
     ring.position.set(x, y + .045, z); ring.material.color.setHex(color); ring.material.opacity = .82; ring.scale.setScalar(ringStartScale); ring.visible = true;
     if (isReducedMotion()) { activeCount = 0; lastBurstCount = 0; particles.visible = false; geometry.setDrawRange(0, 0); return; }
-    activeCount = Math.min(burstCounts[kind] || burstCounts.discovery, capacity); lastBurstCount = activeCount; emittedCount += activeCount; particles.position.set(x, y + .16, z);
+    activeCount = Math.min(burstCounts[kind] ?? burstCounts.discovery, capacity); lastBurstCount = activeCount; emittedCount += activeCount; particles.position.set(x, y + .16, z);
     particles.material.color.setHex(color); particles.material.opacity = .9;
     for (let index = 0; index < activeCount; index += 1) {
       const angle = index * 2.399963 + emittedCount * .13, speed = .35 + (index % 4) * .09, offset = index * 3;
       positions[offset] = 0; positions[offset + 1] = 0; positions[offset + 2] = 0;
       velocities[offset] = Math.cos(angle) * speed; velocities[offset + 1] = .45 + (index % 3) * .12; velocities[offset + 2] = Math.sin(angle) * speed;
     }
-    geometry.attributes.position.needsUpdate = true; geometry.setDrawRange(0, activeCount); particles.visible = true;
+    geometry.attributes.position.needsUpdate = true; geometry.setDrawRange(0, activeCount); particles.visible = activeCount > 0;
   }
   function update(dt) {
     if (elapsed >= .75) return;
@@ -466,7 +470,7 @@ function createFeedbackEffects(scene, isReducedMotion) {
     }
     ring.material.opacity = .82 * fade; ring.scale.setScalar(ringStartScale + elapsed * ringGrowth);
   }
-  return { emit, update, stats() { return { capacity, activeCount, emittedCount, lastBurstCount, ringVisible: ring.visible }; } };
+  return { emit, update, stats() { return { capacity, activeCount, emittedCount, lastBurstCount, lastKind, ringVisible: ring.visible }; } };
 }
 
 export function createScene(canvas, world, { quality = 'standard' } = {}) {

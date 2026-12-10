@@ -17,13 +17,14 @@ export function createBiomeScenery(scene, world) {
   const material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.77});
   const dummy = new THREE.Object3D(), tint = new THREE.Color();
   const landmarks = Object.values(region.landmarks || {}), passages = region.passages || [];
-  const anchors = [region.spawn,...landmarks,...passages,...passages.map(p=>p.arrival),region.bird,region.bonusEncounterAt,
+  const anchors = [region.spawn,...landmarks,...passages,region.bird,region.bonusEncounterAt,
     ...(region.wildSpots || []),region.specialRoute?.destination].filter(Boolean);
   const segments = [region.trail,...(region.trails || []),...(region.passageTrails || []),region.specialRoute]
     .filter(Boolean).flatMap(path => path.points.slice(1).map((b,i)=> {
       const a=path.points[i], dx=b.x-a.x, dz=b.z-a.z;
       return {a,dx,dz,den:dx*dx+dz*dz,half:(path.width || 2.8)/2};
     }));
+  const arrivals = passages.map(p=>p.arrival).filter(Boolean);
   const placed = [];
   const obstacles = region.obstacles || [];
   function clear(x,z,radius) {
@@ -31,6 +32,7 @@ export function createBiomeScenery(scene, world) {
     if (x-radius<minX || x+radius>maxX || z-radius<minZ || z+radius>maxZ) return false;
     if (biome==='shell-coast' && z-radius<(region.water?.edgeZ ?? -12)+.2) return false;
     if (anchors.some(a=>Math.hypot(x-a.x,z-a.z)<radius+Math.max(a.radius || 0,2.9))) return false;
+    if (arrivals.some(a=>Math.hypot(x-a.x,z-a.z)<radius+(biome==='camp'?1.2:2.9))) return false;
     if (placed.some(a=>Math.hypot(x-a.x,z-a.z)<radius+a.radius+.5)) return false;
     if (obstacles.some(a=>Math.hypot(x-a.x,z-a.z)<radius+a.radius*.55)) return false;
     return segments.every(({a,dx,dz,den,half})=>{
@@ -149,21 +151,52 @@ export function createBiomeScenery(scene, world) {
     p(box,snow,.76,.83,.265,.29,.19,.05);
   }
   function riverTerrace(p) {
-    p(facet,0x665746,0,.38,0,2.13,.86,1.33,0,.15);
-    p(facet,0xa78354,-.05,.78,.05,1.96,.29,1.18,0,.15);
-    p(facet,0x769553,-.21,1.03,-.12,1.59,.27,1.04,0,.15);
-    for (const [i,x] of [-.85,-.51,.20,.73,1.05].entries())
-      p(cone,i%2 ? 0xc0ac62 : 0x699253,x,.41,.88,.14,.72+i*.085,.16,-.15,.2);
+    p(bough,0x715c44,0,.17,0,2.0,.43,1.20,0,.22);
+    p(bough,0x6c894c,-.20,.47,-.10,1.74,.42,1.17,0,.22);
+    p(bough,0x8dab5c,-.65,.77,-.23,.98,.48,.81,0,-.4);
+    p(bough,0x47744a,.30,.76,-.36,1.09,.49,.69,0,.18);
+    p(bough,0xa99b69,1.17,.20,.68,.47,.31,.33,0,.56);
+    for (const [i,x] of [-1.25,-.92,-.62,.43,.62,.82,.99].entries()) {
+      p(cone,i%2 ? 0xcfbe75 : 0x64834d,x,.31, .55+.19*Math.cos(i),.12,.58+.065*i,.11,-.18,.2);
+    }
   }
   function campShelter(p) {
-    p(box,0xc3a86f,0,.14,0,2.82,.21,1.87);
-    for (const direction of [-1,1]) {
-      p(box,0xd8a85b,.67*direction,1.33,0,1.64,.13,2.51,0,0,.78*direction);
-      p(post,wood,1.11*direction,.79,-.91,.11,1.53,.11);
-      p(post,wood,1.11*direction,.79,.91,.11,1.53,.11);
+    p(box,0xad8857,0,.10,0,2.75,.18,2.02);
+    p(box,0x7b9a83,0,.82,-.94,1.98,1.39,.13);
+    for (const side of [-1,1]) {
+      p(box,side<0 ? 0x347f71 : 0x5f9f83,.61*side,1.27,0,1.74,.11,2.47,0,0,-.73*side);
+      p(box,0xe9c77d,.51*side,1.35,.73,1.54,.045,.18,0,0,-.73*side);
+      p(post,wood,1.09*side,.78,-.93,.10,1.51,.10);
+      p(post,wood,1.09*side,.78,.92,.10,1.51,.10);
     }
-    p(box,0x72533f,-.59,.37,.64,.55,.47,.57);
-    p(box,0xb58c5a,.53,.41,.74,.63,.55,.60);
+    p(post,wood,0,1.05,.92,.10,2.08,.10);
+    p(box,0xdba962,-.62,.32,.71,.55,.40,.55);
+    p(box,0x876041,.67,.25,.75,.61,.31,.50);
+  }
+  function campPennant(p) {
+    p(facet,0x9d7650,0,.12,0,.55,.24,.48);
+    p(post,wood,0,.95,0,.16,1.90,.16);
+    p(box,0xddab54,.38,1.75,0,.80,.42,.075,0,0,-.13);
+    p(box,0x397368,.51,1.68,.044,.22,.21,.02,0,0,-.13);
+    p(bough,0xffe3a2,0,1.92,0,.11,.13,.11);
+    p(box,0x997850,-.28,.22,-.43,.55,.34,.43);
+  }
+  function tideShelf(p) {
+    p(facet,0x927c63,0,.22,0,2.33,.42,1.68,0,.2);
+    p(facet,0xc2ab8a,-.04,.48,0,2.12,.22,1.51,0,.2);
+    p(facet,0x579796,-.09,.59,-.10,1.70,.055,1.19,0,.2);
+    p(facet,0x81bab0,.29,.62,-.15,.96,.028,.72,0,.2);
+    p(bough,shell,-.90,.66,.43,.45,.17,.24,0,-.2);
+    p(bough,coral,-.70,.67,.54,.20,.15,.31,0,.41);
+    p(bough,0x8c7561,1.27,.64,-.30,.40,.27,.46,0,.32);
+    p(bough,0xd5be98,1.01,.69,-.64,.48,.30,.39,0,.32);
+  }
+  function snowShelf(p) {
+    p(bough,0x608b99,0,.24,0,2.28,.44,1.32,0,.23);
+    p(bough,0x99c0cb,-.26,.53,-.08,2.07,.39,1.24,0,.23);
+    p(bough,snow,-.39,.77,-.13,1.88,.35,1.08,0,.23);
+    p(bough,0xc7e0e4,.88,.34,.74,.90,.33,.57,0,.47);
+    p(bough,snow,1.16,.54,.76,.74,.26,.50,0,.47);
   }
   function campHearth(p) {
     p(facet,0xa6875e,0,.08,0,1.46,.16,1.26);
@@ -217,15 +250,29 @@ export function createBiomeScenery(scene, world) {
     waterfall:['basalt-water-shelf',basaltFall,2.04], cave:['stalagmite-bank',caveFin,1.95],
     'giant-tree':['exposed-roots',ancientRoots,2.10], 'sky-ridge':['ridge-spires',ridgeCrest,1.98],
     'prism-depths':['crystal-wall',prismCluster,1.86], 'sun-grassland':['acacia-edge',umbrella,2.24],
-    'shell-coast':['shell-bank',beachShells,1.87], 'mist-snowfield':['snow-cornice',serac,1.96],
+    'shell-coast':['tide-shelf',tideShelf,1.99], 'mist-snowfield':['snow-cornice',snowShelf,1.96],
   };
   const [feature,draw,radius] = framing[biome];
   if (biome==='camp') {
     // The footpath enters here before the player ever sees the camp spawn.
     const arrival = passages[0]?.arrival || region.spawn;
-    addFeature('arrival-shelter',arrival,1.66,4.2,-2.34,campShelter,true,1.22);
-    addFeature('arrival-hearth',arrival,1.24,4.0,-.87,campHearth,false,.86);
-    addFeature('camp-lookout',landmarks[1] || arrival,1.45,3.9,-2.25,campShelter,true,.89);
+    addFeature('arrival-shelter',arrival,1.46,3.75,-1.48,campShelter,true,1.04);
+    addFeature('arrival-pennant',arrival,.65,3.08,.99,campPennant,true,.91);
+    addFeature('arrival-hearth',arrival,1.05,3.68,1.28,campHearth,false,.82);
+    addFeature('camp-centre-hearth',region.spawn,1.38,4.05,-1.50,campHearth,false,1.02);
+    addFeature('camp-lookout',landmarks[1] || arrival,1.46,4.00,-2.25,campShelter,true,.92);
+  }
+  if (biome==='river-meadow') {
+    addFeature('trailhead-thicket',region.spawn,1.95,4.35,-1.22,riverTerrace,true,1.07);
+    addFeature('riverbend-thicket',landmarks[1],1.70,4.15,-.52,riverTerrace,true,1.06);
+  }
+  if (biome==='shell-coast' || biome==='mist-snowfield') {
+    const arrival=passages[0]?.arrival || region.spawn;
+    const shore=biome==='shell-coast';
+    const shelf=shore ? tideShelf : snowShelf;
+    addFeature('arrival-shelf',arrival,1.92,4.15,-2.10,shelf,false,1.04);
+    addFeature('arrival-rim',arrival,1.36,3.95,-.12,shore ? drift : fir,false,.83);
+    addFeature('side-trail-shelf',landmarks[1] || region.spawn,1.81,4.45,-1.63,shelf,false,1.04);
   }
   const routes = [...(region.trails || []), ...(region.passageTrails || [])].filter(path=>path.points.length>1);
   for (const [index, path] of routes.entries()) {

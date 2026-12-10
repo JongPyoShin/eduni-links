@@ -143,9 +143,9 @@ export function createWorld(region) {
         const patch = Math.sin(x * .33 + Math.sin(z * .48)) * Math.cos(z * .37 + Math.sin(x * .26));
         const grain = Math.sin(x * 2.94 + z * 1.42) * Math.cos(z * 3.1);
         const shoreline = region.water ? Math.max(0, 1 - (z-region.water.edgeZ)/3.1) : 0;
-        const shoulder = Math.max(0, 1 - Math.abs(trailEdge-.34)/1.28);
+        const shoulder = Math.max(0, 1 - Math.abs(trailEdge-.68)/1.86);
         const tint = GROUND_TINTS[region.id] || GROUND_TINTS['river-meadow'];
-        const blend = surface === 'grass' ? .20 + .24 * patch + .38 * shoulder + .32 * shoreline : .14 * shoulder;
+        const blend = surface === 'grass' ? .18 + .29*patch + .50*shoulder + .31*shoreline : .17*shoulder;
         for (let k = 0; k < 3; k++) color[k] += (tint[k] - color[k]) * Math.min(.82, Math.max(0,blend))
           + (surface === 'grass' ? .055 : .031)*patch + .019*grain;
       }

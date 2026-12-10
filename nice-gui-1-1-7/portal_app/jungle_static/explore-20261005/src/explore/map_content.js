@@ -63,7 +63,12 @@ export const MAP_CONTENT = Object.freeze({
     {id:'tree-food',prompt:'다람쥐가 나무 아래에서 찾는 먹이는 무엇일까요?',answerId:'acorn',explanation:'도토리와 씨앗을 모아 먹거나 숨겨요.',choices:choices('acorn','도토리와 씨앗','작은 물고기')},
     {id:'tree-home',prompt:'다람쥐가 안전하게 쉬기 좋은 곳은 어디일까요?',answerId:'tree-hollow',explanation:'나무 구멍은 비와 포식자를 피하기 좋아요.',choices:choices('tree-hollow','나무의 빈 구멍','개울 한가운데')},
   ]}, discoveries:[
-    mission('barkPattern', '고목 둘레를 재려고 두 끈을 썼어. 빨간 끈은 한 바퀴 감고 남고 파란 끈은 끝이 닿지 않아. 어느 끈이 더 길까?', '같은 나무를 한 번 감았을 때 끝을 봐.', '한 바퀴 넘는 빨간 끈이 한 바퀴 못 도는 파란 끈보다 길어.', [{"id":"solve","text":"빨간 끈"},{"id":"other","text":"파란 끈"},{"id":"another","text":"두 끈이 같아"}]),
+    { ...mission('barkPattern','고목 표지판에 “물가를 피하고, 바람 리본이 있는 길로 가요”라고 적혀 있어요. 어느 길이 능선으로 갈까요?',
+      '물가인지, 리본이 있는지 하나씩 확인해요.','마른 길이고 리본도 있어요. 두 단서가 모두 맞아요.',
+      [{id:'other',text:'리본이 있는 물가 길'},{id:'solve',text:'리본이 있는 마른 길'},{id:'another',text:'리본이 없는 마른 길'}]),
+      title:'고목 길 표지판', retry:{ prompt:'이번 표지판에는 “나무 그늘을 지나고, 새 발자국이 있는 길로 가요”라고 적혀 있어요. 어느 길일까요?',
+        hint:'그늘과 발자국이 둘 다 있는 길을 찾아요.', explanation:'그늘도 있고 새 발자국도 있는 길이에요.', answerId:'solve',
+        choices:[{id:'solve',text:'새 발자국이 있는 그늘 길'},{id:'other',text:'새 발자국이 있는 햇볕 길'},{id:'another',text:'새 발자국이 없는 그늘 길'}] } },
     mission('seedTrail', '접시 세 개에 도토리가 왼쪽부터 3개, 2개, 1개 있어. 어느 접시에서 어디로 1개를 옮기면 모두 같아질까?', '가장 많은 곳과 적은 곳을 찾아봐.', '3에서 하나를 덜어 1에 더하면 모두 2개야.', [{"id":"other","text":"오른쪽에서 왼쪽으로"},{"id":"another","text":"가운데에서 오른쪽으로"},{"id":"solve","text":"왼쪽에서 오른쪽으로"}]),
     mission('hollowEcho', '나무 구멍에 떨어진 깃털을 꺼내려고 해. 입구는 좁고 깃털은 깊이 있어. 어떤 집게가 맞을까?', '입구를 통과하고 깃털에도 닿아야 해.', '가늘어야 들어가고 길어야 닿아.', [{"id":"another","text":"가늘지만 짧은 집게"},{"id":"solve","text":"길고 가는 집게"},{"id":"other","text":"길고 굵어 안 들어가는 집게"}]),
   ], animalAt:{x:22,z:13}, waterEdge:null, hills:[{x:0,z:0,height:1.0}], props:'giant-tree' },

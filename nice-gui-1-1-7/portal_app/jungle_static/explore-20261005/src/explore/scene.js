@@ -316,6 +316,7 @@ function createLandmarkDetails(scene, world) {
 function createMapLandmarks(scene, world) {
   const props = world.region.props, group = new THREE.Group();
   const animations = [];
+  let animationTime = 0, bellRingUntil = 0;
   group.name = `landmarks-${props}`; scene.add(group);
   const material = (color, extra={}) => new THREE.MeshStandardMaterial({color,roughness:.86,...extra});
   const wood=material(0x795737), pale=material(0xe3c78e), water=material(0x55c6d2,{transparent:true,opacity:.78});
@@ -348,10 +349,25 @@ function createMapLandmarks(scene, world) {
     } else if(props==='sky-ridge'){
       if(item.id==='windRibbon'){for(const [i,offset] of [-1.5,-.7,.9].entries())add(cone,rock,x+offset,y+1.2,z,.75,2.4-(i%2)*.4,.65);add(box,pale,x,y+2.4,z,.12,1.7,.12);const ribbon=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.68),gold);ribbon.position.set(x+.55,y+2.05,z);ribbon.rotation.y=.25;group.add(ribbon);animations.push(time=>{ribbon.rotation.z=.16*Math.sin(time*2.2);ribbon.position.x=x+.55+.18*Math.sin(time*2.2);});}
       else if(item.id==='cloudShadow'){for(let i=0;i<3;i++)add(sphere,pale,x-1+i*.9,y+2.3,z,.65,.35,.55);const shadow=new THREE.Mesh(new THREE.CircleGeometry(1.3,16),material(0x78899a,{transparent:true,opacity:.45,side:THREE.DoubleSide}));shadow.rotation.x=-Math.PI/2;shadow.position.set(x,y+.035,z);shadow.receiveShadow=true;group.add(shadow);}
-      else {add(box,wood,x,y+.5,z,1.8,.16,1.05);const chime=add(new THREE.TorusGeometry(.34,.06,6,12),gold,x,y+1.25,z,.7,.7,.7);for(let i=0;i<3;i++)add(box,pale,x-.55+i*.55,y+.92,z,.045,.58,.045);animations.push(time=>{chime.rotation.z=.12*Math.sin(time*2.4+index);});}
+      else {
+        add(box,wood,x,y+.5,z,1.8,.16,1.05);
+        const chime=add(new THREE.TorusGeometry(.34,.06,6,12),gold,x,y+1.25,z,.7,.7,.7);
+        const tubes=Array.from({length:3},(_,i)=>add(box,pale,x-.55+i*.55,y+.92,z,.045,.58,.045));
+        animations.push(time=>{
+          const swing=Math.max(0,bellRingUntil-animationTime)*Math.sin(time*13)*.45;
+          chime.rotation.z=.12*Math.sin(time*2.4+index)+swing;
+          tubes.forEach((tube,i)=>{tube.rotation.z=swing*(1-i*.2);});
+        });
+      }
     }
   }
-  return { update(time, reducedMotion) { for (const animate of animations) animate(reducedMotion ? 0 : time); } };
+  return {
+    ringBell() { bellRingUntil = animationTime + 1.5; },
+    update(time, reducedMotion) {
+      animationTime = time;
+      for (const animate of animations) animate(reducedMotion ? 0 : time);
+    },
+  };
 }
 
 function createSpawnStoryVignette(scene, world) {
@@ -640,6 +656,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     renderer, scene, actor, ground, bird, riverBridge, fieldBattle, learningBirds: learningBirds.birds,
     setWaterfallBridge(open) { waterfallDeck.visible = !!open; },
     setDiscoveryGate(open) { if (discoveryGate) discoveryGate.visible = !open; },
+    ringWindChime() { landmarkAnimation?.ringBell(); },
     setWildPokemon(targets) {
       bird.visible = false;
       for (const entry of learningBirds.birds) {

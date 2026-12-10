@@ -7,7 +7,9 @@ export const PASSAGES = {
   cave: [{ to: 'echo-canyon', x: 24, z: -16, arrival: { x: 22, z: -14 } },
     { to: 'waterfall', x: -28, z: 13, arrival: { x: -25, z: 13 } },
     { to: 'giant-tree', x: -23, z: 5, arrival: { x: -23, z: 7 }, requiresDiscovery: 'glowTrail', gate: true }],
-  'giant-tree': [{ to: 'cave', x: -28, z: 15, arrival: { x: -25, z: 15 } }],
+  'giant-tree': [{ to: 'cave', x: -28, z: 15, arrival: { x: -25, z: 15 } },
+    { to: 'sky-ridge', x: -21, z: 5, arrival: { x: -21, z: 7 }, requiresDiscovery: 'barkPattern', gate: true }],
+  'sky-ridge': [{ to: 'giant-tree', x: 20, z: 10, arrival: { x: 17, z: 10 } }],
   'echo-canyon': [
     { to: 'cave', x: -25, z: 16, arrival: { x: -23, z: 14 } },
     { to: 'prism-depths', x: 25, z: 2, arrival: { x: 23, z: 2 } },

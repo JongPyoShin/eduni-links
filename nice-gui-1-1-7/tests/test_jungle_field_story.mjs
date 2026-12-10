@@ -121,11 +121,13 @@ test('standard Y opens once, waits for neutral on reconnect and never advances a
   input.dispose();
 });
 
-test('giant tree broadcast accepts the corresponding new capture and retains legacy observations', () => {
+test('giant tree uses the trail sign and keeps previous capture or observation progress', () => {
   const saved = fresh();
   const field = deriveProgression(saved.maps, saved.journal);
   const card = roles => deriveFieldStory(field, {}, roles).cards.find(c => c.mapId === 'giant-tree');
   assert.equal(card({'giant-tree':['bird2']}).earned, false);
   assert.equal(card({'giant-tree':['bird1']}).earned, true);
-  assert.equal(getLearningBirds(MAPS['giant-tree'].region)[0].id, card({}).target);
+  assert.equal(card({}).target, 'barkPattern');
+  saved.maps.find(map => map.id === 'giant-tree').visitedIds = ['barkPattern'];
+  assert.equal(progress(saved).cards.find(c => c.mapId === 'giant-tree').earned, true);
 });

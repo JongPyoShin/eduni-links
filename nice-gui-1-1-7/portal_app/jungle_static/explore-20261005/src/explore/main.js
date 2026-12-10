@@ -1,24 +1,24 @@
 import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=mega-evolution-1';
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, specialStatus, specialTarget } from './special_encounters.js?v=linked-maps-1';
-import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=firefly-gate-1';
+import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=ridge-finale-1';
 import { mountCareScene } from './care_scene.js?v=pet-play-visible-1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
-import { MAPS, getMap } from './region.js?v=firefly-gate-1';
+import { MAPS, getMap } from './region.js?v=ridge-finale-1';
 import { createWorld } from './world.js?v=firefly-gate-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202-mission-1';
 import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=biomes-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
-import { createScene } from './scene.js?v=firefly-gate-1';
+import { createScene } from './scene.js?v=ridge-finale-1';
 import { createUI } from './ui.js?v=firefly-gate-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
-import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=firefly-gate-1';
+import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=ridge-finale-1';
 import { createFrameClock } from './frame_clock.js';
 import { createFrameDiagnostics } from './frame_diagnostics.js';
 import { classifyCanvasSize, isPrimaryCanvasTap, ownsCanvasTap } from './mobile_events.js';
@@ -26,7 +26,7 @@ import { BIRD_LEARNING_KEY, birdRound, birdSessionVersion, buildBirdSession, bui
 import { LEARNING_BIRDS } from './bird_learning_content.js?v=jungle-discovery-20261205';
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=biomes-1';
 import { Vector3 } from 'three';
-import { deriveFieldStory, FIELD_STORY_TITLE, FIELD_STORY_PURPOSE } from './field_story.js?v=firefly-gate-1';
+import { deriveFieldStory, FIELD_STORY_TITLE, FIELD_STORY_PURPOSE } from './field_story.js?v=ridge-finale-1';
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
@@ -407,7 +407,7 @@ function boot() {
       audioContext ||= new AudioContextCtor();
       if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
       const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
-      const now = audioContext.currentTime, notes = kind === 'collection' ? [660, 880] : kind === 'correct' ? [587, 740] : [440, 554];
+      const now = audioContext.currentTime, notes = kind === 'bell' ? [1047, 784] : kind === 'collection' ? [660, 880] : kind === 'correct' ? [587, 740] : [440, 554];
       oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(notes[0], now);
       if (notes[1]) oscillator.frequency.setValueAtTime(notes[1], now + .07);
       gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(.055, now + .025); gain.gain.exponentialRampToValueAtTime(.0001, now + .2);
@@ -482,7 +482,7 @@ function boot() {
       world.setWaterfallBridge(!!exit);
       presentation.setWaterfallBridge(!!exit);
     }
-    if (MAP.id === 'cave') {
+    if (REGION.passages?.some(passage => passage.gate)) {
       world.setDiscoveryGate(!!exit);
       presentation.setDiscoveryGate(!!exit);
     }
@@ -491,25 +491,30 @@ function boot() {
       || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === next.target) || REGION.bird : null;
     if (exit) storyTarget = exit;
     setText(storyHeading, `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`);
-    setText(storyGoal, bridge?.q.active ? '강가의 다리 고치기' : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
+    setText(storyGoal, ridgeFinished() ? '바람 종을 울렸어요! · 자유 탐험' : bridge?.q.active ? '강가의 다리 고치기'
+      : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
     if (story.count > previousCount) notify(next ? `미션 완료! 다음은 ${next.goal}` : '하늘 능선까지 탐험했어요!');
   }
   function localStoryObjective() {
     const local = story.cards.find(card => card.mapId === MAP.id);
+    if (ridgeFinished()) return null;
     if ((REGION.waterfallBridge && !openWalkingExit()) ||
         (MAP.id === 'cave' && !local.earned) ||
-        (MAP.id === 'giant-tree' && ROUTE_PARAMS.get('via') === 'cave' && !local.earned)) return local;
+        (MAP.id === 'giant-tree' && !openWalkingExit()) ||
+        MAP.id === 'sky-ridge') return local;
     return story.next;
   }
   function openWalkingExit() {
     return REGION.passages?.find(passage => passage.requiresDiscovery && discoverySave.visitedIds.includes(passage.requiresDiscovery));
   }
   function guideExit(next) {
-    return REGION.waterfallBridge || MAP.id === 'cave' || next?.mapId === 'camp' ? openWalkingExit() : null;
+    return REGION.waterfallBridge || MAP.id === 'cave' || MAP.id === 'giant-tree' || next?.mapId === 'camp' ? openWalkingExit() : null;
   }
+  function ridgeFinished() { return MAP.id === 'sky-ridge' && discoverySave.visitedIds.includes('windChime'); }
   const exitGoal = exit => ({
     cave:'다리를 건너 반딧불 동굴로 가기', camp:'열린 길을 따라 캠프로 가기',
     'giant-tree':'열린 길을 따라 고목으로 가기',
+    'sky-ridge':'열린 길을 따라 하늘 능선으로 가기',
   })[exit.to];
   function persistToolJournal(next) {
     const result = saveProgressionJournal(next, storage);
@@ -864,11 +869,15 @@ function boot() {
     if (storyOpen) {
       const next = localStoryObjective();
       const kicker = `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`;
+      if (ridgeFinished()) return { icon:'🔔', title:'바람 종을 울렸어요!', kicker:'하늘 능선 도착',
+        body:'딸랑! 동료와 함께 하늘 능선에 도착했어요. 지도에서 자유롭게 탐험하거나 메뉴에서 특별 미션을 찾아봐요.',
+        actions:[{label:'자유 탐험 계속하기', action:{type:'CLOSE'},primary:true}] };
       const exit = guideExit(next);
       if (exit) return { icon: '🧭', title: exitGoal(exit), kicker,
         body: ({ cave:'다리 끝에 초록빛이 보여요. 판자 위를 걸어서 동굴 입구까지 가요.',
           camp:'발자국 끝에서 캠프로 이어지는 길을 찾았어요. 미니맵의 금색 고리까지 직접 걸어가요.',
-          'giant-tree':'반딧불이 고목으로 가는 길을 비춰 줘요. 미니맵의 금색 고리까지 직접 걸어가요.' })[exit.to],
+          'giant-tree':'반딧불이 고목으로 가는 길을 비춰 줘요. 미니맵의 금색 고리까지 직접 걸어가요.',
+          'sky-ridge':'바람 리본을 따라가요. 미니맵의 금색 고리까지 걸으면 하늘 능선에 도착해요.' })[exit.to],
         actions: [{ label: '길 따라가기', action: { type: 'CLOSE' }, primary: true }] };
       if (!next) return { icon: '🏁', title: '하늘 능선 탐험 완료!', kicker,
         body: story.cards.at(-1).report,
@@ -958,7 +967,8 @@ function boot() {
         companionContext: { activity: 'jungle', question: question.prompt, choices: choices.map(item => item.text), selected: choice?.text || '' },
         actions: correct
           ? [{ label: alreadyVisited ? '기록 확인하고 돌아가기' : REGION.waterfallBridge && mission.id === 'steppingStones'
-            ? '판자 놓기' : MAP.id === 'cave' && mission.id === 'glowTrail' ? '고목 길 열기' : '발견 기록하기',
+            ? '판자 놓기' : ({'cave:glowTrail':'고목 길 열기','giant-tree:barkPattern':'능선 길 열기',
+              'sky-ridge:windChime':'바람 종 울리기'})[`${MAP.id}:${mission.id}`] || '발견 기록하기',
             action: { type: 'DISCOVERY_RECORD', id: mission.id }, primary: true }]
           : !discoveryPanel.retry
             ? [{ label:'새 문제', action:{type:'DISCOVERY_RETRY',id:mission.id}, primary:true }]
@@ -1003,7 +1013,7 @@ function boot() {
     if (mapComplete() && state.mode==='result' && view) return {...view,title:'탐험 완료!',body:`${view.body}\n\n세 장소와 ${MAP.animal.name} 관찰을 모두 기록했어요.`,actions:[...view.actions,...(nextMapId()?[{label:'다음 지도',action:{type:'NEXT_MAP'},primary:true}]:[]),{label:'이 지도 다시 둘러보기',action:{type:'REVISIT_MAP'}}]};
     return view;
   }
-  function feedbackAt(kind, target, { fallbackIfFar = false } = {}) {
+  function feedbackAt(kind, target, { fallbackIfFar = false, cue = kind } = {}) {
     if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return;
     let x = target.x, z = target.z;
     if (fallbackIfFar) {
@@ -1014,7 +1024,7 @@ function boot() {
     }
     const surface = world.sampleSurface(x, z);
     presentation.emitFeedback?.(kind, x, surface?.height || 0, z);
-    playCue(kind);
+    playCue(cue);
   }
   function samplePhotoCandidate() {
     const samples = presentation.wildPokemon.filter(({ target }) => target.role !== 'animal').map(({ target, position: worldPosition }) => {
@@ -1756,11 +1766,18 @@ function boot() {
               dispatch({type:'TRAIL_LOOT', treasureId:'bridge-planks', text:'폭포 다리가 열렸어요!'});
             if (MAP.id === 'cave' && action.id === 'glowTrail')
               dispatch({type:'TRAIL_LOOT', treasureId:'firefly-gate', text:'고목으로 가는 길이 열렸어요!'});
+            if (MAP.id === 'sky-ridge' && action.id === 'windChime')
+              dispatch({type:'TRAIL_LOOT', treasureId:'ridge-bell', text:'하늘 능선 탐험 완료!'});
           }
         }
-        if (firstRecord) feedbackAt('collection', REGION.landmarks[action.id]);
+        const rangBell = firstRecord && MAP.id === 'sky-ridge' && action.id === 'windChime';
+        if (firstRecord) feedbackAt('collection', REGION.landmarks[action.id], {cue:rangBell ? 'bell' : 'collection'});
+        if (rangBell) presentation.ringWindChime();
         if (selectedTargetId === action.id) selectedTargetId = null;
-        discoveryPanel = null; if(mapComplete()) guideOpen=true; awardMapStamp(); refreshProgression(); pause(); syncHud(); renderPanel();
+        discoveryPanel = null;
+        if (rangBell) storyOpen = true;
+        else if (mapComplete()) guideOpen = true;
+        awardMapStamp(); refreshProgression(); pause(); syncHud(); renderPanel();
         if (opensPassage && canEnterMap('prism-depths', storage)) notify('프리즘 심층이 열렸어요! 금빛 기둥 사이의 출구로 가요.');
       } else if (action.type === 'CLOSE') {
         discoveryPanel = null; pause(); syncHud(); renderPanel();

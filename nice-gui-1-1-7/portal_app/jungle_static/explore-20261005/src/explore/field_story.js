@@ -18,13 +18,13 @@ export const FIELD_STORY = [
     sceneCue: '초록 불빛을 따라가요',
     goal: '반짝이는 반딧불 길 찾기', lead: '다리 너머에서 본 초록빛이 여기서도 반짝여요.',
     how: '미니맵의 금색 고리를 따라가서 반딧불을 살펴봐요.', report: '불빛의 주인공은 반딧불이야. 고목 뿌리 쪽으로 하나둘 날아가네.' },
-  { mapId: 'giant-tree', icon: '🪵', card: '고목의 숨은 손님', kind: 'bird', target: 'woodpecker',
+  { mapId: 'giant-tree', icon: '🪵', card: '고목 길 표지판', kind: 'discovery', target: 'barkPattern',
     sceneCue: '고목 곁 손님을 찾아요',
-    goal: '고목 뿌리에서 포켓몬 찾기', lead: '반딧불을 따라 고목에 왔어. 뿌리 사이의 포켓몬이 능선으로 가는 길을 알고 있대.',
-    how: '고목에 숨은 친구에게 맞는 볼을 준비해요. 도감 속 동료와 팀을 이뤄 배틀에 도전해 봐요.', report: '고목 손님까지 도감에 담았어. 조용히 들어 봐. 능선에서 딸랑 소리가 나!' },
+    goal: '고목 표지판에서 능선 길 찾기', lead: '반딧불을 따라 고목에 왔어. 뿌리 옆 표지판이 능선 길을 알려 줘.',
+    how: '미니맵의 금색 고리에서 표지판을 읽고 열린 길로 걸어가요.', report: '고목을 지나니 능선에서 딸랑 소리가 나!' },
   { mapId: 'sky-ridge', icon: '🔔', card: '능선의 끝인사', kind: 'discovery', target: 'windChime',
     sceneCue: '바람 종의 인사를 찾아요',
-    goal: '하늘 능선의 바람 종 찾기', lead: '능선에서 딸랑 소리가 나. 동료와 함께 바람 종까지 가 보자.',
+    goal: '하늘 능선에서 바람 종 울리기', lead: '능선에서 딸랑 소리가 나. 동료와 함께 바람 종까지 가 보자.',
     how: '하늘 능선의 바람 종 가까이에서 종을 살펴보고 기록해요.', report: '딸랑! 발자국을 찾던 강가부터 폭포와 고목까지 한눈에 보여. 동료와 하늘 능선에 도착했어!' },
 ];
 
@@ -34,7 +34,8 @@ export function deriveFieldStory(progression, collectedBirds, pokemonRoles = {})
     let earned;
     switch (stage.kind) {
       case 'discovery': earned = map?.visitedIds?.includes(stage.target) ||
-        (stage.mapId === 'waterfall' && progression.photoIds.includes('egret')); break;
+        (stage.mapId === 'waterfall' && progression.photoIds.includes('egret')) ||
+        (stage.mapId === 'giant-tree' && (pokemonRoles[stage.mapId]?.includes('bird1') || collectedBirds.woodpecker?.observedCount > 0)); break;
       case 'animal': earned = map?.animalCaptured; break;
       case 'bird': earned = pokemonRoles[stage.mapId]?.includes('bird1') || collectedBirds[stage.target]?.observedCount > 0; break;
       case 'photo': earned = progression.photoIds.includes(stage.target); break;

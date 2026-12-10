@@ -59,7 +59,7 @@ test('connected maps have walkable two-way exits and require all three canyon di
     for (const passage of region.passages) {
       assert.ok(MAPS[passage.to].region.passages.some(other => other.to === id));
       if (passage.gate) {
-        assert.equal(passage.requiresDiscovery,'glowTrail');
+        assert.equal(passage.requiresDiscovery, id === 'cave' ? 'glowTrail' : 'barkPattern');
         assert.equal(world.canStand(passage.x,passage.z,.25),false);
         world.setDiscoveryGate(true);
       }

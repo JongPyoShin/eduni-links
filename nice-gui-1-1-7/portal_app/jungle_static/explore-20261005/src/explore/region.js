@@ -1,5 +1,5 @@
-import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=firefly-gate-1';
-import { PASSAGES } from './map_passages.js?v=firefly-gate-1';
+import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=ridge-finale-1';
+import { PASSAGES } from './map_passages.js?v=ridge-finale-1';
 
 const TRAIL_POINTS = [
   { x: -8, z: 6 },
@@ -172,7 +172,7 @@ function createMapRegion(content) {
     passages,
     passageTrails,
     waterfallBridge: content.id === 'waterfall' ? { x:18, nearZ:-8.5, farZ:-15, width:3, height:.17 } : null,
-    wildSpots: passages.length && !['camp','waterfall','giant-tree'].includes(content.id)
+    wildSpots: passages.length && !['camp','waterfall','giant-tree','sky-ridge'].includes(content.id)
       ? [{ id:'trail-wild', x:-10, z:4, radius:1.3 }, { id:'ridge-wild', x:10, z:-3, radius:1.3 }]
       : null,
     trail: baseTrail,
@@ -196,7 +196,7 @@ function createMapRegion(content) {
     const t = Math.max(0, Math.min(1, ((x-a.x)*dx + (z-a.z)*dz) / (dx*dx + dz*dz || 1)));
     return Math.hypot(x-a.x-t*dx, z-a.z-t*dz) < clearance;
   };
-  const treeCount = content.props === 'cave' || (passages.length && !['camp','waterfall','giant-tree'].includes(content.id)) ? 0 : content.props === 'giant-tree' ? 24 : 48;
+  const treeCount = content.props === 'cave' || (passages.length && !['camp','waterfall','giant-tree','sky-ridge'].includes(content.id)) ? 0 : content.props === 'giant-tree' ? 24 : 48;
   const rockCount = content.props === 'cave' || content.props === 'sky-ridge' ? 32 : 18;
   const grassCount = ['cave','prism-depths','mist-snowfield','shell-coast'].includes(content.props) ? 20 : 100;
   for (const [type, count] of [['tree', treeCount], ['rock', rockCount], ['grass', grassCount]]) {

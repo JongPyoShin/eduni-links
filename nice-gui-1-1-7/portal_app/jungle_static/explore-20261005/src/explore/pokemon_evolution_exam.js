@@ -17,6 +17,15 @@ export function evolutionExamOptions(save) {
   return [...(nextForms.get(partner.id) || [])].map(pokemonDexEntry);
 }
 
+export function evolutionReadiness(save, id) {
+  const partner = save.partner;
+  if (!nextForms.has(id) || partner?.id !== id || !save.caught?.[id] || save.caught[id].trained) return '';
+  const remaining = Math.max(0, partner.needed - partner.points);
+  const progress = '친밀도 ' + Math.min(partner.points, partner.needed) + ' / ' + partner.needed + ' · ';
+  if (remaining) return progress + '진화까지 ' + remaining + ' 더 필요해요.';
+  return progress + (save.items?.evolutionStone > 0 ? '진화 시험을 볼 수 있어요.' : '상점에서 진화의 돌 1개를 준비해요.');
+}
+
 function questionsFor(fromId, targetId, seed, retry = false) {
   const baskets = retry ? 7 : 5;
   const used = retry ? 3 : 2;
@@ -143,7 +152,8 @@ export function evolutionExamView(save, targetId) {
   const passed = exam.status === 'passed' || exam.status === 'claimed';
   const entry = pokemonDexEntry(exam.targetId);
   return { title: exam.claimReady ? '진화 시험 합격!' : passed ? entry.name + ' 진화 성공!' : '진화 시험 결과',
-    layout: 'pokemon-question', image: entry.portrait,
+    layout: 'pokemon-question', image: exam.status === 'claimed' ? null : entry.portrait,
+    evolutionReveal: exam.status === 'claimed' ? [pokemonDexEntry(exam.fromId), entry] : null,
     kicker: '정답 ' + exam.correct + ' / 3',
     body: exam.claimReady ? (save.items?.evolutionStone > 0 ? '세 문제를 모두 맞혔어요. 진화의 돌 한 개를 사용해 진화할 수 있어요.'
       : '진화의 돌이 부족해요. 돌을 준비한 뒤 진화하기를 눌러 주세요.')

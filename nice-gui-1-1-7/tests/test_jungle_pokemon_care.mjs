@@ -13,7 +13,7 @@ const original = () => ({...loadPokemonEncounters(null), caught: {25:{count:1}, 
 test('one care quiz unlocks one explicit meal; wrong answers and reload preserve the quiz', () => {
   const storage = new Map();
   const store = {getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
-  let save = original();
+  let save = {...original(), partner:{id,points:1,needed:3}};
   const entry = {id,name:'피카츄',portrait:'25.webp'};
   assert.equal(mealStatus(save,id,now).phase,'start');
   assert.equal(updatePetCare(save,{type:'CARE_FEED',id},'easy',now),null);
@@ -47,11 +47,19 @@ test('one care quiz unlocks one explicit meal; wrong answers and reload preserve
   const feed = {type:'CARE_FEED',id,quizId:quiz.id};
   save = updatePetCare(save,feed,'easy',now+60000);
   assert.equal(save.careBySpecies[id].meals,1);
+  assert.equal(save.partner.points,2);
   assert.equal(updatePetCare(save,feed,'easy',now+60001),null);
   assert.equal(mealStatus(save,id,now+60000+MEAL_INTERVAL_MS-1).phase,'rest');
   assert.equal(mealStatus(save,id,now+60000+MEAL_INTERVAL_MS).phase,'start');
   const restarted = updatePetCare(save,begin,'easy',now+60000+MEAL_INTERVAL_MS,rng);
   assert.notEqual(restarted.careBySpecies[id].quiz.id,quiz.id);
+  const nextQuiz = restarted.careBySpecies[id].quiz;
+  const nextTime = now + 60000 + MEAL_INTERVAL_MS;
+  const ready = updatePetCare(restarted,{...answer,quizId:nextQuiz.id,
+    choice:getBirdQuestion(nextQuiz.questionId).answerId},'easy',nextTime);
+  const fed = updatePetCare(ready,{...feed,quizId:nextQuiz.id},'easy',nextTime);
+  assert.equal(fed.careBySpecies[id].meals,2);
+  assert.equal(fed.partner.points,2);
   assert.equal(updatePetCare(restarted,{...answer,choice:q.answerId},'easy',now+60000+MEAL_INTERVAL_MS),null);
 });
 

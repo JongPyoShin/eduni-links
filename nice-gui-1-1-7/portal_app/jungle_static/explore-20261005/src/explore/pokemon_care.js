@@ -1,6 +1,8 @@
 import { buildMixedQuestionSet, getBirdQuestion } from './bird_learning.js?v=question-retry-1';
 import { questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=question-retry-1';
 
+import { evolutionReadiness } from './pokemon_evolution_exam.js?v=care-growth-1';
+
 export const MEAL_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export function ownsCarePet(save, id) {
@@ -50,7 +52,12 @@ export function updatePetCare(save, action, difficulty, now = Date.now(), random
     record = {...previous, meals:previous.meals + 1, lastFedAt:now,
       lastQuestionId:previous.quiz.originalQuestionId || previous.quiz.questionId, quiz:null};
   } else return null;
-  return {...save, careBySpecies:{...save.careBySpecies, [id]:record}};
+  let partner = save.partner;
+  if (action.type === 'CARE_FEED' && !previous.meals && partner?.id === id &&
+      !save.caught[id].trained && partner.points < partner.needed) {
+    partner = {...partner, points:partner.points + 1};
+  }
+  return {...save, partner, careBySpecies:{...save.careBySpecies, [id]:record}};
 }
 
 export const petPlayControls = id => [
@@ -66,7 +73,10 @@ export function careView(save, entry, now = Date.now()) {
   const back = {label:'동료 상세로', action:{type:'CARE_BACK'}};
   const base = {title:entry.name + ' 돌봄', layout:'pet-care', kicker:'성장일지 · 함께 먹은 밥 ' + (record?.meals || 0) + '번'};
   if (!ownsCarePet(save,id)) return {...base, body:'함께 돌볼 포켓몬을 도감에서 골라요.', actions:[back]};
-  if (!['question','retry'].includes(phase)) base.tabs = petPlayControls(id);
+  if (!['question','retry'].includes(phase)) {
+    base.tabs = petPlayControls(id);
+    base.growth = evolutionReadiness(save, id);
+  }
   if (phase === 'question') {
     const q = getBirdQuestion(quiz.questionId);
     return {...base, question:true, title:'돌봄 시험', kicker:quiz.originalQuestionId ? '새 문제 · 마지막 기회' : entry.name + '의 한 끼 · 한 문제',
@@ -79,13 +89,15 @@ export function careView(save, entry, now = Date.now()) {
   if (phase === 'failed') return {...base, title:'이번 돌봄 시험을 마쳤어요',
     body:questionExplanation(getBirdQuestion(quiz.questionId)),
     actions:[back, {label:'새 돌봄 시작', action:{type:'CARE_START',id}}]};
-  if (phase === 'ready') return {...base, body:'잘했어! 먹이가 준비됐어. 이제 밥을 줘 봐.',
+  if (phase === 'ready') return {...base, body:'잘했어! 먹이가 준비됐어. 이제 밥을 줘 봐.' +
+    (!record.meals && save.partner?.id === id && save.partner.points < save.partner.needed
+      ? ' 첫 식사로 친밀도가 1 올라요.' : ''),
     actions:[{label:'밥 주기',primary:true,action:{type:'CARE_FEED',id,quizId:quiz.id}},back]};
   if (phase === 'rest') {
     const today = new Date(now).toDateString() === new Date(nextAt).toDateString();
     const time = new Date(nextAt).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
     return {...base, body:'냠냠! 배불러요. 다음 식사는 ' + (today ? '오늘 ' : '내일 ') + time + '부터예요.', actions:[back]};
   }
-  return {...base, body:'돌봄 문제 한 개를 맞히면 밥을 줄 수 있어요. 밥을 먹고 6시간 뒤에 다시 만나요.',
+  return {...base, body:'돌봄 문제 한 개를 맞히면 밥을 줄 수 있어요. 공놀이와 쓰다듬기는 언제든 할 수 있어요.',
     actions:[{label:'돌봄 시험 시작',primary:true,action:{type:'CARE_START',id}},back]};
 }

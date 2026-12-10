@@ -5,6 +5,14 @@ export function createUI(onAction) {
   const closeButton = document.querySelector('#panel-close');
   const prompt = document.querySelector('#panel-body');
   prompt.tabIndex = -1;
+  const evolution = document.createElement('div');
+  evolution.className = 'evolution-reveal';
+  evolution.hidden = true;
+  prompt.before(evolution);
+  const growth = document.createElement('p');
+  growth.className = 'care-growth';
+  growth.hidden = true;
+  prompt.after(growth);
   const tabs = document.querySelector('#panel-tabs');
   const search = document.querySelector('#panel-search');
   const cards = document.querySelector('#panel-cards');
@@ -54,6 +62,50 @@ export function createUI(onAction) {
       if (wasHidden) previousFocus = document.activeElement;
       for (const [id, value] of Object.entries({ 'panel-title': view.title, 'panel-body': view.body, 'panel-icon': view.icon || '🐦', 'panel-kicker': view.kicker || '' })) {
         document.getElementById(id).textContent = value || '';
+      }
+      growth.textContent = view.growth || '';
+      growth.hidden = !view.growth;
+      evolution.replaceChildren();
+      evolution.hidden = !view.evolutionReveal;
+      evolution.classList.remove('is-revealing');
+      if (view.evolutionReveal) {
+        const stages = document.createElement('div');
+        stages.className = 'evolution-stages';
+        for (const entry of view.evolutionReveal) {
+          const stage = document.createElement('figure');
+          const src = portrait(entry.portrait);
+          if (src) {
+            const image = document.createElement('img');
+            image.src = src;
+            image.alt = '';
+            image.width = image.height = 88;
+            stage.append(image);
+          }
+          const caption = document.createElement('figcaption');
+          caption.textContent = entry.name;
+          stage.append(caption);
+          stages.append(stage);
+        }
+        const controls = document.createElement('div');
+        controls.className = 'evolution-animation-controls';
+        const finish = () => evolution.classList.remove('is-revealing');
+        const play = () => {
+          finish();
+          void stages.offsetWidth;
+          evolution.classList.add('is-revealing');
+        };
+        for (const [label, action] of [['다시 보기', play], ['건너뛰기', finish]]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = label;
+          button.addEventListener('click', action);
+          controls.append(button);
+        }
+        stages.addEventListener('animationend', event => {
+          if (event.animationName === 'evolution-appear') finish();
+        });
+        evolution.append(stages, controls);
+        play();
       }
       if (view.pattern) {
         const example = document.createElement('span');

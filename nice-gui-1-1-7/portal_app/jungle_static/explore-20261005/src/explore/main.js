@@ -3,7 +3,7 @@ import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, specialTarget } from './special_encounters.js?v=prism-clues-1';
 import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
 import { mountCareScene } from './care_scene.js?v=care-continuity-1';
-import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=evolution-resume-1';
+import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=care-growth-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
@@ -16,7 +16,7 @@ import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=expedition-wayfinding-1';
 import { createScene } from './scene.js?v=expedition-wayfinding-1';
-import { createUI } from './ui.js?v=firefly-gate-1';
+import { createUI } from './ui.js?v=care-growth-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
 import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=prism-clues-1';
@@ -38,8 +38,8 @@ import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205'
 import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-20261202';
 import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=battle-first-1';
 import { createBattleArena } from './battle_arena.js?v=battle-first-1';
-import { answerEvolutionExam, canResumeEvolutionExam, claimEvolutionExam, evolutionExamActions, evolutionExamOptions,
-  evolutionExamView, retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=claim-evolution-3';
+import { answerEvolutionExam, canResumeEvolutionExam, claimEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionReadiness,
+  evolutionExamView, retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=care-growth-1';
 import { megaForms, mountMegaPreview } from './pokemon_mega.js?v=mega-evolution-1';
 import { MEGA_COST, MEGA_DURATION_MS, activateMega, activeMega, megaEnergy, megaForm } from './mega_progress.js';
 
@@ -875,6 +875,7 @@ function boot() {
         evolutionPaths: pokemonDexEvolutionCards(entry),
         dexNotes: notes,
         dexStats: entry.baseStats,
+        growth: evolutionReadiness(pokemonSave, entry.id),
         actions: [...evolutionExamActions(pokemonSave, entry.id),
           ...megaForms(pokemonSave, entry.id).map(([name, index]) => ({ label: name + ' · 메가진화',
             action: { type: 'MEGA_OPEN', index } })),

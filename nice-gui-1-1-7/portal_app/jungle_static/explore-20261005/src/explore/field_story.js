@@ -10,14 +10,14 @@ export const FIELD_STORY = [
     sceneCue: '캠프의 첫 손님을 찾아요',
     goal: '캠프에서 포켓몬 동료 만나기', lead: '발자국이 캠프까지 이어져. 텐트 곁의 포켓몬과 함께 다음 길을 찾아보자.',
     how: '금색 고리로 표시된 포켓몬에게 다가가 포획에 도전해요.', report: '동료의 발에 물방울이 반짝여. 폭포 쪽에서 막 온 모양이야.' },
-  { mapId: 'waterfall', icon: '📸', card: '물안개 속 한 컷', kind: 'photo', target: 'egret',
+  { mapId: 'waterfall', icon: '🪵', card: '폭포 다리 잇기', kind: 'discovery', target: 'steppingStones',
     sceneCue: '물안개 속 친구를 찾아요',
-    goal: '폭포의 포켓몬 사진 찍기', lead: '동료가 지나온 길은 폭포로 이어져. 물안개 속 포켓몬을 사진에 찍으면 어디로 가야 할지 보일 거야.',
-    how: '수첩이 가리키는 포켓몬 곁에서 게임 카메라를 열어요. 포획하기 전에 먼저 사진을 남겨요.', report: '찰칵! 물안개 뒤 동굴 입구에 작은 초록빛도 함께 찍혔어.' },
+    goal: '판자를 골라 폭포 다리 고치기', lead: '동료가 지나온 길은 폭포로 이어져. 끊어진 다리 너머에서 초록빛이 보여.',
+    how: '물가에서 판자 문제를 풀고 다리를 직접 건너요.', report: '다리 너머 초록빛이 동굴 입구까지 이어져요.' },
   { mapId: 'cave', icon: '✨', card: '초록 불빛', kind: 'discovery', target: 'glowTrail',
     sceneCue: '초록 불빛을 따라가요',
-    goal: '반딧불 길을 기록해요', lead: '사진 한쪽에 초록빛이 찍혔어. 동굴 안에서도 같은 빛을 찾을 수 있을까?',
-    how: '반딧불 길에서 빛을 살펴보고 발견을 기록해요.', report: '불빛의 주인공은 반딧불이야. 고목 뿌리 쪽으로 하나둘 날아가네.' },
+    goal: '반짝이는 반딧불 길 찾기', lead: '다리 너머에서 본 초록빛이 여기서도 반짝여요.',
+    how: '미니맵의 금색 고리를 따라가서 반딧불을 살펴봐요.', report: '불빛의 주인공은 반딧불이야. 고목 뿌리 쪽으로 하나둘 날아가네.' },
   { mapId: 'giant-tree', icon: '🪵', card: '고목의 숨은 손님', kind: 'bird', target: 'woodpecker',
     sceneCue: '고목 곁 손님을 찾아요',
     goal: '고목에 숨은 포켓몬 만나기', lead: '반딧불을 따라 고목에 왔어. 뿌리 사이의 포켓몬이 능선으로 가는 길을 알고 있대.',
@@ -33,7 +33,8 @@ export function deriveFieldStory(progression, collectedBirds, pokemonRoles = {})
     const map = progression.maps.find(item => item.id === stage.mapId);
     let earned;
     switch (stage.kind) {
-      case 'discovery': earned = map?.visitedIds?.includes(stage.target); break;
+      case 'discovery': earned = map?.visitedIds?.includes(stage.target) ||
+        (stage.mapId === 'waterfall' && progression.photoIds.includes('egret')); break;
       case 'animal': earned = map?.animalCaptured; break;
       case 'bird': earned = pokemonRoles[stage.mapId]?.includes('bird1') || collectedBirds[stage.target]?.observedCount > 0; break;
       case 'photo': earned = progression.photoIds.includes(stage.target); break;

@@ -49,6 +49,13 @@ test('secret trails are walkable from each entrance and keep supply trails intac
 test('connected maps have walkable two-way exits and require all three canyon discoveries', () => {
   for (const { id, region } of Object.values(MAPS).filter(map => map.region.passages?.length)) {
     const world = createWorld(region);
+    if (region.waterfallBridge) {
+      const exit = region.passages.find(passage => passage.to === 'cave');
+      assert.equal(exit.requiresDiscovery, 'steppingStones');
+      assert.equal(world.canStand(exit.x,exit.z,.25), false);
+      world.setWaterfallBridge(true);
+      assert.equal(world.sampleSurface(exit.x,exit.z).surface, 'bridge');
+    }
     for (const passage of region.passages) {
       assert.ok(MAPS[passage.to].region.passages.some(other => other.to === id));
       assert.ok(world.canStand(passage.x, passage.z, .25));

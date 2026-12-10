@@ -1,24 +1,24 @@
 import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=mega-evolution-1';
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, specialStatus, specialTarget } from './special_encounters.js?v=linked-maps-1';
-import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=river-camp-1';
+import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=waterfall-bridge-1';
 import { mountCareScene } from './care_scene.js?v=pet-play-visible-1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
-import { MAPS, getMap } from './region.js?v=river-camp-1';
-import { createWorld } from './world.js?v=biomes-1';
+import { MAPS, getMap } from './region.js?v=waterfall-bridge-1';
+import { createWorld } from './world.js?v=waterfall-bridge-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202-mission-1';
 import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=biomes-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
-import { createScene } from './scene.js?v=mega-evolution-1';
+import { createScene } from './scene.js?v=waterfall-bridge-1';
 import { createUI } from './ui.js?v=mission-layout-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
-import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=biomes-1';
+import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=waterfall-bridge-1';
 import { createFrameClock } from './frame_clock.js';
 import { createFrameDiagnostics } from './frame_diagnostics.js';
 import { classifyCanvasSize, isPrimaryCanvasTap, ownsCanvasTap } from './mobile_events.js';
@@ -476,19 +476,33 @@ function boot() {
   function refreshStory() {
     const previousCount = story?.count;
     story = deriveFieldStory(progression, learningSave.collected, pokemonSave.roles);
-    const next = story.next;
-    const exit = next?.mapId === 'camp' && riverCampExit();
+    const next = localStoryObjective();
+    const exit = guideExit(next);
+    if (REGION.waterfallBridge) {
+      world.setWaterfallBridge(!!exit);
+      presentation.setWaterfallBridge(!!exit);
+    }
     storyTarget = next?.mapId === MAP.id ? REGION.landmarks[next.target]
       || visiblePokemonTargets().find(target => target.sourceId === next.target)
       || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === next.target) || REGION.bird : null;
     if (exit) storyTarget = exit;
     setText(storyHeading, `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`);
-    setText(storyGoal, bridge?.q.active ? '강가의 다리 고치기' : exit ? '열린 길을 따라 캠프로 가기' : next?.goal ?? '하늘 능선 탐험 완료!');
+    setText(storyGoal, bridge?.q.active ? '강가의 다리 고치기' : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
     if (story.count > previousCount) notify(next ? `미션 완료! 다음은 ${next.goal}` : '하늘 능선까지 탐험했어요!');
   }
-  function riverCampExit() {
+  function localStoryObjective() {
+    const local = story.cards.find(card => card.mapId === MAP.id);
+    if ((REGION.waterfallBridge && !openWalkingExit()) ||
+        (MAP.id === 'cave' && ROUTE_PARAMS.get('via') === 'waterfall' && !local.earned)) return local;
+    return story.next;
+  }
+  function openWalkingExit() {
     return REGION.passages?.find(passage => passage.requiresDiscovery && discoverySave.visitedIds.includes(passage.requiresDiscovery));
   }
+  function guideExit(next) {
+    return REGION.waterfallBridge || next?.mapId === 'camp' ? openWalkingExit() : null;
+  }
+  const exitGoal = exit => exit.to === 'cave' ? '다리를 건너 반딧불 동굴로 가기' : '열린 길을 따라 캠프로 가기';
   function persistToolJournal(next) {
     const result = saveProgressionJournal(next, storage);
     progressionJournal = result.save;
@@ -840,10 +854,12 @@ function boot() {
   function activePanelView() {
     if (bridge?.q.mode) return bridge.view(learningSave.difficulty === 'easy');
     if (storyOpen) {
-      const next = story.next;
+      const next = localStoryObjective();
       const kicker = `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`;
-      if (next?.mapId === 'camp' && riverCampExit()) return { icon: '🧭', title: '열린 길을 따라 캠프로 가기', kicker,
-        body: '발자국 끝에서 캠프로 이어지는 길을 찾았어요. 미니맵의 금색 고리까지 직접 걸어가요.',
+      const exit = guideExit(next);
+      if (exit) return { icon: '🧭', title: exitGoal(exit), kicker,
+        body: exit.to === 'cave' ? '다리 끝에 초록빛이 보여요. 판자 위를 걸어서 동굴 입구까지 가요.'
+          : '발자국 끝에서 캠프로 이어지는 길을 찾았어요. 미니맵의 금색 고리까지 직접 걸어가요.',
         actions: [{ label: '길 따라가기', action: { type: 'CLOSE' }, primary: true }] };
       if (!next) return { icon: '🏁', title: '하늘 능선 탐험 완료!', kicker,
         body: story.cards.at(-1).report,
@@ -931,7 +947,8 @@ function boot() {
         kicker: '관찰 결과',
         companionContext: { activity: 'jungle', question: question.prompt, choices: choices.map(item => item.text), selected: choice?.text || '' },
         actions: correct
-          ? [{ label: alreadyVisited ? '기록 확인하고 돌아가기' : '발견 기록하기', action: { type: 'DISCOVERY_RECORD', id: mission.id }, primary: true }]
+          ? [{ label: alreadyVisited ? '기록 확인하고 돌아가기' : REGION.waterfallBridge && mission.id === 'steppingStones'
+            ? '판자 놓기' : '발견 기록하기', action: { type: 'DISCOVERY_RECORD', id: mission.id }, primary: true }]
           : !discoveryPanel.retry
             ? [{ label:'새 문제', action:{type:'DISCOVERY_RETRY',id:mission.id}, primary:true }]
             : [{ label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true }],
@@ -1724,6 +1741,8 @@ function boot() {
           else {
             const latest = loadDiscoveries(storage, MAP.id);
             if (latest.valid) discoverySave = mergeDiscoveries(discoverySave, latest.save, MAP.id);
+            if (REGION.waterfallBridge && action.id === 'steppingStones')
+              dispatch({type:'TRAIL_LOOT', treasureId:'bridge-planks', text:'폭포 다리가 열렸어요!'});
           }
         }
         if (firstRecord) feedbackAt('collection', REGION.landmarks[action.id]);
@@ -2036,7 +2055,7 @@ function boot() {
           const moved=movePlayer(world,position,stepIntent,camera.basis,1/60,options);
           position=moved.position; groundY=moved.groundY;
           velocity={x:(position.x-before.x)*60,z:(position.z-before.z)*60};
-          const exit = MAP.id === 'river-meadow' && moved.movedDistance > 0 && riverCampExit();
+          const exit = moved.movedDistance > 0 && openWalkingExit();
           if (exit && Math.hypot(position.x-exit.x, position.z-exit.z) <= 1.1) {
             travelTo(exit.to, { via:true }); return;
           }

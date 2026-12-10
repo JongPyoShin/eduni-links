@@ -1,5 +1,5 @@
-import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=biomes-1';
-import { PASSAGES } from './map_passages.js?v=river-camp-1';
+import { MAP_CONTENT, MAP_IDS } from './map_content.js?v=waterfall-bridge-1';
+import { PASSAGES } from './map_passages.js?v=waterfall-bridge-1';
 
 const TRAIL_POINTS = [
   { x: -8, z: 6 },
@@ -113,7 +113,7 @@ const SECRET_ROUTES = {
 function createMapRegion(content) {
   const layouts = {
     camp: [{x:-22,z:13},{x:-14,z:-4},{x:13,z:10}],
-    waterfall: [{x:-23,z:12},{x:-15,z:-5},{x:14,z:10}],
+    waterfall: [{x:18,z:-6.5},{x:-15,z:-5},{x:14,z:10}],
     cave: [{x:-23,z:12},{x:-15,z:-5},{x:14,z:10}],
     'giant-tree': [{x:-21,z:13},{x:-13,z:-5},{x:13,z:10}],
     'sky-ridge': [{x:-23,z:12},{x:-15,z:-5},{x:14,z:10}],
@@ -148,7 +148,7 @@ function createMapRegion(content) {
   }));
   const passageTrails = passages.map(passage => ({
     width: 3.5,
-    points: [content.id === 'cave' ? specialRoute.destination : spawn,
+    points: [content.id === 'cave' && passage.to === 'echo-canyon' ? specialRoute.destination : spawn,
       ...(passage.to === 'prism-depths' ? [{ x: -5, z: 0 }, { x: 13, z: 3 }] : []),
       ...(passage.bends ?? []),
       passage.arrival, passage],
@@ -171,7 +171,8 @@ function createMapRegion(content) {
     specialRoute,
     passages,
     passageTrails,
-    wildSpots: passages.length && content.id !== 'camp'
+    waterfallBridge: content.id === 'waterfall' ? { x:18, nearZ:-8.5, farZ:-15, width:3, height:.17 } : null,
+    wildSpots: passages.length && !['camp','waterfall'].includes(content.id)
       ? [{ id:'trail-wild', x:-10, z:4, radius:1.3 }, { id:'ridge-wild', x:10, z:-3, radius:1.3 }]
       : null,
     trail: baseTrail,
@@ -195,7 +196,7 @@ function createMapRegion(content) {
     const t = Math.max(0, Math.min(1, ((x-a.x)*dx + (z-a.z)*dz) / (dx*dx + dz*dz || 1)));
     return Math.hypot(x-a.x-t*dx, z-a.z-t*dz) < clearance;
   };
-  const treeCount = content.props === 'cave' || (passages.length && content.id !== 'camp') ? 0 : content.props === 'giant-tree' ? 24 : 48;
+  const treeCount = content.props === 'cave' || (passages.length && !['camp','waterfall'].includes(content.id)) ? 0 : content.props === 'giant-tree' ? 24 : 48;
   const rockCount = content.props === 'cave' || content.props === 'sky-ridge' ? 32 : 18;
   const grassCount = ['cave','prism-depths','mist-snowfield','shell-coast'].includes(content.props) ? 20 : 100;
   for (const [type, count] of [['tree', treeCount], ['rock', rockCount], ['grass', grassCount]]) {

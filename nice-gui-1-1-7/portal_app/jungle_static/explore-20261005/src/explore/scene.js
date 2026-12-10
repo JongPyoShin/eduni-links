@@ -547,6 +547,21 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     scene.add(portal);
     battleTrees.registerObject(portal);
   }
+  const waterfallDeck = new THREE.Group();
+  const bridgeLayout = world.region.waterfallBridge;
+  if (bridgeLayout) {
+    const {x, nearZ, farZ, width, height} = bridgeLayout;
+    const pitch = (nearZ-farZ)/10;
+    const geometry = new THREE.BoxGeometry(width,.14,pitch-.025);
+    const planks = [mat(0xab7848),mat(0xc59562)];
+    for (let i=0;i<10;i++) {
+      const plank = new THREE.Mesh(geometry,planks[i%2]);
+      plank.position.set(x,height-.07,nearZ-(i+.5)*pitch);
+      waterfallDeck.add(plank);
+    }
+    waterfallDeck.visible = false;
+    scene.add(waterfallDeck);
+  }
   const storySign = createSpawnStoryVignette(scene, world);
   addFieldEquipment(scene, world);
   const actor = createActor(); scene.add(actor.root);
@@ -617,6 +632,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   return {
     renderer, scene, actor, ground, bird, riverBridge, fieldBattle, learningBirds: learningBirds.birds,
+    setWaterfallBridge(open) { waterfallDeck.visible = !!open; },
     setWildPokemon(targets) {
       bird.visible = false;
       for (const entry of learningBirds.birds) {

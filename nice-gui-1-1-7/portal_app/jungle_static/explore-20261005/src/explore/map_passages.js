@@ -3,7 +3,9 @@ import { loadDiscoveries, discoveryConfig } from './discoveries.js?v=biomes-1';
 export const PASSAGES = {
   'river-meadow': [{ to: 'camp', x: -22, z: -4, arrival: { x: -20, z: -4 }, requiresDiscovery: 'riverTracks' }],
   camp: [{ to: 'river-meadow', x: -12, z: 8, arrival: { x: -10, z: 7 } }],
-  cave: [{ to: 'echo-canyon', x: 24, z: -16, arrival: { x: 22, z: -14 } }],
+  waterfall: [{ to: 'cave', x: 18, z: -14, arrival: { x: 18, z: -7.5 }, requiresDiscovery: 'steppingStones' }],
+  cave: [{ to: 'echo-canyon', x: 24, z: -16, arrival: { x: 22, z: -14 } },
+    { to: 'waterfall', x: -28, z: 13, arrival: { x: -25, z: 13 } }],
   'echo-canyon': [
     { to: 'cave', x: -25, z: 16, arrival: { x: -23, z: 14 } },
     { to: 'prism-depths', x: 25, z: 2, arrival: { x: 23, z: 2 } },

@@ -34,7 +34,11 @@ export const MAP_CONTENT = Object.freeze({
     {id:'fall-feather',prompt:'물총새가 물에 뛰어들기 전에 하는 행동은 무엇일까요?',answerId:'watch-water',explanation:'물 위를 살피며 먹이가 있는 곳을 찾아요.',choices:choices('watch-water','물 위를 살펴봐요','모래 속에 씨앗을 묻어요')},
     {id:'fall-home',prompt:'물총새가 먹이를 찾기 좋은 곳은 어디일까요?',answerId:'clear-stream',explanation:'작은 물고기를 볼 수 있는 맑은 물가예요.',choices:choices('clear-stream','맑은 개울가','마른 바위 언덕')},
   ]}, discoveries:[
-    mission('steppingStones', '징검돌에 2, 4, 빈칸, 8이 적혀 있어. 같은 수만큼 커진다면 지워진 숫자는?', '처음 두 돌 사이의 차이를 봐.', '두 칸씩 커지는 수라서 4 다음은 6, 그다음은 8이야.', [{"id":"solve","text":"6"},{"id":"other","text":"5"},{"id":"another","text":"7"}]),
+    { ...mission('steppingStones', '다리의 빈 10칸을 딱 채울 판자를 골라요. 어떤 조합이 10칸일까요?', '세 판자의 길이를 모두 더해 봐요.', '4 + 3 + 3 = 10. 빈칸을 딱 채울 수 있어요!', [
+      {id:'other',text:'4칸 + 4칸 + 3칸'},{id:'solve',text:'4칸 + 3칸 + 3칸'},{id:'another',text:'3칸 + 3칸 + 2칸'}]),
+      title:'폭포 다리', retry: { prompt:'작은 다리에는 빈 8칸이 있어요. 어떤 판자 조합이 8칸일까요?',
+        hint:'세 판자의 길이를 모두 더해 봐요.', explanation:'3 + 3 + 2 = 8. 빈칸을 딱 채울 수 있어요!', answerId:'solve',
+        choices:[{id:'solve',text:'3칸 + 3칸 + 2칸'},{id:'other',text:'4칸 + 3칸 + 2칸'},{id:'another',text:'2칸 + 2칸 + 3칸'}] } },
     mission('echo', '폭포 옆 바위에서 “야!” 하자 잠시 뒤 같은 소리가 한 번 더 들려. 무엇을 해 보면 메아리인지 알기 쉬울까?', '내가 바꾼 소리도 따라오는지 들어봐.', '새 박자가 잠시 뒤 그대로 돌아오면 소리가 바위에 부딪혀 되돌아온 단서야.', [{"id":"other","text":"계속 같은 소리로 외치기"},{"id":"another","text":"가만히 물소리만 듣기"},{"id":"solve","text":"다른 박자로 손뼉 치기"}]),
     mission('lookout', '지도에는 왼쪽에 개울, 오른쪽에 오솔길이 그려져 있어. 비가 와서 오솔길이 물에 잠겼어. 지도의 어느 쪽에 새 표시를 할까?', '달라진 길이 원래 어디였는지 봐.', '물에 잠긴 오솔길이 지도의 오른쪽에 있어.', [{"id":"another","text":"두 길 모두"},{"id":"solve","text":"오른쪽"},{"id":"other","text":"왼쪽"}]),
   ], animalAt:{x:22,z:13}, waterEdge:-9, hills:[{x:14,z:2,height:1.7},{x:21,z:12,height:1.3}], props:'waterfall' },

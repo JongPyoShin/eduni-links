@@ -105,7 +105,7 @@ export function normalizeBattle(active) {
 
 export function startPokemonBattle(save, partnerId, now = Date.now()) {
   const active = save?.active, partner = ownedBattlePartners(save, now).find(item => item.id === String(partnerId));
-  if (!active?.fieldBallFlow || active.status !== (active.target.special ? 'battle-ready' : 'question') || !partner) return null;
+  if (!active?.fieldBallFlow || active.status !== (active.target.special || active.battleFirst ? 'battle-ready' : 'question') || !partner) return null;
   const wild = species(active.target.speciesId);
   if (!wild) return null;
   const started = now.toString(36) + '-' + Math.random().toString(36).slice(2, 9);
@@ -180,7 +180,8 @@ export function retreatPokemonBattle(save) {
 
 export function finishPokemonBattle(save, now = Date.now()) {
   const active = normalizeBattle(save?.active);
-  if (!active?.fieldBallFlow || !['lost', 'retreated'].includes(active.status)) return null;
+  if (!active?.fieldBallFlow || !(['lost', 'retreated'].includes(active.status) ||
+      (active.battleFirst && ['won', 'battle-ready'].includes(active.status)))) return null;
   return { ...save, active: null, cooldowns: { ...save.cooldowns, [encounterSlot(active.target)]: now + ENCOUNTER_COOLDOWN_MS } };
 }
 
@@ -188,9 +189,9 @@ export function pokemonBattleView(save) {
   const active = normalizeBattle(save?.active), battle = active?.battle;
   if (!battle) return null;
   const partner = battlePartnerEntry(battle), wild = species(active.target.speciesId);
-  if (battle.status === 'won') return { title: '함께 이겼어요!', body: `${partner.name}와 힘을 모아 ${active.target.name}을 이겼어요. 던진 ${active.ball}로 포획을 시도해요!`, outcome: 'won' };
-  if (battle.status === 'lost') return { title: '다음에 다시 도전해요', body: `${partner.name}가 끝까지 함께했어요. 던진 볼은 사용했지만 도감의 포켓몬은 안전해요.`, outcome: 'lost' };
-  if (battle.status === 'retreated') return { title: '탐험을 이어가요', body: `${partner.name}와 배틀을 멈췄어요. 던진 볼은 사용했고 도감의 포켓몬은 안전해요.`, outcome: 'retreated' };
+  if (battle.status === 'won') return { title: '함께 이겼어요!', body: active.battleFirst ? '볼을 골라 포획에 도전해요!' : `${partner.name}와 힘을 모아 ${active.target.name}을 이겼어요. 던진 ${active.ball}로 포획을 시도해요!`, outcome: 'won' };
+  if (battle.status === 'lost') return { title: '다음에 다시 도전해요', body: `${partner.name}가 끝까지 함께했어요.${active.battleFirst ? '' : ' 던진 볼은 사용했지만 도감의 포켓몬은 안전해요.'}`, outcome: 'lost' };
+  if (battle.status === 'retreated') return { title: '탐험을 이어가요', body: `${partner.name}와 배틀을 멈췄어요.${active.battleFirst ? '' : ' 던진 볼은 사용했고 도감의 포켓몬은 안전해요.'}`, outcome: 'retreated' };
   const actions = movesFor(partner, wild, battle, save.items?.potion).map(move => {
     const details = [];
     if (move.effectiveness !== 1) details.push(effectLabel(move.effectiveness));

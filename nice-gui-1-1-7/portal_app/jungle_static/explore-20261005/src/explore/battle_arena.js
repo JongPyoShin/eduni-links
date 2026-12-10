@@ -68,7 +68,7 @@ export function createBattleArena(root, models, redraw) {
     root.dataset.outcome = active.status;
     call.textContent = active.status === 'battle'
       ? view.enemyNextMoveHint
-      : {won:`${active.ball}로 잡을 확률 ${Math.round(100 * catchChance)}%`, lost:active.battle.playerHp>0?'시간이 다 되어 상대가 물러났어요.':'동료가 지쳤어요. 다음에 다시 도전해요.', retreated:'동료와 함께 물러났어요.'}[active.status];
+      : {won:active.battleFirst ? view.body : `${active.ball}로 잡을 확률 ${Math.round(100 * catchChance)}%`, lost:active.battle.playerHp>0?'시간이 다 되어 상대가 물러났어요.':'동료가 지쳤어요. 다음에 다시 도전해요.', retreated:'동료와 함께 물러났어요.'}[active.status];
     const pair=active.target.id+':'+active.battle.partnerId+':'+(active.battle.megaFormId ?? '');
     if (readyKey!==pair) {readyKey=pair; preparationUntil=performance.now()+3500;}
     preparing=active.status==='battle' && performance.now()<preparationUntil && models.loading();

@@ -30,13 +30,13 @@ import { deriveFieldStory, FIELD_STORY_TITLE, FIELD_STORY_PURPOSE } from './fiel
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
-  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=mega-evolution-1';
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=battle-first-1';
 import { captureRadius, livePokemonTarget } from './pokemon_roaming.js?v=jungle-expedition-20261205';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry, pokemonDexEvolutionCards } from './pokemon_dex.js?v=dex-wooper-1';
 import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205';
 import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-20261202';
-import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=mega-evolution-1';
-import { createBattleArena } from './battle_arena.js?v=mega-evolution-1';
+import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=battle-first-1';
+import { createBattleArena } from './battle_arena.js?v=battle-first-1';
 import { answerEvolutionExam, claimEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamView,
   retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=claim-evolution-2';
 import { megaForms, mountMegaPreview } from './pokemon_mega.js?v=mega-evolution-1';
@@ -698,11 +698,21 @@ function boot() {
       body: '동료를 고르세요. 이기면 ' + active.ball + '로 포획에 도전해요.',
       cards: ownedBattlePartners(pokemonSave).map(partner => ({ image:partner.portrait, title:partner.mega?.name ?? partner.name,
         detail:(partner.mega?.types ?? partner.types).join(' · '), action:{ type:'POKEMON_BATTLE_PARTNER', id:partner.id } })),
-      actions: [active.target.special
+      actions: [active.battleFirst ? { label:'도전 그만두기', action:{type:'POKEMON_BATTLE_FINISH'} } : active.target.special
         ? { label:'나중에 이어하기', action:{type:'CLOSE'} }
         : { label:'문제로 도전하기', action:{type:'POKEMON_BATTLE_CANCEL'} }] };
     if (['battle', 'won', 'lost', 'retreated'].includes(active.status)) {
       const view = pokemonBattleView({ ...pokemonSave, active });
+      if (active.battleFirst && active.status === 'won') {
+        const stock = ballStock(pokemonSave);
+        const balls = BALL_TYPES.filter(ball => stock[ball] > 0 && ballEligibility(active, ball).eligible);
+        return { ...view, layout:'battle-arena', kicker: MAP.title,
+          body: balls.length ? view.body : '사용할 수 있는 볼이 없어요. 상점에서 준비해요.',
+          actions: [...balls.map(ball => ({ label:ball + ' ×' + stock[ball],
+            detail: '포획률 ' + Math.round(100 * battleCatchChance(active, ball)) + '%',
+            action:{type:'POKEMON_BATTLE_FINISH', ball} })),
+            { label: '포획하지 않고 나가기', action:{type:'POKEMON_BATTLE_FINISH'} }] };
+      }
       return { ...view, layout:'battle-arena', title: active.status === 'battle'
         ? (active.target.special ? '특별 포켓몬 대결' : '야생 포켓몬 대결') : view.title,
         kicker: MAP.title + ' · ' + Math.min(active.battle.turn, BATTLE_TURN_LIMIT) + ' / ' + BATTLE_TURN_LIMIT + '턴',
@@ -1075,7 +1085,7 @@ function boot() {
       careScene = null;
     }
     if (view?.layout === 'battle-arena') {
-      arena.show(pokemonSave.active, pokemonBattleView(pokemonSave), battleCatchChance(pokemonSave.active));
+      arena.show(pokemonSave.active, view, battleCatchChance(pokemonSave.active));
       document.querySelectorAll('#panel-actions button').forEach((button, i) => {
         button.disabled = !!view.actions[i]?.disabled;
         button.dataset.battleAction = view.actions[i]?.action.move || view.actions[i]?.action.type || '';
@@ -1207,7 +1217,7 @@ function boot() {
     } else if (nearby?.kind === 'landmark') {
       setText(document.querySelector('#objective'), `${nearby.name}에 도착했어요. 주변을 살펴봐요.`);
     } else if (nearby?.kind === 'pokemon') {
-      setText(document.querySelector('#objective'), `${nearby.name}을 만났어요! 포켓몬을 누르고 볼을 골라요.`);
+      setText(document.querySelector('#objective'), `${nearby.name}을 만났어요! 포켓몬을 눌러 도전해요.`);
     } else {
       setText(document.querySelector('#objective'), MAP.objective);
     }
@@ -1513,8 +1523,8 @@ function boot() {
           next = playPokemonBattleTurn(latest, action.move);
         }
         else if (action.type === 'POKEMON_BATTLE_RETREAT') next = retreatPokemonBattle(latest);
-        else if (action.type === 'POKEMON_BATTLE_FINISH' && active?.status === 'won') {
-          caught = settleBattleCapture(latest, now); next = caught?.save;
+        else if (action.type === 'POKEMON_BATTLE_FINISH' && active?.status === 'won' && (!active.battleFirst || action.ball)) {
+          caught = settleBattleCapture(latest, now, Math.random, action.ball); next = caught?.save;
         } else if (action.type === 'POKEMON_BATTLE_FINISH') next = finishPokemonBattle(latest, now);
         if (!next || !savePokemonEncounters(storage, next, JSON.stringify(latest.active))) return;
         pokemonSave = next;
@@ -1526,7 +1536,7 @@ function boot() {
         else if (caught) {
           pokemonPanel = null;
           const result = next.lastBattleCapture;
-          catchMode = presentation.beginCatchThrow(active.target.id, active.ball, caught.caught, true)
+          catchMode = presentation.beginCatchThrow(active.target.id, caught.ball, caught.caught, true)
             ? { kind:'capture', result, field:true } : { kind:'result', result };
           syncWildPokemon(); refreshProgression(); if (caught.caught && active.target.role === 'animal') awardMapStamp();
         } else if (action.type === 'POKEMON_BATTLE_FINISH') {
@@ -1748,10 +1758,12 @@ function boot() {
         pokemonSave = latest;
         const target = visiblePokemonTargets().find(item => item.id === nearby.id);
         if (!target) { syncWildPokemon(); syncHud(); return; }
-        const set = target.special ? null : buildMixedQuestionSet(learningSave.difficulty, {
+        const firstCampCompanion = MAP.id === 'camp' && target.role === 'animal' && !animalCaptured();
+        const battleFirst = !target.special && !firstCampCompanion && ownedBattlePartners(pokemonSave).length > 0;
+        const set = target.special || battleFirst ? null : buildMixedQuestionSet(learningSave.difficulty, {
           previousIds: pokemonSave.recentQuestionIds || [], previousSubjects: pokemonSave.recentSubjects || [],
         });
-        const next = startFieldEncounter(pokemonSave, target, set, now);
+        const next = startFieldEncounter(pokemonSave, target, set, now, battleFirst);
         if (!next) { notify('이 자리에서는 다음 기회에 다시 만나요.'); syncWildPokemon(); syncHud(); return; }
         if (!savePokemonEncounters(storage, next, JSON.stringify(latest.active))) {
           pokemonSave = loadPokemonEncounters(storage); syncWildPokemon(); syncHud();
@@ -1918,7 +1930,7 @@ function boot() {
       if (wasBattleOpen) {
         const active = pokemonSave.active;
         if (active?.target.id !== previousId || !active.fieldBallFlow) pokemonPanel = null;
-        else if (active.target.special) pokemonPanel = {kind:active.status === 'battle-ready' ? 'battle-partner' : 'encounter'};
+        else if (active.target.special || active.battleFirst) pokemonPanel = {kind:active.status === 'battle-ready' ? 'battle-partner' : 'encounter'};
       }
       if (catchMode?.kind === 'choose' && (pokemonSave.active?.status !== 'choose' ||
         pokemonSave.active.target.id !== catchMode.targetId)) { catchMode = null; camera.clearFocus(); }

@@ -177,15 +177,16 @@ export function savePokemonEncounters(storage, save, expectedActive, expectedSav
   catch { return false; }
 }
 
-export function startPokemonAttempt(save, target, questionSet, now = Date.now()) {
-  if (!availableTarget(save, target, now) || (!target.special && questionSet?.questionIds?.length !== 3)) return null;
+export function startPokemonAttempt(save, target, questionSet, now = Date.now(), battleFirst = false) {
+  const needsQuiz = !target.special && !battleFirst;
+  if (!availableTarget(save, target, now) || (needsQuiz && questionSet?.questionIds?.length !== 3)) return null;
   if (save.active?.target.id === target.id) return save;
   const cooldowns = save.active ? { ...save.cooldowns,
     [encounterSlot(save.active.target)]: now + ENCOUNTER_COOLDOWN_MS } : save.cooldowns;
   if (cooldowns[encounterSlot(target)] > now) return null;
   return { ...save, cooldowns, seen: { ...save.seen, [target.speciesId]: now },
-    active: { target, questionIds: target.special ? [] : questionSet.questionIds,
-      choiceOrder: target.special ? [] : questionSet.choiceOrder, subjects: target.special ? [] : questionSet.subjects || [],
+    active: { target, questionIds: needsQuiz ? questionSet.questionIds : [],
+      choiceOrder: needsQuiz ? questionSet.choiceOrder : [], subjects: needsQuiz ? questionSet.subjects || [] : [],
       index: 0, firstTry: [null, null, null], status: 'question', lastCorrect: null } };
 }
 
@@ -269,10 +270,11 @@ function recordCatch(save, active, selectedBall, caught, chance, now, balls) {
 }
 
 // A thrown field ball is charged before the quiz so reopening the page never costs another.
-export function startFieldEncounter(save, target, set, now) {
-  const next = startPokemonAttempt(save, target, set, now);
+export function startFieldEncounter(save, target, set, now, battleFirst = false) {
+  const next = startPokemonAttempt(save, target, set, now, battleFirst);
   if (!next || next.active.fieldBallFlow) return next;
   const previous = next.active;
+  if (battleFirst) return { ...next, active: { ...previous, fieldBallFlow: true, battleFirst: true, status: 'battle-ready' } };
   const index = Math.min(previous.index || 0, previous.questionIds.length - 1);
   return { ...next, active: { target, fieldBallFlow: true, status: 'choose', index: 0,
     questionIds: target.special ? [] : [previous.questionIds[index]], choiceOrder: target.special ? [] : [previous.choiceOrder[index]],
@@ -298,16 +300,20 @@ export function battleCatchChance(active, ball = active?.ball) {
   return Math.max(.15, Math.min(.90, .19 + .37 * catchRate / 255 + .14 * statFactor + ballBonus));
 }
 
-export function settleBattleCapture(save, now = Date.now(), random = Math.random) {
+export function settleBattleCapture(save, now = Date.now(), random = Math.random, selectedBall) {
   const active = save?.active;
-  const { target, ball, battle } = active || {};
+  const { target, battle } = active || {};
   if (!active?.fieldBallFlow || active.status !== 'won' || battle?.status !== 'won' ||
       !target?.id || !Array.isArray(active.questionIds) || !availableTarget(save, target, now)) return null;
   const battleId = battle.battleId || `legacy:${target.id}`;
   if (save.lastBattleCapture?.battleId === battleId) return null;
-  const chance = battleCatchChance(active);
+  const ball = active.battleFirst ? selectedBall : active.ball;
+  const stock = ballStock(save);
+  if (active.battleFirst && !(stock[ball] > 0)) return null;
+  const chance = battleCatchChance(active, ball);
   if (!chance) return null;
-  const result = recordCatch(save, active, ball, random() < chance, chance, now, ballStock(save));
+  if (active.battleFirst) stock[ball]--;
+  const result = recordCatch(save, active, ball, random() < chance, chance, now, stock);
   const rewards = { ...result.rewards, megaEnergy: 1 };
   const items = { ...result.save.items, [MEGA_ENERGY_ITEM]: megaEnergy(result.save) + 1 };
   const lastBattleCapture = { battleId, caught: result.caught, chance, evolved: result.evolved,

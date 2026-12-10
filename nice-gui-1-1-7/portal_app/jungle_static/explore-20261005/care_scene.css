@@ -3,6 +3,12 @@
 #care-stage canvas{position:absolute;inset:0;width:100%;height:100%}
 #care-stage img{position:absolute;left:50%;bottom:8%;height:82%;width:auto;transform:translateX(-50%);object-fit:contain}
 #care-stage .care-caption{position:absolute;top:5px;left:8px;font-size:.8rem;font-weight:bold;color:#29452c}
+.care-toy { display:none; position:absolute; pointer-events:none; }
+#care-stage[data-phase="ball"] .care-toy { display:block; left:72%; bottom:9%; width:22px; height:22px; border:2px solid #982f24; border-radius:50%; background:radial-gradient(circle at 35% 20%, #ffe5ac, #f17a32 45%, #a62d27); box-shadow:0 3px 4px #25342255; animation:care-roll 1.7s ease-out both; }
+#care-stage[data-phase="pet"] .care-toy { display:block; left:62%; top:22%; color:#b72d59; font-size:1.7rem; line-height:1; animation:care-heart 1.15s ease-out both; }
+#care-stage[data-phase="pet"] .care-toy::before { content:"♥"; }
+@keyframes care-roll { from { left:12%; transform:translateY(-9px); } 65%,to { left:72%; transform:none; } }
+@keyframes care-heart { from { transform:translateY(8px) scale(.75); } to { transform:translateY(-9px); opacity:.55; } }
 .care-dish{position:absolute;left:55%;bottom:5%;width:1.9em;text-align:center;border-radius:50%;background:#eed4a0;border-bottom:3px solid #ad8155;font-size:1.25rem;line-height:1.2;opacity:0}
 #care-stage:is([data-phase="ready"],[data-phase="eating"]) .care-dish{opacity:1}
 #care-stage[data-phase="eating"] .care-dish{animation:care-bites 1.65s ease-in forwards}

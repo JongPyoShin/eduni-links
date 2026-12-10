@@ -9,10 +9,13 @@ export function mountCareScene(host, entry) {
   plate.className = 'care-dish';
   plate.setAttribute('aria-hidden','true');
   plate.textContent = '🍓';
+  const toy = document.createElement('span');
+  toy.className = 'care-toy';
+  toy.setAttribute('aria-hidden', 'true');
   const status = document.createElement('span');
   status.className = 'care-caption';
   status.setAttribute('role','status');
-  host.replaceChildren(image,plate,status);
+  host.replaceChildren(image,plate,toy,status);
   host.hidden = false;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0, renderer, preview, previous = 0, fedAt = null, phase = '', disposed = false;
@@ -57,7 +60,7 @@ export function mountCareScene(host, entry) {
   function paintPhase(next) {
     if (host.dataset.phase === next) return;
     host.dataset.phase = next;
-    status.textContent = ({start:'밥을 기다려요',question:'함께 생각해요',ready:'먹이 준비 완료',eating:'냠냠!',happy:'♥ 맛있어!',rest:'배가 불러요',observe:'천천히 살펴봐요'})[next] || '';
+    status.textContent = ({start:'밥을 기다려요',question:'함께 생각해요',ready:'먹이 준비 완료',eating:'냠냠!',happy:'♥ 맛있어!',rest:'배가 불러요',observe:'천천히 살펴봐요',ball:'공을 따라가요!',pet:'♥ 기분이 좋아요!'})[next] || '';
   }
   function draw(now) {
     if (disposed) return;
@@ -65,18 +68,19 @@ export function mountCareScene(host, entry) {
     const eating = elapsed >= 0 && elapsed < 1.65;
     const happy = elapsed >= 1.65 && elapsed < 3.2;
     if (elapsed >= 3.2) fedAt = null;
-    paintPhase(eating ? 'eating' : happy ? 'happy' : phase);
     const peck = eating && !reduced.matches ? Math.sin(elapsed/1.65*3*Math.PI)**2 : 0;
     const hop = happy && !reduced.matches ? Math.abs(Math.sin((elapsed-1.65)*5)) : 0;
     const interactionTime = (now-interactionAt)/1000;
-    const interactionActive = !reduced.matches && interaction && interactionTime < (interaction === 'ball' ? 1.7 : 1.15);
-    const play = interactionActive && interaction === 'ball' ? Math.sin(interactionTime*9) : 0;
-    const pet = interactionActive && interaction === 'pet' ? Math.sin(interactionTime*5) : 0;
-    if (!interactionActive) interaction = '';
+    if (interactionTime >= (interaction === 'ball' ? 1.7 : 1.15)) interaction = '';
+    paintPhase(eating ? 'eating' : happy ? 'happy' : interaction || phase);
+    const chase = interaction === 'ball' && !reduced.matches ? Math.sin(Math.PI * Math.min(1, interactionTime/1.7)) : 0;
+    const pet = interaction === 'pet' && !reduced.matches ? Math.sin(Math.PI * Math.min(1, interactionTime/1.15)) : 0;
+    const play = chase * Math.abs(Math.sin(interactionTime*10));
     rig.rotation.y = turn;
-    rig.rotation.x = peck*.38 + play*.055;
-    rig.position.y = -peck*.12 + hop*.13 + Math.max(0,play)*.11 + pet*.025;
-    rig.rotation.z = (happy && !reduced.matches ? Math.sin((elapsed-1.65)*8)*.10 : 0) + pet*.05;
+    rig.rotation.x = peck*.38 + play*.075;
+    rig.position.x = chase*.56;
+    rig.position.y = -peck*.12 + hop*.13 + play*.19;
+    rig.rotation.z = (happy && !reduced.matches ? Math.sin((elapsed-1.65)*8)*.10 : 0) + pet*.19;
     if (renderer && preview) {
       const width = host.clientWidth, height = host.clientHeight;
       if (width && height && (renderer.domElement.clientWidth !== width || renderer.domElement.clientHeight !== height || renderer.domElement.width !== Math.floor(width*renderer.getPixelRatio()) || renderer.domElement.height !== Math.floor(height*renderer.getPixelRatio()))) {

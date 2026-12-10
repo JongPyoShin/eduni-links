@@ -137,7 +137,8 @@ export function evolutionExamView(save, targetId) {
   if (!exam || !pokemonDexEntry(exam.targetId)) return { title: '진화 시험', actions: [exit] };
   const passed = exam.status === 'passed' || exam.status === 'claimed';
   const entry = pokemonDexEntry(exam.targetId);
-  return { title: passed ? entry.name + ' 진화 성공!' : '진화 시험 결과', image: entry.portrait,
+  return { title: exam.claimReady ? '진화 시험 합격!' : passed ? entry.name + ' 진화 성공!' : '진화 시험 결과',
+    layout: 'pokemon-question', image: entry.portrait,
     kicker: '정답 ' + exam.correct + ' / 3',
     body: exam.claimReady ? (save.items?.evolutionStone > 0 ? '세 문제를 모두 맞혔어요. 진화의 돌 한 개를 사용해 진화할 수 있어요.'
       : '진화의 돌이 부족해요. 돌을 준비한 뒤 진화하기를 눌러 주세요.')

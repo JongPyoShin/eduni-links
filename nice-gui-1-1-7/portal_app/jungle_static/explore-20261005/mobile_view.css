@@ -111,7 +111,7 @@
 }
 
 @media (max-width: 900px), (max-height: 550px), (pointer: coarse) and (max-width: 1366px) {
-  #panel[data-question="true"] .card {
+  #panel:is([data-question="true"],[data-layout="pokemon-question"]) .card {
     min-height: 0;
     max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
     overflow-y: auto;

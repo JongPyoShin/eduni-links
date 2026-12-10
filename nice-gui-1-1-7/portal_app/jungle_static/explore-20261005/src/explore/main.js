@@ -2,7 +2,7 @@ import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, specialStatus, specialTarget } from './special_encounters.js?v=linked-maps-1';
 import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=biomes-1';
-import { mountCareScene } from './care_scene.js?v=pet-observation-1';
+import { mountCareScene } from './care_scene.js?v=pet-play-visible-1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
@@ -38,7 +38,7 @@ import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-202612
 import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=mega-evolution-1';
 import { createBattleArena } from './battle_arena.js?v=mega-evolution-1';
 import { answerEvolutionExam, claimEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionExamView,
-  retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=claim-evolution-1';
+  retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=claim-evolution-2';
 import { megaForms, mountMegaPreview } from './pokemon_mega.js?v=mega-evolution-1';
 import { MEGA_COST, MEGA_DURATION_MS, activateMega, activeMega, megaEnergy, megaForm } from './mega_progress.js';
 
@@ -671,16 +671,16 @@ function boot() {
       return { layout: 'dex-detail', title: entry.name, image: entry.portrait, icon: '📖',
         kicker: `No.${String(entry.number).padStart(4, '0')} · ${rarity}`,
         body: `${caught && !caught.count && caught.evolvedAt ? '진화로 도감에 등록했어요' : caught ? `포획 ${caught.count}회 · 처음 잡은 곳 ${MAPS[caught.firstMapId]?.title || '이전 탐험'} · ${caught.firstBall || '이전 볼'}` : pokemonSave.seen[entry.id] ? '만났어요 · 아직 포획하지 않았어요' : '아직 만나지 못했어요'}\n${notes.sizeLabel} · 기본 능력치 합계 ${entry.baseStatTotal}`,
-        tabs: ownsCarePet(pokemonSave, entry.id) ? [{label:'돌봄 열기', action:{type:'CARE_OPEN',id:entry.id}}] : [],
+        tabs: ownsCarePet(pokemonSave, entry.id) ? [
+          {label:'돌봄 열기', action:{type:'CARE_OPEN',id:entry.id}},
+          {label:'공놀이', action:{type:'PET_BALL',id:entry.id}},
+          {label:'쓰다듬기', action:{type:'PET_PET',id:entry.id}},
+        ] : [],
         dexTypes: entry.types,
         evolutionPaths: pokemonDexEvolutionCards(entry),
         dexNotes: notes,
         dexStats: entry.baseStats,
-        actions: [...(ownsCarePet(pokemonSave, entry.id) ? [
-            {label:'공놀이', action:{type:'PET_BALL', id:entry.id}},
-            {label:'쓰다듬기', action:{type:'PET_PET', id:entry.id}},
-          ] : []),
-          ...evolutionExamActions(pokemonSave, entry.id),
+        actions: [...evolutionExamActions(pokemonSave, entry.id),
           ...megaForms(pokemonSave, entry.id).map(([name, index]) => ({ label: name + ' · 메가진화',
             action: { type: 'MEGA_OPEN', index } })),
           { label: '도감으로', action: { type: 'POKEMON_DEX_BACK' }, primary: true },

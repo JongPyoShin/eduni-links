@@ -271,10 +271,11 @@ function recordCatch(save, active, selectedBall, caught, chance, now, balls) {
 
 // A thrown field ball is charged before the quiz so reopening the page never costs another.
 export function startFieldEncounter(save, target, set, now, battleFirst = false) {
-  const next = startPokemonAttempt(save, target, set, now, battleFirst);
+  const chooseBallAfterBattle = battleFirst || (target.special && target.speciesId === '151');
+  const next = startPokemonAttempt(save, target, set, now, chooseBallAfterBattle);
   if (!next || next.active.fieldBallFlow) return next;
   const previous = next.active;
-  if (battleFirst) return { ...next, active: { ...previous, fieldBallFlow: true, battleFirst: true, status: 'battle-ready' } };
+  if (chooseBallAfterBattle) return { ...next, active: { ...previous, fieldBallFlow: true, battleFirst: true, status: 'battle-ready' } };
   const index = Math.min(previous.index || 0, previous.questionIds.length - 1);
   return { ...next, active: { target, fieldBallFlow: true, status: 'choose', index: 0,
     questionIds: target.special ? [] : [previous.questionIds[index]], choiceOrder: target.special ? [] : [previous.choiceOrder[index]],

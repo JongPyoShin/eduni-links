@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BATTLE_TURN_LIMIT, BATTLE_TYPES, ownedBattlePartners, typeEffectiveness,
   normalizeBattle, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle,
   finishPokemonBattle, pokemonBattleView } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_battle.js';
-import { settleBattleCapture, startFieldEncounter } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
+import { castFieldBall, settleBattleCapture, startFieldEncounter } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 
 const saveFor = (wildId, caught = {}, options = {}) => ({
   caught, cooldowns: {}, balls: { 몬스터볼: 0, 슈퍼볼: 0, 하이퍼볼: 0, 넷볼: 0 },
@@ -53,6 +53,45 @@ test('loss, retreat, partner selection cancellation and winning without balls re
     assert.deepEqual(finished.caught,ready.caught);
     assert.deepEqual(finished.balls,ready.balls);
   }
+});
+
+test('a new Mew encounter saves the ball for victory and keeps already-paid Mew saves playable', () => {
+  const { active, ...save } = saveFor(151, { 197: { count: 1 } });
+  const target = { ...active.target, id: 'special:151', speciesId: '151', mapId: 'giant-tree',
+    name: '뮤', role: 'special-151', special: true };
+  save.balls.하이퍼볼 = 2;
+  const ready = startFieldEncounter(save, target, null, 1000);
+  assert.equal(ready.active.status, 'battle-ready');
+  assert.equal(ready.active.battleFirst, true);
+  assert.equal(castFieldBall(ready, '하이퍼볼'), null);
+  const battle = startPokemonBattle(ready, '197', 1000);
+  let lost = battle;
+  while (lost.active.status === 'battle') lost = playPokemonBattleTurn(lost, 'defend');
+  for (const abandoned of [ready, lost, retreatPokemonBattle(battle)]) {
+    const finished = finishPokemonBattle(abandoned, 2000);
+    assert.deepEqual(finished.balls, save.balls);
+    assert.deepEqual(finished.caught, save.caught);
+  }
+  let won = battle;
+  while (won.active.status === 'battle') {
+    won = playPokemonBattleTurn(won, won.active.battle.focus ? 'charged' : 'quick');
+  }
+  assert.equal(won.active.status, 'won');
+  assert.deepEqual(won.balls, save.balls);
+  assert.equal(settleBattleCapture(won, 3000, assert.fail, '슈퍼볼'), null);
+  const captured = settleBattleCapture(JSON.parse(JSON.stringify(won)), 3000, () => 0, '하이퍼볼').save;
+  assert.equal(captured.balls.하이퍼볼, 1);
+  assert.equal(captured.caught['151'].count, 1);
+  assert.equal(settleBattleCapture(captured, 3001, assert.fail, '하이퍼볼'), null);
+
+  const legacy = { ...won, balls: captured.balls, active: { ...won.active, battleFirst: false, ball: '하이퍼볼' } };
+  const resumed = startFieldEncounter(legacy, target, null, 1000);
+  assert.deepEqual(resumed, legacy);
+  const legacyCapture = settleBattleCapture(resumed, 3000, () => 0).save;
+  assert.equal(legacyCapture.caught['151'].count, 1);
+  assert.equal(legacyCapture.balls.하이퍼볼, 1);
+  assert.equal(startFieldEncounter(save, { ...target, id:'special:1024', speciesId:'1024' }, null, 1000).active.status,
+    'choose');
 });
 
 test('all Dex partners require an owned record, including evolved forms with zero count', () => {

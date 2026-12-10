@@ -53,14 +53,20 @@ export function updatePetCare(save, action, difficulty, now = Date.now(), random
   return {...save, careBySpecies:{...save.careBySpecies, [id]:record}};
 }
 
+export const petPlayControls = id => [
+  {label:'공놀이',action:{type:'PET_BALL',id}},
+  {label:'쓰다듬기',action:{type:'PET_PET',id}},
+];
+
 export function careView(save, entry, now = Date.now()) {
   const id = entry.id;
   const record = save.careBySpecies?.[id];
   const {phase, nextAt} = mealStatus(save, id, now);
   const quiz = record?.quiz;
-  const back = {label:'도감으로', action:{type:'CARE_BACK'}};
+  const back = {label:'동료 상세로', action:{type:'CARE_BACK'}};
   const base = {title:entry.name + ' 돌봄', layout:'pet-care', kicker:'함께 먹은 밥 ' + (record?.meals || 0) + '번'};
   if (!ownsCarePet(save,id)) return {...base, body:'함께 돌볼 포켓몬을 도감에서 골라요.', actions:[back]};
+  if (!['question','retry'].includes(phase)) base.tabs = petPlayControls(id);
   if (phase === 'question') {
     const q = getBirdQuestion(quiz.questionId);
     return {...base, question:true, title:'돌봄 시험', kicker:quiz.originalQuestionId ? '새 문제 · 마지막 기회' : entry.name + '의 한 끼 · 한 문제',

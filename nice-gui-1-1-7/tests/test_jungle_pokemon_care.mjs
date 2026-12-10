@@ -65,3 +65,15 @@ test('care is per owned species; reset clears care and neglect does not modify t
   assert.equal(mealStatus(next,id,now+365*24*60*60*1000).phase,'start');
   assert.deepEqual(resetPokemonDex(next).careBySpecies,{});
 });
+
+test('Eevee can play independently of a meal, with no play controls over the quiz', () => {
+  const eevee = {id:'133',name:'이브이'};
+  const save = {...original(),caught:{133:{count:1}}};
+  const play = view => view.tabs?.map(tab=>tab.action);
+  const expected = [{type:'PET_BALL',id:'133'},{type:'PET_PET',id:'133'}];
+  assert.deepEqual(play(careView(save,eevee,now)),expected);
+  const quiz = updatePetCare(save,{...begin,id:'133'},'easy',now,rng);
+  assert.equal(play(careView(quiz,eevee,now)),undefined);
+  const fed = {...save,careBySpecies:{133:{lastFedAt:now,meals:1}}};
+  assert.deepEqual(play(careView(fed,eevee,now)),expected);
+});

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { createPokemonPreview } from './pokemon_preview.js?v=jungle-care-reactions-20261208';
+import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js';
 
 export function mountCareScene(host, entry) {
   const image = document.createElement('img');
   image.alt = entry.name;
-  image.src = entry.portrait;
+  image.src = new URL('../../assets/pokemon-dex/' + entry.portrait, import.meta.url).href;
   const plate = document.createElement('span');
   plate.className = 'care-dish';
   plate.setAttribute('aria-hidden','true');
@@ -17,6 +18,7 @@ export function mountCareScene(host, entry) {
   status.setAttribute('role','status');
   host.replaceChildren(image,plate,toy,status);
   host.hidden = false;
+  host.dataset.renderer = 'portrait';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0, renderer, preview, previous = 0, fedAt = null, phase = '', disposed = false;
   let turn = 0, zoom = 1, drag = null, interaction = '', interactionAt = 0;
@@ -28,7 +30,7 @@ export function mountCareScene(host, entry) {
   const camera = new THREE.OrthographicCamera(-2,2,2.25,-.35,.1,20);
   camera.position.set(.5,1.35,5);
   camera.lookAt(0,.15,0);
-  try {
+  if (POKEMON_3D_MODEL_IDS.has(String(entry.id))) try {
     renderer = new THREE.WebGLRenderer({alpha:true,antialias:true});
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1,2));
     renderer.domElement.setAttribute('aria-hidden','true');

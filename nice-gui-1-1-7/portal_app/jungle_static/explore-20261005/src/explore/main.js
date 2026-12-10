@@ -2,8 +2,8 @@ import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, specialTarget } from './special_encounters.js?v=prism-clues-1';
 import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
-import { mountCareScene } from './care_scene.js?v=pet-play-visible-1';
-import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
+import { mountCareScene } from './care_scene.js?v=care-continuity-1';
+import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=care-continuity-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
@@ -736,8 +736,7 @@ function boot() {
         body: `${caught && !caught.count && caught.evolvedAt ? '진화로 도감에 등록했어요' : caught ? `포획 ${caught.count}회 · 처음 잡은 곳 ${MAPS[caught.firstMapId]?.title || '이전 탐험'} · ${caught.firstBall || '이전 볼'}` : pokemonSave.seen[entry.id] ? '만났어요 · 아직 포획하지 않았어요' : '아직 만나지 못했어요'}\n${notes.sizeLabel} · 기본 능력치 합계 ${entry.baseStatTotal}`,
         tabs: ownsCarePet(pokemonSave, entry.id) ? [
           {label:'돌봄 열기', action:{type:'CARE_OPEN',id:entry.id}},
-          {label:'공놀이', action:{type:'PET_BALL',id:entry.id}},
-          {label:'쓰다듬기', action:{type:'PET_PET',id:entry.id}},
+          ...petPlayControls(entry.id),
         ] : [],
         dexTypes: entry.types,
         evolutionPaths: pokemonDexEvolutionCards(entry),
@@ -1497,7 +1496,7 @@ function boot() {
       renderPanel();
       return;
     }
-    if (pokemonPanel?.kind === 'detail' && pokemonPanel.id === action.id && ownsCarePet(pokemonSave, action.id) &&
+    if (['detail','care'].includes(pokemonPanel?.kind) && pokemonPanel.id === action.id && ownsCarePet(pokemonSave, action.id) &&
         ['PET_BALL','PET_PET'].includes(action.type)) {
       careScene?.[action.type === 'PET_BALL' ? 'ball' : 'pet']();
       return;
@@ -1507,7 +1506,7 @@ function boot() {
       pokemonPanel = {...pokemonPanel, kind:'care'}; renderPanel(); return;
     }
     if (pokemonPanel?.kind === 'care' && action.type === 'CARE_BACK') {
-      pokemonPanel = {...pokemonPanel, kind:'dex', tab:'caught'}; renderPanel(); return;
+      pokemonPanel = {...pokemonPanel, kind:'detail'}; renderPanel(); return;
     }
     if (pokemonPanel?.kind === 'care' && pokemonPanel.id === action.id &&
         ['CARE_START','CARE_ANSWER','CARE_RETRY','CARE_FEED'].includes(action.type)) {

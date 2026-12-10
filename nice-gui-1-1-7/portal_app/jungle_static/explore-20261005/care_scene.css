@@ -1,5 +1,8 @@
 #panel[data-layout="pet-care"] #panel-icon,#care-stage[hidden]{display:none}
+#panel[data-layout="dex-detail"]:has(#care-stage:not([hidden])) #panel-icon{display:none}
+#panel[data-layout="pet-care"]:not([data-question="true"]) .card{max-height:calc(100dvh - 16px)}
 #care-stage{position:relative;isolation:isolate;width:100%;height:clamp(96px,20dvh,172px);overflow:hidden;border-radius:16px;background:radial-gradient(ellipse at 50% 88%,#c4db96 0 22%,transparent 23%),linear-gradient(#e6f4e5 58%,#d6e8b6 59%)}
+#care-stage{touch-action:pan-y;user-select:none}
 #care-stage canvas{position:absolute;inset:0;width:100%;height:100%}
 #care-stage img{position:absolute;left:50%;bottom:8%;height:82%;width:auto;transform:translateX(-50%);object-fit:contain}
 #care-stage .care-caption{position:absolute;top:5px;left:8px;font-size:.8rem;font-weight:bold;color:#29452c}
@@ -18,5 +21,10 @@
 @keyframes care-peck{50%{transform:translate(-48%,4%) rotate(6deg)}}
 @keyframes care-hop{50%{transform:translate(-50%,-9%)}}
 #care-stage[data-phase="question"]{height:clamp(54px,10dvh,88px)}
-@media(max-height:470px){#care-stage{height:64px}#care-stage[data-phase="question"]{display:none}}
+@media(max-height:470px){
+  #care-stage{height:100px}
+  #care-stage[data-phase="question"]{display:none}
+  #panel[data-layout="pet-care"] #panel-tabs{margin-block:6px}
+  #panel[data-layout="pet-care"] #panel-tabs button{min-width:0;padding-inline:12px}
+}
 @media(prefers-reduced-motion:reduce){#care-stage *,#care-stage img{animation:none!important}}

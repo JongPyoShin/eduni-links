@@ -55,6 +55,19 @@ export function createUI(onAction) {
       for (const [id, value] of Object.entries({ 'panel-title': view.title, 'panel-body': view.body, 'panel-icon': view.icon || '🐦', 'panel-kicker': view.kicker || '' })) {
         document.getElementById(id).textContent = value || '';
       }
+      if (view.pattern) {
+        const example = document.createElement('span');
+        example.className = 'firefly-pattern';
+        const blank = [...view.pattern.slice(0,-1),'?'];
+        for (const [label, lights] of [['먼저',view.pattern],['다시',blank]]) {
+          const row = document.createElement('span');
+          row.setAttribute('role','img');
+          row.setAttribute('aria-label', label + ': ' + lights.map(light => light === '?' ? '물음표' : light).join(', '));
+          row.textContent = label + '  ' + lights.map(light => ({짧게:'●',길게:'━'})[light] || light).join('   ');
+          example.append(row);
+        }
+        prompt.prepend(example);
+      }
       if (portrait(view.image)) {
         const image = document.createElement('img'); image.src = portrait(view.image); image.alt = '';
         image.width = image.height = view.layout === 'dex-detail' ? 200 : view.layout === 'pokemon-question' ? 44

@@ -1,4 +1,4 @@
-import { MAP_CONTENT } from './map_content.js?v=waterfall-bridge-1';
+import { MAP_CONTENT } from './map_content.js?v=firefly-gate-1';
 
 export const DISCOVERY_SAVE_KEY = 'eduni.explore.discoveries.v1';
 export const DISCOVERY_IDS = Object.freeze(['fernGrove', 'riverTracks', 'lookout']);

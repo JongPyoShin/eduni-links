@@ -7,6 +7,7 @@ import { MAPS } from '../portal_app/jungle_static/explore-20261005/src/explore/r
 import { getLearningBirds } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
 import { encounterTargets } from '../portal_app/jungle_static/explore-20261005/src/explore/pokemon_encounters.js';
 import { createInput } from '../portal_app/jungle_static/explore-20261005/src/explore/input.js';
+import { discoveryRetry } from '../portal_app/jungle_static/explore-20261005/src/explore/question_retry.js';
 
 const fresh = () => ({
   maps: MAP_IDS.map(id => ({ id, animalCaptured: false, visitedIds: [], discoveryCount: 0 })),
@@ -14,6 +15,17 @@ const fresh = () => ({
   collected: {},
 });
 const progress = save => deriveFieldStory(deriveProgression(save.maps, save.journal), save.collected);
+
+test('firefly clue and retry have distinct answers backed by the missing light', () => {
+  const question = MAP_CONTENT.cave.discoveries.find(item => item.id === 'glowTrail');
+  const alternate = discoveryRetry('cave', question);
+  for (const item of [question, alternate]) {
+    assert.equal(item.pattern.length, 3);
+    const expected = item.pattern.at(-1) === '짧게' ? '짧은 빛' : '긴 빛';
+    assert.equal(item.choices.find(choice => choice.id === item.answerId)?.text, expected);
+  }
+  assert.notEqual(question.pattern.at(-1), alternate.pattern.at(-1));
+});
 
 test('all six cards point to existing playable targets in their own region', () => {
   assert.deepEqual(FIELD_STORY.map(card => card.mapId), MAP_IDS.slice(0,6));

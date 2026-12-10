@@ -534,7 +534,8 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   const gateLight = new THREE.BoxGeometry(.58, .28, .56);
   const stoneMaterial = new THREE.MeshStandardMaterial({ color:0x504f65, roughness:.9 });
   const lightMaterial = new THREE.MeshBasicMaterial({ color:0xffcd7c });
-  for (const {x,z,arrival} of world.region.passages ?? []) {
+  let discoveryGate;
+  for (const {x,z,arrival,gate} of world.region.passages ?? []) {
     const portal = new THREE.Group();
     portal.name = 'map-passage-beacons';
     portal.position.set(x,world.sampleSurface(x,z)?.height ?? 0,z);
@@ -543,6 +544,11 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
       const post = new THREE.Mesh(gatePost,stoneMaterial), glow = new THREE.Mesh(gateLight,lightMaterial);
       post.position.set(side*1.28,.9,0); glow.position.set(side*1.28,1.89,0);
       portal.add(post,glow);
+    }
+    if (gate) {
+      discoveryGate = new THREE.Mesh(new THREE.BoxGeometry(2.4,.52,.22), mat(0xb17d51));
+      discoveryGate.position.y = .85;
+      portal.add(discoveryGate);
     }
     scene.add(portal);
     battleTrees.registerObject(portal);
@@ -633,6 +639,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   return {
     renderer, scene, actor, ground, bird, riverBridge, fieldBattle, learningBirds: learningBirds.birds,
     setWaterfallBridge(open) { waterfallDeck.visible = !!open; },
+    setDiscoveryGate(open) { if (discoveryGate) discoveryGate.visible = !open; },
     setWildPokemon(targets) {
       bird.visible = false;
       for (const entry of learningBirds.birds) {

@@ -78,6 +78,8 @@ h1 { font-size: 22px; letter-spacing: -.05em; margin: 5px 0 6px; }
 #panel-kicker { font-size: 10px; color: #87925b; letter-spacing: .08em; }
 .card h2 { font-size: 23px; margin: 10px 0; }
 #panel-body { white-space: pre-line; line-height: 1.7; font-size: 14px; color: #5e7058; }
+.firefly-pattern { display:grid; padding:.35em .65em; margin-bottom:.45em; border-radius:.6em; background:#213a32; color:#fff0a3; font-size:.95em; }
+.firefly-pattern > span { white-space:pre-wrap; }
 #panel-actions { display: grid; gap: 9px; margin-top: 20px; }
 #panel-actions button { border: 1px solid #dce5c8; border-radius: 13px; padding: 13px; background: #f0f4e5; color: #345b37; font-weight: 700; min-height: 46px; }
 #panel-actions button:hover { background: #e2ecc9; }

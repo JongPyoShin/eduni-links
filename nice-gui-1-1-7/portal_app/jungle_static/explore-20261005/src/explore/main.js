@@ -1,24 +1,24 @@
 import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=mega-evolution-1';
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, specialStatus, specialTarget } from './special_encounters.js?v=linked-maps-1';
-import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=waterfall-bridge-1';
+import { canEnterMap, PRISM_UNLOCK_TEXT } from './map_passages.js?v=firefly-gate-1';
 import { mountCareScene } from './care_scene.js?v=pet-play-visible-1';
 import { careView, mealStatus, ownsCarePet, updatePetCare } from './pokemon_care.js?v=question-retry-1';
 import { discoveryRetry, questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=linked-maps-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
-import { MAPS, getMap } from './region.js?v=waterfall-bridge-1';
-import { createWorld } from './world.js?v=waterfall-bridge-1';
+import { MAPS, getMap } from './region.js?v=firefly-gate-1';
+import { createWorld } from './world.js?v=firefly-gate-1';
 import { BRIDGE_KEY, BRIDGE_SITE, createBridgeQuest } from './river_bridge.js?v=field-clues-20261202-mission-1';
 import { movePlayer } from './movement.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=biomes-1';
 import { createCamera } from './camera.js?v=field-battle-spacing-1';
-import { createScene } from './scene.js?v=waterfall-bridge-1';
-import { createUI } from './ui.js?v=mission-layout-1';
+import { createScene } from './scene.js?v=firefly-gate-1';
+import { createUI } from './ui.js?v=firefly-gate-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=jungle-discovery-20261205';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=jungle-discovery-20261205';
-import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=waterfall-bridge-1';
+import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=firefly-gate-1';
 import { createFrameClock } from './frame_clock.js';
 import { createFrameDiagnostics } from './frame_diagnostics.js';
 import { classifyCanvasSize, isPrimaryCanvasTap, ownsCanvasTap } from './mobile_events.js';
@@ -26,7 +26,7 @@ import { BIRD_LEARNING_KEY, birdRound, birdSessionVersion, buildBirdSession, bui
 import { LEARNING_BIRDS } from './bird_learning_content.js?v=jungle-discovery-20261205';
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=biomes-1';
 import { Vector3 } from 'three';
-import { deriveFieldStory, FIELD_STORY_TITLE, FIELD_STORY_PURPOSE } from './field_story.js?v=main-mission-1';
+import { deriveFieldStory, FIELD_STORY_TITLE, FIELD_STORY_PURPOSE } from './field_story.js?v=firefly-gate-1';
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
@@ -482,6 +482,10 @@ function boot() {
       world.setWaterfallBridge(!!exit);
       presentation.setWaterfallBridge(!!exit);
     }
+    if (MAP.id === 'cave') {
+      world.setDiscoveryGate(!!exit);
+      presentation.setDiscoveryGate(!!exit);
+    }
     storyTarget = next?.mapId === MAP.id ? REGION.landmarks[next.target]
       || visiblePokemonTargets().find(target => target.sourceId === next.target)
       || LEARNING_BIRDS_FOR_MAP.find(bird => bird.id === next.target) || REGION.bird : null;
@@ -493,16 +497,20 @@ function boot() {
   function localStoryObjective() {
     const local = story.cards.find(card => card.mapId === MAP.id);
     if ((REGION.waterfallBridge && !openWalkingExit()) ||
-        (MAP.id === 'cave' && ROUTE_PARAMS.get('via') === 'waterfall' && !local.earned)) return local;
+        (MAP.id === 'cave' && !local.earned) ||
+        (MAP.id === 'giant-tree' && ROUTE_PARAMS.get('via') === 'cave' && !local.earned)) return local;
     return story.next;
   }
   function openWalkingExit() {
     return REGION.passages?.find(passage => passage.requiresDiscovery && discoverySave.visitedIds.includes(passage.requiresDiscovery));
   }
   function guideExit(next) {
-    return REGION.waterfallBridge || next?.mapId === 'camp' ? openWalkingExit() : null;
+    return REGION.waterfallBridge || MAP.id === 'cave' || next?.mapId === 'camp' ? openWalkingExit() : null;
   }
-  const exitGoal = exit => exit.to === 'cave' ? '다리를 건너 반딧불 동굴로 가기' : '열린 길을 따라 캠프로 가기';
+  const exitGoal = exit => ({
+    cave:'다리를 건너 반딧불 동굴로 가기', camp:'열린 길을 따라 캠프로 가기',
+    'giant-tree':'열린 길을 따라 고목으로 가기',
+  })[exit.to];
   function persistToolJournal(next) {
     const result = saveProgressionJournal(next, storage);
     progressionJournal = result.save;
@@ -858,8 +866,9 @@ function boot() {
       const kicker = `메인 미션 · ${FIELD_STORY_TITLE} · ${story.count}/${story.cards.length}`;
       const exit = guideExit(next);
       if (exit) return { icon: '🧭', title: exitGoal(exit), kicker,
-        body: exit.to === 'cave' ? '다리 끝에 초록빛이 보여요. 판자 위를 걸어서 동굴 입구까지 가요.'
-          : '발자국 끝에서 캠프로 이어지는 길을 찾았어요. 미니맵의 금색 고리까지 직접 걸어가요.',
+        body: ({ cave:'다리 끝에 초록빛이 보여요. 판자 위를 걸어서 동굴 입구까지 가요.',
+          camp:'발자국 끝에서 캠프로 이어지는 길을 찾았어요. 미니맵의 금색 고리까지 직접 걸어가요.',
+          'giant-tree':'반딧불이 고목으로 가는 길을 비춰 줘요. 미니맵의 금색 고리까지 직접 걸어가요.' })[exit.to],
         actions: [{ label: '길 따라가기', action: { type: 'CLOSE' }, primary: true }] };
       if (!next) return { icon: '🏁', title: '하늘 능선 탐험 완료!', kicker,
         body: story.cards.at(-1).report,
@@ -933,6 +942,7 @@ function boot() {
         question: true,
         title: landmark.name,
         body: question.prompt,
+        pattern: question.pattern,
         kicker: discoveryPanel.retry ? '새 문제 · 마지막 기회' : '주변을 살펴보고 골라요',
         companionContext: { activity: 'jungle', question: question.prompt, choices: choices.map(choice => choice.text), selected: '' },
         actions: choices.map(choice => ({ label: choice.text, action: { type: 'DISCOVERY_ANSWER', id: mission.id, choiceId: choice.id } })),
@@ -948,7 +958,8 @@ function boot() {
         companionContext: { activity: 'jungle', question: question.prompt, choices: choices.map(item => item.text), selected: choice?.text || '' },
         actions: correct
           ? [{ label: alreadyVisited ? '기록 확인하고 돌아가기' : REGION.waterfallBridge && mission.id === 'steppingStones'
-            ? '판자 놓기' : '발견 기록하기', action: { type: 'DISCOVERY_RECORD', id: mission.id }, primary: true }]
+            ? '판자 놓기' : MAP.id === 'cave' && mission.id === 'glowTrail' ? '고목 길 열기' : '발견 기록하기',
+            action: { type: 'DISCOVERY_RECORD', id: mission.id }, primary: true }]
           : !discoveryPanel.retry
             ? [{ label:'새 문제', action:{type:'DISCOVERY_RETRY',id:mission.id}, primary:true }]
             : [{ label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true }],
@@ -1743,6 +1754,8 @@ function boot() {
             if (latest.valid) discoverySave = mergeDiscoveries(discoverySave, latest.save, MAP.id);
             if (REGION.waterfallBridge && action.id === 'steppingStones')
               dispatch({type:'TRAIL_LOOT', treasureId:'bridge-planks', text:'폭포 다리가 열렸어요!'});
+            if (MAP.id === 'cave' && action.id === 'glowTrail')
+              dispatch({type:'TRAIL_LOOT', treasureId:'firefly-gate', text:'고목으로 가는 길이 열렸어요!'});
           }
         }
         if (firstRecord) feedbackAt('collection', REGION.landmarks[action.id]);

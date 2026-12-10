@@ -20,7 +20,7 @@ export const FIELD_STORY = [
     how: '미니맵의 금색 고리를 따라가서 반딧불을 살펴봐요.', report: '불빛의 주인공은 반딧불이야. 고목 뿌리 쪽으로 하나둘 날아가네.' },
   { mapId: 'giant-tree', icon: '🪵', card: '고목의 숨은 손님', kind: 'bird', target: 'woodpecker',
     sceneCue: '고목 곁 손님을 찾아요',
-    goal: '고목에 숨은 포켓몬 만나기', lead: '반딧불을 따라 고목에 왔어. 뿌리 사이의 포켓몬이 능선으로 가는 길을 알고 있대.',
+    goal: '고목 뿌리에서 포켓몬 찾기', lead: '반딧불을 따라 고목에 왔어. 뿌리 사이의 포켓몬이 능선으로 가는 길을 알고 있대.',
     how: '고목에 숨은 친구에게 맞는 볼을 준비해요. 도감 속 동료와 팀을 이뤄 배틀에 도전해 봐요.', report: '고목 손님까지 도감에 담았어. 조용히 들어 봐. 능선에서 딸랑 소리가 나!' },
   { mapId: 'sky-ridge', icon: '🔔', card: '능선의 끝인사', kind: 'discovery', target: 'windChime',
     sceneCue: '바람 종의 인사를 찾아요',

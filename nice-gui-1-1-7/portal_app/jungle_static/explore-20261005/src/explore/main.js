@@ -301,7 +301,7 @@ function boot() {
   let followDiscoveryTrail = false, followPrismClue = false;
   let prismStep, prismHint;
   let catchVisual = null;
-  let mapPanel = false, equipmentPanel = null, toolMode = null, binocularTargetId = null, photoCandidate = null;
+  let mapPanel = false, equipmentPanel = null, toolMode = null, photoCandidate = null;
   let previousToolFocus = null, previousToolHudInert = false, toolWarningShown = false;
   let codexTab = 'birds';
   let selectedLearningBirdId = INITIAL_GUIDE_BIRD;
@@ -1088,21 +1088,23 @@ function boot() {
         cards, actions: [{ label: '닫기', action: { type: 'CLOSE' } }] };
     }
     if (equipmentPanel) {
-      const localBirds = LEARNING_BIRDS_FOR_MAP.map(bird => {
-        const target = pokemonForSource(bird.id), info = targetDirection(bird.id);
-        const seen = target && pokemonSave.seen[target.speciesId];
-        return { image: target && pokemonDexEntry(target.speciesId).portrait, title: target?.name || '포켓몬',
-          detail: `${info.direction} · ${info.distance.toFixed(1)}m · ${seen ? '만난 기록 있음' : '아직 만나지 못함'}`,
-          tint: '#e2efd3', action: { type: 'BINOCULAR_TARGET', id: bird.id } };
-      });
-      return { title: '탐험 도구', icon: '🎒', kicker: `쌍안경 ${progression.binocularsOwned ? '사용 가능' : '발견 기록 후 사용'} · 카메라 ${progression.cameraOwned ? '사용 가능' : '포켓몬 포획 후 사용'}`,
-        body: equipmentPanel === 'stamps' ? '길에서 반짝이는 보물에 가까이 가 봐. 세 갈래 길에서 하나씩 모으면 이곳의 배지가 완성돼!' : '쌍안경은 현재 지역의 포켓몬을 가까이 살펴보고 방향을 안내해요. 게임 사진 기록은 중앙에 보이는 가까운 포켓몬의 이름만 저장해요. 실제 사진이나 업로드는 없어요.',
+      if (equipmentPanel === 'binoculars' && progression.binocularsOwned) {
+        const cards = nearbyBinocularTargets().map(({target,bearing}) => ({
+          image: pokemonDexEntry(target.speciesId).portrait, title: target.name,
+          detail: bearing.direction + ' · ' + bearing.distance.toFixed(1) + 'm',
+          tint: '#e2efd3', action: {type:'BINOCULAR_TARGET', id:target.id},
+        }));
+        return {title:'주변 포켓몬', icon:'🔭', kicker:MAP.title,
+          body:cards.length ? '살펴볼 포켓몬을 골라요.' : '가까이에 포켓몬이 없어요. 조금 걸어가서 다시 열어 봐요.',
+          cards, actions:[{label:'탐험 도구로', action:{type:'EQUIPMENT_TAB'}}]};
+      }
+      return { title: '탐험 도구', icon: '🎒',
+        body: equipmentPanel === 'stamps' ? '길에서 반짝이는 보물에 가까이 가 봐. 세 갈래 길에서 하나씩 모으면 이곳의 배지가 완성돼!' : '',
         tabs: [{ label: '도구', selected: equipmentPanel !== 'stamps', action: { type: 'EQUIPMENT_TAB' } }, { label: '지역 도장', selected: equipmentPanel === 'stamps', action: { type: 'EQUIPMENT_STAMPS' } }],
         cards: equipmentPanel === 'stamps' ? progression.maps.map(item => ({ icon: MAP_ART[item.id][0], title: MAPS[item.id].title,
           detail: (item.stamped ? '완료 도장' : '도장 수집 중') + ' · ' + (item.id === MAP.id ? trailHunt.album() : trailAlbum(storage, item.id)), tint: MAP_ART[item.id][1], action: { type: 'SELECT_MAP', mapId: item.id } })) : [
-          { icon: '🔭', title: '쌍안경', detail: progression.binocularsOwned ? '지역의 포켓몬을 선택해 자세히 살펴보기' : '어느 지역에서든 발견을 기록하면 사용할 수 있어요', tint: '#e2efd3', action: { type: 'EQUIPMENT_BINOCULARS' } },
-          { icon: '📸', title: '게임 카메라', detail: progression.cameraOwned ? `이름 기록 ${progression.photoIds.length}종 · ${MAX_PHOTO_DISTANCE}m 안쪽` : '어느 지역에서든 대표 포켓몬을 잡으면 사용할 수 있어요', tint: '#e3edf3', action: { type: 'EQUIPMENT_CAMERA' } },
-          ...localBirds,
+          { icon: '🔭', title: '쌍안경', detail: progression.binocularsOwned ? '주변 포켓몬을 골라 자세히 살펴봐요.' : '주변 포켓몬을 살펴봐요. 첫 발견을 기록하면 열려요.', tint: '#e2efd3', action: progression.binocularsOwned ? { type: 'EQUIPMENT_BINOCULARS' } : null },
+          { icon: '📸', title: '게임 카메라', detail: progression.cameraOwned ? `이름 기록 ${progression.photoIds.length}종 · ${MAX_PHOTO_DISTANCE}m 안쪽` : '포켓몬 이름을 사진 기록에 남겨요. 대표 포켓몬을 잡으면 열려요.', tint: '#e3edf3', action: progression.cameraOwned ? { type: 'EQUIPMENT_CAMERA' } : null },
         ], actions: [{ label: '닫기', action: { type: 'CLOSE' } }] };
     }
     if (pokemonPanel) return pokemonPanelView();
@@ -1229,27 +1231,28 @@ function boot() {
     previousToolFocus = document.activeElement;
     camera.clearFocus(); renderPanel(); showToolView('camera');
   }
-  function openBinoculars(birdId) {
+  function nearbyBinocularTargets() {
+    return livePokemonTargets().map(target => ({target, bearing:directionTo(target)}))
+      .filter(({bearing}) => isWithinBinocularRange(bearing.distance))
+      .sort((a,b) => a.bearing.distance - b.bearing.distance);
+  }
+  function openBinoculars(targetId) {
     refreshProgression();
-    const bird = LEARNING_BIRDS_FOR_MAP.find(item => item.id === birdId);
-    if (!progression.binocularsOwned) { notify('어느 지역에서든 발견을 기록하면 쌍안경을 사용할 수 있어요'); return; }
-    if (!bird) { notify('쌍안경은 현재 지역의 포켓몬을 안내해요'); return; }
-    const encounter = pokemonForSource(bird.id);
-    const live = encounter ? liveTarget(encounter) : bird;
-    const distance = Math.hypot(position.x - live.x, position.z - live.z);
-    if (!isWithinBinocularRange(distance)) { selectedLearningBirdId = bird.id; notify(`${bird.name} · ${targetDirection(bird.id).direction} · ${distance.toFixed(1)}m. 가까이 가면 자세히 볼 수 있어요.`); renderPanel(); return; }
-    const target = presentation.wildPokemon.find(item => item.target.sourceId === bird.id)?.position;
-    if (!target || !camera.setFocus(target, 2.4)) { notify('포켓몬이 이 자리에 없어요. 다음 기회에 다시 만나요.'); return; }
-    learningPanel = null; discoveryPanel = null; guideOpen = false; mapPanel = false; equipmentPanel = null;
-    binocularTargetId = bird.id; previousToolFocus = document.activeElement;
+    if (!progression.binocularsOwned) { equipmentPanel = 'tools'; renderPanel(); return; }
+    const chosen = nearbyBinocularTargets().find(({target}) => target.id === targetId);
+    const actor = chosen && presentation.wildPokemon.find(item => item.target.id === targetId);
+    if (!actor || !camera.setFocus(actor.position, 2.4)) { renderPanel(); return; }
+    equipmentPanel = null;
+    previousToolFocus = document.activeElement;
     renderPanel(); showToolView('binoculars');
-    setText(toolViewStatus, `${pokemonForSource(bird.id)?.name || '포켓몬'} · ${targetDirection(bird.id).direction} · ${distance.toFixed(1)}m\n쌍안경으로 가까이 살펴봐요. 기록하거나 사진을 찍지는 않아요.`);
+    const {target,bearing} = chosen;
+    setText(toolViewStatus, target.name + ' · ' + bearing.distance.toFixed(1) + 'm');
     toolViewShutter.hidden = true;
   }
   function closeToolView(restoreFocus = true) {
     if (!toolMode) return;
     camera.clearFocus();
-    toolMode = null; binocularTargetId = null; photoCandidate = null;
+    toolMode = null; photoCandidate = null;
     toolView.hidden = true; delete toolView.dataset.mode; document.body.classList.remove('tool-mode');
     hud.inert = previousToolHudInert;
     pause('tool-close'); syncHud(); renderPanel();
@@ -1838,12 +1841,12 @@ function boot() {
     if (action.type === 'EQUIPMENT_TAB') { equipmentPanel = 'tools'; refreshProgression(); renderPanel(); return; }
     if (action.type === 'EQUIPMENT_STAMPS') { equipmentPanel = 'stamps'; refreshProgression(); renderPanel(); return; }
     if (action.type === 'EQUIPMENT_CAMERA') { openCamera(); return; }
-    if (action.type === 'EQUIPMENT_BINOCULARS') {
-      const target = visiblePokemonTargets().filter(item => item.role !== 'animal')
-        .sort((a, b) => Math.hypot(position.x - a.x, position.z - a.z) - Math.hypot(position.x - b.x, position.z - b.z))[0];
-      if (target) openBinoculars(target.sourceId); else notify('현재 지역에 살펴볼 포켓몬이 없어요'); return;
+    if (action.type === 'EQUIPMENT_BINOCULARS' && equipmentPanel === 'tools') {
+      refreshProgression();
+      if (progression.binocularsOwned) { equipmentPanel = 'binoculars'; renderPanel(); }
+      return;
     }
-    if (action.type === 'BINOCULAR_TARGET') { openBinoculars(action.id); return; }
+    if (action.type === 'BINOCULAR_TARGET' && equipmentPanel === 'binoculars') { openBinoculars(action.id); return; }
     if (action.type === 'PHOTO_SHUTTER' && toolMode === 'camera') {
       const candidate = samplePhotoCandidate();
       if (!candidate) { notify('포켓몬을 화면 중앙에 맞추고 가까이에서 기록해요'); updateToolView(); return; }

@@ -25,7 +25,8 @@ button:focus-visible { outline: 3px solid #f6c858; outline-offset: 3px; }
 .hud-panel .avatar-picker { width: 100%; }
 .hud-panel select, .hud-panel button { min-height: 44px; }
 .quick-actions { position: absolute; top: max(180px, calc(164px + env(safe-area-inset-top))); left: 50%; display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 7px; width: min(360px, calc(100vw - 28px)); transform: translateX(-50%); pointer-events: auto; }
-.quick-actions button { min-height: 44px; padding: 5px 8px; border: 1px solid #fff9; border-radius: 14px; background: #f7faedf0; color: #234e39; box-shadow: 0 5px 20px #123c2314; font-size: 13px; font-weight: 800; touch-action: manipulation; }
+.quick-actions :is(button, .portal-return) { min-height: 44px; padding: 5px 8px; border: 1px solid #fff9; border-radius: 14px; background: #f7faedf0; color: #234e39; box-shadow: 0 5px 20px #123c2314; font-size: 13px; font-weight: 800; touch-action: manipulation; }
+.quick-actions .portal-return { display: grid; place-items: center; text-align: center; text-decoration: none; }
 .quick-actions button span { display: block; color: #778552; font-size: 9px; font-weight: 700; }
 .quick-actions button:disabled { opacity: .65; }
 body.hud-detail-open .quick-actions { visibility: hidden; }

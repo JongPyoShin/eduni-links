@@ -303,7 +303,8 @@ function boot() {
   let summonedSpecial = null;
   const localMew = MAP.id === 'giant-tree' ? SPECIAL_ENCOUNTERS.find(mission => mission.speciesId === '151') : null;
   const mewLootId = 'star-seed-grove';
-  const localPrism = MAP.id === 'prism-depths' ? SPECIAL_ENCOUNTERS.find(mission => mission.speciesId === '1024') : null;
+  const prismMission = SPECIAL_ENCOUNTERS.find(mission => mission.speciesId === '1024');
+  const localPrism = MAP.id === prismMission.mapId ? prismMission : null;
   const localTrailMission = localMew || localPrism;
   const groveLootId = localMew ? mewLootId : 'prism-sanctuary';
   let followDiscoveryTrail = false, followPrismClue = false, followingMewMission = false;
@@ -602,9 +603,10 @@ function boot() {
   function syncStoryButton(next = localStoryObjective(), exit = guideExit(next)) {
     storyButton.toggleAttribute('data-walking', !!missionWalk);
     setText(storyHeading, missionWalk ? '자동 이동 · ' + missionWalk.goal.name
-      : followingMewMission ? '뮤 특별 미션' : '다음 미션');
+      : followingMewMission ? '뮤 특별 미션' : followPrismClue ? '테라파고스 특별 미션' : '다음 미션');
     setText(storyGoal, missionWalk ? '이동 중지'
       : followingMewMission ? nextMewSeedLandmark()?.name || (summonedSpecial ? '뮤 만나기' : '별씨 오솔길 찾아가기')
+      : followPrismClue ? prismGuideTarget()?.name || '프리즘 심층의 비밀'
       : ridgeFinished() ? '바람 종을 울렸어요! · 자유 탐험'
       : bridge?.q.active ? '강가의 다리 고치기' : exit ? exitGoal(exit) : next?.goal ?? '하늘 능선 탐험 완료!');
   }
@@ -767,6 +769,21 @@ function boot() {
     const id = MEW_SEED_IDS.find(seed => !discoverySave.visitedIds.includes(seed));
     return REGION.landmarks[id] || null;
   }
+  function prismGuideTarget() {
+    if (localPrism) return summonedSpecial
+      ? {...liveTarget(summonedSpecial), name:'테라파고스 만나기'}
+      : {...REGION.specialRoute.destination, name:REGION.specialRoute.title};
+    const exit = MAP.id === 'echo-canyon' && prismStep === 'open' ? 'prism-depths'
+      : MAP.id === 'cave' && prismStep === 'open' ? 'echo-canyon' : null;
+    if (exit) {
+      const passage = REGION.passages.find(item => item.to === exit);
+      return {...passage, exit, reach:.65, name:MAPS[exit].title + ' 입구'};
+    }
+    const clue = MAP.id === 'cave' && prismStep === 'cave' ? REGION.landmarks.echoCrystal
+      : MAP.id === 'echo-canyon' && prismStep === 'canyon'
+        ? REGION.landmarks[PRISM_CANYON_IDS.find(id => !discoverySave.visitedIds.includes(id))] : null;
+    return clue && {...clue, reach:Math.min(1.4, clue.radius * .7)};
+  }
   function specialMissionView(speciesId) {
     const mission = SPECIAL_ENCOUNTERS.find(item => item.speciesId === speciesId);
     const statusText = { caught:'도감에 등록했어요', locked:'지역 도장 필요', team:'배틀 동료 필요',
@@ -806,18 +823,23 @@ function boot() {
     const lockedRoute = !isMew && status === 'locked';
     const action = ['caught','cooldown'].includes(status) ? null : destination !== MAP.id
       ? {label:MAPS[destination].title + ' 이동', action:{type:'SPECIAL_MISSION_TRAVEL', mapId:destination}, primary:true}
-      : !isMew && MAP.id !== mission.mapId ? {label:prismStep === 'open' ? '심층 출구 따라가기' : '빛 단서 찾아가기', action:{type:'PRISM_CLUE_GUIDE'},primary:true}
+      : !isMew && MAP.id !== mission.mapId && prismGuideTarget() ? {
+        label:prismGuideTarget().name + ' 찾아가기', action:{type:'PRISM_CLUE_GUIDE'}, primary:true,
+      }
       : isMew && status === 'locked' && nextMewSeedLandmark() ? {
         label:nextMewSeedLandmark().name + ' 찾아가기', action:{type:'SPECIAL_MISSION_CLUE_WALK'}, primary:true,
       }
       : status === 'ready' ? {label:isMew ? '별씨 오솔길 따라가기' : '빛의 성소 찾아가기', action:{type:'SPECIAL_MISSION_SUMMON'}, primary:true}
         : {label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true};
     const captureGuide = '배틀에서 이긴 뒤 볼을 골라 던져요.';
-    const stock = isMew && status === 'ready' ? `\n하이퍼볼 ${ballStock(pokemonSave).하이퍼볼 || 0}개 보유 · 승리 후 던져요.` : '';
+    const stock = ballStock(pokemonSave);
+    const supply = status === 'ready' && MAP.id === mission.mapId
+      ? `\n하이퍼볼 ${stock.하이퍼볼 || 0}개${isMew ? '' : ` · 동굴볼 ${stock.동굴볼 || 0}개`} 보유. ` +
+        (stock.하이퍼볼 || !isMew && stock.동굴볼 ? '승리 후 던져요.' : '상점에서 알맞은 볼을 준비해요.') : '';
     return { layout:'mission-detail', title:mission.title, kicker:`${mission.name} · ${mapTitle}`, image:pokemonDexEntry(mission.speciesId).portrait,
-      body:!isMew && (lockedRoute || (status === 'ready' && MAP.id !== mission.mapId)) ? prismHint : directions[status] + stock,
+      body:!isMew && (lockedRoute || (status === 'ready' && MAP.id !== mission.mapId)) ? prismHint : directions[status] + supply,
       guide:mission.hint + '\n\n' + `준비할 볼 · ${balls}\n${captureGuide} 볼을 던져도 놓칠 수 있어요.`,
-      actions:[...(action ? [action] : []), ...(isMew && followingMewMission
+      actions:[...(action ? [action] : []), ...( (isMew ? followingMewMission : followPrismClue)
         ? [{label:'메인 미션으로', action:{type:'SPECIAL_MISSION_STOP_GUIDE'}}] : []), back] };
   }
   function pokemonPanelView() {
@@ -1517,7 +1539,8 @@ function boot() {
     if (action.type === 'OPEN_STORY' && isExploring()) {
       if (missionWalk) { stopMissionWalk('자동 이동을 멈췄어요.'); canvas.focus({preventScroll:true}); return; }
       refreshProgression();
-      if (followingMewMission) pokemonPanel = {kind:'special-mission', id:localMew.speciesId};
+      if (followingMewMission || followPrismClue)
+        pokemonPanel = {kind:'special-mission', id:followingMewMission ? localMew.speciesId : prismMission.speciesId};
       else storyOpen = true;
       pause(); syncHud(); renderPanel(); return;
     }
@@ -1532,11 +1555,17 @@ function boot() {
       else if (action.type === 'SPECIAL_MISSION_BACK') pokemonPanel = {kind:'special-mission'};
       else if (action.type === 'SPECIAL_MISSION_TRAVEL' && mission && action.mapId !== MAP.id) {
         travelTo(action.mapId, { mission:mission.speciesId }); return;
-      } else if (action.type === 'PRISM_CLUE_GUIDE' && mission?.speciesId === '1024') {
+      } else if (action.type === 'PRISM_CLUE_GUIDE' && mission === prismMission) {
+        const target = prismGuideTarget();
+        if (!target || localPrism) return;
         followPrismClue = true;
         pokemonPanel = null;
-      } else if (action.type === 'SPECIAL_MISSION_STOP_GUIDE' && mission === localMew) {
+        syncStoryButton();
+        startMissionWalk(target);
+        return;
+      } else if (action.type === 'SPECIAL_MISSION_STOP_GUIDE' && (mission === localMew || mission === prismMission)) {
         followingMewMission = false;
+        followPrismClue = false;
         followDiscoveryTrail = false;
         pokemonPanel = null;
         syncStoryButton();
@@ -1554,6 +1583,7 @@ function boot() {
         if (specialStatus(mission, pokemonSave, progression, now) === 'ready') {
           followDiscoveryTrail = true;
           if (mission === localMew) followingMewMission = true;
+          if (mission === localPrism) followPrismClue = true;
           pokemonPanel = null;
           syncStoryButton();
         }
@@ -1826,6 +1856,7 @@ function boot() {
           summonedSpecial = null;
           followDiscoveryTrail = false;
           if (active.target.speciesId === localMew?.speciesId) followingMewMission = false;
+          if (active.target.speciesId === localPrism?.speciesId) followPrismClue = false;
           syncStoryButton();
         }
         if (action.type === 'POKEMON_BATTLE_TURN') {
@@ -2368,7 +2399,7 @@ function boot() {
                 (passage === openWalkingExit() || (!passage.requiresDiscovery && !passage.requiresPrism)))
             : openWalkingExit());
           if (exit && Math.hypot(position.x-exit.x, position.z-exit.z) <= 1.1) {
-            travelTo(exit.to, { via:true }); return;
+            travelTo(exit.to, { via:true, mission:followPrismClue ? prismMission.speciesId : null }); return;
           }
           if(destination && moved.movedDistance<.0001 && stepIntent !== intent) {
             if (missionWalk) stopMissionWalk('앞길이 막혀 멈췄어요. 미니맵의 길을 확인해요.');
@@ -2391,16 +2422,14 @@ function boot() {
         dispatch({type:'TRAIL_LOOT', treasureId:groveLootId, text:`${REGION.specialRoute.title}에서 ${localTrailMission.name}를 발견했어요!`});
       }
       const specialOnMap = mapTargets.find(target => target.special);
-      const prismTarget = followPrismClue && (MAP.id === 'cave'
-        ? (prismStep === 'open' ? REGION.passages?.find(passage => passage.to === 'echo-canyon') : REGION.landmarks.echoCrystal)
-        : prismStep === 'open' ? openWalkingExit() : REGION.landmarks[PRISM_CANYON_IDS.find(id => !discoverySave.visitedIds.includes(id))]);
+      const prismTarget = followPrismClue ? prismGuideTarget() : null;
       const storyObjective = bridge?.q.active ? BRIDGE_SITE : liveStoryTarget();
       const mewObjective = followingMewMission ? nextMewSeedLandmark() || (followDiscoveryTrail && (specialOnMap || trailDestination)) : null;
-      const guiding = missionWalk?.goal || mewObjective || storyObjective;
+      const guiding = missionWalk?.goal || mewObjective || prismTarget || storyObjective;
       const bearing = guiding ? directionTo(guiding) : null;
       setText(storyDirection, bearing && bearing.distance > 1.7 ? bearing.arrow : '◎');
-      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : mewObjective || (followDiscoveryTrail ? trailDestination
-        : prismTarget || storyObjective || specialOnMap), mapTargets);
+      minimap.update(position,timestamp,bridge?.q.active ? BRIDGE_SITE : mewObjective || prismTarget ||
+        (followDiscoveryTrail ? trailDestination : storyObjective || specialOnMap), mapTargets);
       trailHunt.update(position, elapsed, !walkingThisFrame && isExploring() && Math.hypot(velocity.x,velocity.z) > .01, trailMotion.matches, trailReward);
       presentation.riverBridge?.update(dt);
       if (crossingFocus && !presentation.riverBridge.crossing) endCrossingFocus();

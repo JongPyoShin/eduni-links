@@ -258,3 +258,22 @@ test('potions heal before the enemy acts, consume one turn and cap at max HP', (
     assert.equal(playPokemonBattleTurn(resumed, 'potion'), null);
   }
 });
+
+test('partner choice is explicit for one or many and a loss retry starts with no selection', () => {
+  const first = startWild();
+  assert.equal(first.active.status,'battle-ready');
+  assert.equal(first.active.battle,undefined);
+  assert.equal(startPokemonBattle(first,undefined,1000),null);
+  assert.equal(startPokemonBattle({...first,caught:{}},'7',1000),null);
+  const available = {...first,caught:{...first.caught,25:{count:1}}};
+  const chosen = startPokemonBattle(available,'7',1000);
+  assert.equal(chosen.active.battle.partnerId,'7');
+  assert.equal(startPokemonBattle(chosen,'25',1001),null);
+  let lost = chosen;
+  while (lost.active.status === 'battle') lost = playPokemonBattleTurn(lost,'defend');
+  const ready = startFieldEncounter(finishPokemonBattle(lost,2000),lost.active.target,null,2000,true);
+  assert.equal(ready.active.status,'battle-ready');
+  assert.equal(ready.active.battle,undefined);
+  assert.deepEqual(ready.balls, first.balls);
+  assert.equal(startPokemonBattle(ready,'25',2001).active.battle.partnerId,'25');
+});

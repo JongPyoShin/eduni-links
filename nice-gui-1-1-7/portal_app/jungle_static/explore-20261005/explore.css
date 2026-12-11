@@ -125,6 +125,7 @@ h1 { font-size: 22px; letter-spacing: -.05em; margin: 5px 0 6px; }
 #panel-actions button.primary { background: #426847; color: #ffffe9; }
 #panel-tabs:where(:not([hidden])) { display: flex; justify-content: center; gap: 8px; margin: 16px auto 10px; }
 #panel-tabs button { min-height: 42px; min-width: 98px; border: 1px solid #dce5c8; border-radius: 13px; background: #f0f4e5; color: #345b37; font-weight: 800; }
+.panel-card[aria-pressed="true"] { outline:3px solid #48794e; outline-offset:-3px; }
 #panel-tabs button[aria-pressed="true"] { background: #426847; color: #ffffe9; }
 #panel-search { margin: 8px 0; }
 #panel-search input { width: 100%; min-height: 44px; padding: 9px 13px; border: 1px solid #9eb79e; border-radius: 12px; background: #fffef7; color: #254c2d; font: inherit; }

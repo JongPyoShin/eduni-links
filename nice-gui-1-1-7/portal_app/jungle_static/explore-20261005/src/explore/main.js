@@ -990,14 +990,22 @@ function boot() {
     const active = arena.displayed(pokemonSave.active);
     if (!active) return null;
     const entry = pokemonDexEntry(active.target.speciesId);
-    if (pokemonPanel.kind === 'battle-partner') return { title: `누구와 함께 도전할까요?`, icon: '⚔️', kicker: `${entry.name} 배틀`,
-      body: active.battleFirst ? '동료를 고르세요. 이기면 포획에 쓸 볼을 골라요.'
-        : '동료를 고르세요. 이기면 ' + active.ball + '로 포획에 도전해요.',
-      cards: ownedBattlePartners(pokemonSave).map(partner => ({ image:partner.portrait, title:partner.mega?.name ?? partner.name,
-        detail:(partner.mega?.types ?? partner.types).join(' · '), action:{ type:'POKEMON_BATTLE_PARTNER', id:partner.id } })),
-      actions: [active.battleFirst ? { label:'도전 그만두기', action:{type:'POKEMON_BATTLE_FINISH'} } : active.target.special
-        ? { label:'나중에 이어하기', action:{type:'CLOSE'} }
-        : { label:'문제로 도전하기', action:{type:'POKEMON_BATTLE_CANCEL'} }] };
+    if (pokemonPanel.kind === 'battle-partner') {
+      const partners = ownedBattlePartners(pokemonSave);
+      const selected = partners.find(partner => partner.id === pokemonPanel.partnerId);
+      const exitAction = active.battleFirst && !active.target.special
+        ? { label:'도전 그만두기', action:{type:'POKEMON_BATTLE_FINISH'} } : active.target.special
+          ? { label:'나중에 이어하기', action:{type:'CLOSE'} }
+          : { label:'문제로 도전하기', action:{type:'POKEMON_BATTLE_CANCEL'} };
+      return { title:'누구와 함께 도전할까요?', icon:'⚔️', kicker:`${entry.name} 배틀`,
+        body: !partners.length ? '함께 배틀할 포켓몬이 아직 없어요. 먼저 동료를 만나 보세요.'
+          : selected ? (selected.mega?.name ?? selected.name) + ' 선택됨. 준비됐으면 배틀 시작을 눌러요.'
+          : '함께할 포켓몬을 고른 다음 배틀 시작을 눌러요.',
+        cards:partners.map(partner => ({image:partner.portrait, title:partner.mega?.name ?? partner.name,
+          detail:(partner.mega?.types ?? partner.types).join(' · '), selected:partner.id === selected?.id,
+          action:{type:'SELECT_BATTLE_PARTNER',id:partner.id}})),
+        actions:[{label:'배틀 시작',disabled:!selected,primary:true,action:{type:'POKEMON_BATTLE_PARTNER',id:selected?.id}},exitAction] };
+    }
     if (['battle', 'won', 'lost', 'retreated'].includes(active.status)) {
       const view = pokemonBattleView({ ...pokemonSave, active });
       if (active.battleFirst && active.status === 'won') {
@@ -1928,6 +1936,13 @@ function boot() {
           active.lastCorrect !== false && !active.originalQuestionId && ownedBattlePartners(pokemonSave).length) {
         pokemonPanel = { kind: 'battle-partner' }; renderPanel(); return;
       }
+      if (action.type === 'SELECT_BATTLE_PARTNER' && pokemonPanel?.kind === 'battle-partner') {
+        if (!ownedBattlePartners(pokemonSave).some(partner => partner.id === action.id)) return;
+        pokemonPanel = {...pokemonPanel, partnerId:action.id};
+        renderPanel();
+        document.querySelector('#panel-actions button:not(:disabled)')?.focus({preventScroll:true});
+        return;
+      }
       if (['POKEMON_BATTLE_CANCEL', 'POKEMON_BATTLE_PARTNER', 'POKEMON_BATTLE_TURN', 'POKEMON_BATTLE_RETREAT', 'POKEMON_BATTLE_FINISH'].includes(action.type)) {
         const latest = loadPokemonEncounters(storage);
         if (JSON.stringify(latest.active) !== JSON.stringify(active)) {
@@ -1936,7 +1951,8 @@ function boot() {
         let next, caught = null;
         if (action.type === 'POKEMON_BATTLE_CANCEL' && active?.status === 'question') {
           next = { ...latest, active: { ...active, status: 'question' } }; delete next.active.battle;
-        } else if (action.type === 'POKEMON_BATTLE_PARTNER' && pokemonPanel?.kind === 'battle-partner') next = startPokemonBattle(latest, action.id, now);
+        } else if (action.type === 'POKEMON_BATTLE_PARTNER' && pokemonPanel?.kind === 'battle-partner' &&
+            !!action.id && pokemonPanel.partnerId === action.id) next = startPokemonBattle(latest, action.id, now);
         else if (action.type === 'POKEMON_BATTLE_TURN' &&
             latest.active?.target.id === action.targetId && latest.active.battle?.turn === action.turn) {
           next = playPokemonBattleTurn(latest, action.move);
@@ -2232,8 +2248,17 @@ function boot() {
         const set = target.special || battleFirst ? null : buildMixedQuestionSet(learningSave.difficulty, {
           previousIds: pokemonSave.recentQuestionIds || [], previousSubjects: pokemonSave.recentSubjects || [],
         });
-        const next = startFieldEncounter(pokemonSave, target, set, now, battleFirst);
-        if (!next) { notify('이 자리에서는 다음 기회에 다시 만나요.'); syncWildPokemon(); syncHud(); return; }
+        const sameBattle = latest.active?.target.id === target.id && latest.active.battle;
+        if (sameBattle && ['battle','won'].includes(latest.active.status)) {
+          notify('멈춘 배틀은 메뉴에서 이어할 수 있어요.'); return;
+        }
+        const finalized = sameBattle && ['lost','retreated'].includes(latest.active.status)
+          ? finishPokemonBattle(latest, now) : null;
+        const next = startFieldEncounter(finalized || latest, target, set, now, battleFirst);
+        if (!next) {
+          if (finalized && savePokemonEncounters(storage, finalized, JSON.stringify(latest.active))) pokemonSave = finalized;
+          notify('이 자리에서는 다음 기회에 다시 만나요.'); syncWildPokemon(); syncHud(); return;
+        }
         if (!savePokemonEncounters(storage, next, JSON.stringify(latest.active))) {
           pokemonSave = loadPokemonEncounters(storage); syncWildPokemon(); syncHud();
           notify('다른 화면에서 기록이 바뀌었어요. 다시 확인해 주세요.'); return;

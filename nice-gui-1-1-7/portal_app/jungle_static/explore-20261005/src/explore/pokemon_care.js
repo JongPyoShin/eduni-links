@@ -1,5 +1,5 @@
-import { buildMixedQuestionSet, getBirdQuestion } from './bird_learning.js?v=learning-coach-1';
-import { questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=learning-coach-1';
+import { buildMixedQuestionSet, getBirdQuestion } from './bird_learning.js?v=first-expedition-2';
+import { questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=first-expedition-2';
 
 import { evolutionReadiness } from './pokemon_evolution_exam.js?v=quiz-readability-1';
 

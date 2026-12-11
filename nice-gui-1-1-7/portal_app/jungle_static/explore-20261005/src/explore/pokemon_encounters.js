@@ -1,5 +1,5 @@
 import { POKEMON_DEX_ENTRIES, POKEMON_DEX_FAMILIES } from './pokemon_dex.js?v=dex-wooper-1';
-import { questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=learning-coach-1';
+import { questionExplanation, questionRetry, retryChoiceOrder } from './question_retry.js?v=first-expedition-2';
 import { HABITAT_POOLS } from './pokemon_habitats.js?v=jungle-habitat-roster-20261202';
 import { POKEMON_3D_MODEL_IDS } from './pokemon_3d_models.js?v=jungle-roaming-patrol-20261203';
 import { BALL_TYPES, POKEMON_BALLS, ballMatches, ballStock } from './pokemon_balls.js?v=linked-maps-1';
@@ -111,8 +111,10 @@ export function resetPokemonDex(save) {
 export const encounterDay = now => Math.floor(now / 86400000);
 export const encounterSlot = target => `${target.mapId}:${target.role}`;
 export const caughtRole = (save, mapId, role) => !!save.roles[mapId]?.includes(role);
-export const availableTarget = (save, target, now) => !(target.special && save.caught[target.speciesId]?.count > 0) &&
-  !(save.cooldowns[encounterSlot(target)] > now);
+const isFirstCampCompanion = (save, target) => target.mapId === 'camp' && target.role === 'animal' && !caughtRole(save, 'camp', 'animal');
+export const availableTarget = (save, target, now, allowFirstCompanionRetry = false) =>
+  !(target.special && save.caught[target.speciesId]?.count > 0) &&
+  (allowFirstCompanionRetry && isFirstCampCompanion(save, target) || !(save.cooldowns[encounterSlot(target)] > now));
 
 export function encounterTargets(map, birds, now = Date.now()) {
   const pool = WILD_ENCOUNTER_POOLS[map.id] || [];
@@ -177,13 +179,13 @@ export function savePokemonEncounters(storage, save, expectedActive, expectedSav
   catch { return false; }
 }
 
-export function startPokemonAttempt(save, target, questionSet, now = Date.now(), battleFirst = false) {
+export function startPokemonAttempt(save, target, questionSet, now = Date.now(), battleFirst = false, allowFirstCompanionRetry = false) {
   const needsQuiz = !target.special && !battleFirst;
-  if (!availableTarget(save, target, now) || (needsQuiz && questionSet?.questionIds?.length !== 3)) return null;
+  if (!availableTarget(save, target, now, allowFirstCompanionRetry) || (needsQuiz && questionSet?.questionIds?.length !== 3)) return null;
   if (save.active?.target.id === target.id) return save;
   const cooldowns = save.active ? { ...save.cooldowns,
     [encounterSlot(save.active.target)]: now + ENCOUNTER_COOLDOWN_MS } : save.cooldowns;
-  if (cooldowns[encounterSlot(target)] > now) return null;
+  if (!availableTarget({...save, cooldowns}, target, now, allowFirstCompanionRetry)) return null;
   return { ...save, cooldowns, seen: { ...save.seen, [target.speciesId]: now },
     active: { target, questionIds: needsQuiz ? questionSet.questionIds : [],
       choiceOrder: needsQuiz ? questionSet.choiceOrder : [], subjects: needsQuiz ? questionSet.subjects || [] : [],
@@ -266,14 +268,15 @@ function recordCatch(save, active, selectedBall, caught, chance, now, balls) {
     recentQuestionIds: [...(save.recentQuestionIds || []), ...active.questionIds].slice(-18),
     recentSubjects: [...(save.recentSubjects || []), ...(active.subjects || [])].slice(-18),
     caught: collection, partner: growth.partner,
-    cooldowns: { ...save.cooldowns, [encounterSlot(target)]: now + ENCOUNTER_COOLDOWN_MS } } };
+    cooldowns: !caught && active.fieldBallFlow && !active.battle && isFirstCampCompanion(save, target)
+      ? save.cooldowns : { ...save.cooldowns, [encounterSlot(target)]: now + ENCOUNTER_COOLDOWN_MS } } };
 }
 
 // A thrown field ball is charged before the quiz so reopening the page never costs another.
 export function startFieldEncounter(save, target, set, now, battleFirst = false) {
   const specialBattleFirst = target.special && ['151', '1024'].includes(target.speciesId);
   const chooseBallAfterBattle = battleFirst || specialBattleFirst;
-  const next = startPokemonAttempt(save, target, set, now, chooseBallAfterBattle);
+  const next = startPokemonAttempt(save, target, set, now, chooseBallAfterBattle, !chooseBallAfterBattle);
   if (!next || (next.active.fieldBallFlow && !(specialBattleFirst && next.active.status === 'choose'))) return next;
   const previous = next.active;
   if (chooseBallAfterBattle) return { ...next, active: { ...previous, fieldBallFlow: true, battleFirst: true, status: 'battle-ready' } };

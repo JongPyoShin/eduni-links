@@ -281,7 +281,12 @@ test('field encounter charges the selected ball once and a correct answer guaran
   assert.deepEqual(resumed.balls,thrown.balls);
   const escaped = resolveFieldAnswer(resumed,alternate.choices[1].id,alternate,1100);
   assert.equal(escaped.caught,false);
-  assert.equal(availableTarget(escaped.save,target,1101),false);
+  assert.equal(availableTarget(escaped.save,target,1101),true);
+  assert.equal(escaped.save.caught[target.speciesId],undefined);
+  assert.equal(startFieldEncounter(escaped.save,target,realSet,1101).active.target.id,target.id);
+  const previousCooldown = {...escaped.save,cooldowns:{'camp:animal':86401100}};
+  assert.equal(availableTarget(previousCooldown,target,1101,true),true);
+  assert.equal(startFieldEncounter(previousCooldown,target,realSet,1101).active.target.id,target.id);
   assert.deepEqual(escaped.save.balls,thrown.balls);
   assert.equal(retryFieldQuestion(escaped.save,alternate,1102),null);
   const result = resolveFieldAnswer(resumed,alternate.answerId,alternate,1100);

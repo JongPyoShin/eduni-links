@@ -3,8 +3,8 @@ import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, specialTarget } from './special_encounters.js?v=prism-clues-1';
 import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
 import { mountCareScene } from './care_scene.js?v=care-continuity-1';
-import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=quiz-readability-1';
-import { discoveryRetry, questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=learning-coach-1';
+import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=first-expedition-2';
+import { discoveryRetry, questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=first-expedition-2';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
 import { MAPS, getMap } from './region.js?v=prism-clues-1';
@@ -23,7 +23,7 @@ import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, sa
 import { createFrameClock } from './frame_clock.js';
 import { createFrameDiagnostics } from './frame_diagnostics.js';
 import { classifyCanvasSize, isPrimaryCanvasTap, ownsCanvasTap } from './mobile_events.js';
-import { BIRD_LEARNING_KEY, birdRound, birdSessionVersion, buildBirdSession, buildMixedQuestionSet, canStartBirdSession, getBirdQuestion, getLearningBirds, loadBirdLearning, reduceBirdLearning, saveBirdLearning, setBirdDifficulty } from './bird_learning.js?v=learning-coach-1';
+import { BIRD_LEARNING_KEY, birdRound, birdSessionVersion, buildBirdSession, buildMixedQuestionSet, canStartBirdSession, getBirdQuestion, getLearningBirds, loadBirdLearning, reduceBirdLearning, saveBirdLearning, setBirdDifficulty } from './bird_learning.js?v=first-expedition-2';
 import { LEARNING_BIRDS } from './bird_learning_content.js?v=jungle-discovery-20261205';
 import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, isWithinBinocularRange, loadProgressionJournal, MAX_PHOTO_DISTANCE, mergeProgressionJournals, PROGRESSION_SAVE_KEY, saveProgressionJournal, selectPhotoCandidate } from './progression.js?v=biomes-1';
 import { Vector3 } from 'three';
@@ -31,7 +31,7 @@ import { deriveFieldStory } from './field_story.js?v=ridge-finale-1';
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
-  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=learning-coach-1';
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=first-expedition-2';
 import { captureRadius, livePokemonTarget } from './pokemon_roaming.js?v=jungle-expedition-20261205';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry, pokemonDexEvolutionCards } from './pokemon_dex.js?v=dex-wooper-1';
 import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205';
@@ -318,7 +318,7 @@ function boot() {
   const visiblePokemonTargets = () => {
     let targets = pokemonTargets.map(target =>
     pokemonSave.active?.target.mapId === MAP.id && pokemonSave.active.target.role === target.role
-      ? pokemonSave.active.target : target).filter(target => availableTarget(pokemonSave, target, Date.now()));
+      ? pokemonSave.active.target : target).filter(target => availableTarget(pokemonSave, target, Date.now(), true));
     const active = pokemonSave.active?.target;
     const special = active?.special && active.mapId === MAP.id ? active : summonedSpecial;
     if (special && availableTarget(pokemonSave, special, Date.now())) {
@@ -407,7 +407,10 @@ function boot() {
         { label:'도감 보기', type:'POKEMON_DEX_OPEN' }, { label:'탐험 계속하기', type:'CATCH_DONE' },
       ];
       if (catchMode.result.caught === false) {
-        body = [catchMode.result.explanation, ball + '에서 빠져나왔어요. 다음 만남에서 다시 도전해 봐요.', megaReward].filter(Boolean).join('\n');
+        const retry = !catchMode.result.battleId && awaitingCampCompanion() && target.role === 'animal';
+        body = [catchMode.result.explanation, retry
+          ? `남은 볼로 다시 도전할 수 있어요. ‘${target.name} 만나기’를 눌러요.`
+          : ball + '에서 빠져나왔어요. 다음 만남에서 다시 도전해 봐요.', megaReward].filter(Boolean).join('\n');
         actions = [{label:'탐험 계속하기', type:'CATCH_DONE'}];
       }
     }

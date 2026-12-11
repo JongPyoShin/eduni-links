@@ -1,5 +1,5 @@
 import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=learning-coach-1';
-import { EXPEDITION_RETRY_ROWS } from './expedition_retry_rows.js?v=learning-coach-1';
+import { EXPEDITION_RETRY_ROWS } from './expedition_retry_rows.js?v=first-expedition-2';
 import { LEGACY_RETRY_ROWS } from './legacy_retry_rows.js';
 import { DISCOVERY_RETRY_ROWS } from './discovery_retry_rows.js';
 

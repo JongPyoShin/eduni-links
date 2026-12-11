@@ -277,3 +277,24 @@ test('partner choice is explicit for one or many and a loss retry starts with no
   assert.deepEqual(ready.balls, first.balls);
   assert.equal(startPokemonBattle(ready,'25',2001).active.battle.partnerId,'25');
 });
+
+test('first Camp companion can be settled once after a loss, without relaxing any other cooldown', () => {
+  const first = startWild();
+  let lost = startPokemonBattle(first,'7',1000);
+  while (lost.active.status === 'battle') lost = playPokemonBattleTurn(lost,'defend');
+  const cooled = finishPokemonBattle(lost,1001);
+  const ready = startFieldEncounter(cooled,lost.active.target,null,1002,true);
+  let won = startPokemonBattle(ready,'7',1003);
+  while (won.active.status === 'battle') won = playPokemonBattleTurn(won,'charged');
+  assert.equal(won.active.status,'won');
+  assert.ok(won.cooldowns['camp:animal'] > 1004);
+  assert.equal(settleBattleCapture({...won,roles:{camp:['animal']}},1004,assert.fail,'몬스터볼'),null);
+  const away = {...won, cooldowns:{'river-meadow:animal':2000},
+    active:{...won.active,target:{...won.active.target,mapId:'river-meadow'}}};
+  assert.equal(settleBattleCapture(away,1004,assert.fail,'몬스터볼'),null);
+  const result = settleBattleCapture(won,1004,()=>0,'몬스터볼');
+  assert.equal(result.caught,true);
+  assert.equal(result.save.balls.몬스터볼,won.balls.몬스터볼-1);
+  assert.equal(result.save.caught['4'].count,1);
+  assert.equal(settleBattleCapture(result.save,1005,assert.fail,'몬스터볼'),null);
+});

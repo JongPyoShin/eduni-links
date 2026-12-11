@@ -31,7 +31,7 @@ import { deriveFieldStory } from './field_story.js?v=ridge-finale-1';
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole, encounterSlot,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
-  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=camp-companion-retry-1';
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=camp-companion-settlement-2';
 import { captureRadius, livePokemonTarget } from './pokemon_roaming.js?v=jungle-expedition-20261205';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry, pokemonDexEvolutionCards } from './pokemon_dex.js?v=dex-wooper-1';
 import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205';

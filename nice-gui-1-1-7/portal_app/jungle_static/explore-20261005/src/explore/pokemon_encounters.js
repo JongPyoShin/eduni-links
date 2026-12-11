@@ -313,7 +313,7 @@ export function settleBattleCapture(save, now = Date.now(), random = Math.random
   const active = save?.active;
   const { target, battle } = active || {};
   if (!active?.fieldBallFlow || active.status !== 'won' || battle?.status !== 'won' ||
-      !target?.id || !Array.isArray(active.questionIds) || !availableTarget(save, target, now)) return null;
+      !target?.id || !Array.isArray(active.questionIds) || !availableTarget(save, target, now, true)) return null;
   const battleId = battle.battleId || `legacy:${target.id}`;
   if (save.lastBattleCapture?.battleId === battleId) return null;
   const ball = active.battleFirst ? selectedBall : active.ball;

@@ -110,7 +110,7 @@ export function resetPokemonDex(save) {
 }
 export const encounterDay = now => Math.floor(now / 86400000);
 export const encounterSlot = target => `${target.mapId}:${target.role}`;
-export const caughtRole = (save, mapId, role) => !!save.roles[mapId]?.includes(role);
+export const caughtRole = (save, mapId, role) => !!save.roles?.[mapId]?.includes(role);
 const isFirstCampCompanion = (save, target) => target.mapId === 'camp' && target.role === 'animal' && !caughtRole(save, 'camp', 'animal');
 export const availableTarget = (save, target, now, allowFirstCompanionRetry = false) =>
   !(target.special && save.caught[target.speciesId]?.count > 0) &&
@@ -276,7 +276,8 @@ function recordCatch(save, active, selectedBall, caught, chance, now, balls) {
 export function startFieldEncounter(save, target, set, now, battleFirst = false) {
   const specialBattleFirst = target.special && ['151', '1024'].includes(target.speciesId);
   const chooseBallAfterBattle = battleFirst || specialBattleFirst;
-  const next = startPokemonAttempt(save, target, set, now, chooseBallAfterBattle, !chooseBallAfterBattle);
+  // A first Camp companion must stay playable after a lost battle as well as a quiz.
+  const next = startPokemonAttempt(save, target, set, now, chooseBallAfterBattle, true);
   if (!next) return null;
   const previous = next.active;
   // An old ball picker can switch to battle while the player still owns the ball.

@@ -411,3 +411,20 @@ test('partner points stop at exam readiness and never register an evolution auto
   assert.equal(save.caught['9'].count, 1);
   assert.equal(resetPokemonDex(save).partner, null);
 });
+
+test('a visible first Camp companion can retry after a failed battle without charging a ball', () => {
+  const now = 90000, [target] = encounterTargets(map, birds, now);
+  const save = { ...loadPokemonEncounters(null), balls: {'몬스터볼':3},
+    caught:{'9':{count:1}}, roles:{'river-meadow':['animal']},
+    cooldowns:{'camp:animal':now+60000} };
+  assert.equal(availableTarget(save,target,now,true),true);
+  const retry = startFieldEncounter(save,target,null,now,true);
+  assert.equal(retry.active.status,'battle-ready');
+  assert.deepEqual(retry.balls,save.balls);
+  assert.deepEqual(retry.cooldowns,save.cooldowns);
+  const alreadyMet = {...save, roles:{...save.roles,camp:['animal']}};
+  assert.equal(startFieldEncounter(alreadyMet,target,null,now,true),null);
+  const [other] = encounterTargets({...map,id:'river-meadow'},birds,now);
+  const otherOnCooldown = {...save,cooldowns:{'river-meadow:animal':now+60000}};
+  assert.equal(startFieldEncounter(otherOnCooldown,other,null,now,true),null);
+});

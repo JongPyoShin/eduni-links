@@ -15,7 +15,7 @@ import { planMissionWalk } from './mission_navigation.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=arrival-gates-1';
-import { createScene } from './scene.js?v=observation-landmarks-1';
+import { createScene } from './scene.js?v=landmark-battle-visibility-2';
 import { createUI, TRACK_CLUES } from './ui.js?v=river-track-clues-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=learning-coach-1';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=learning-coach-1';
@@ -31,7 +31,7 @@ import { deriveFieldStory } from './field_story.js?v=ridge-finale-1';
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole, encounterSlot,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
-  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=camp-battle-first-1';
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=camp-companion-retry-1';
 import { captureRadius, livePokemonTarget } from './pokemon_roaming.js?v=jungle-expedition-20261205';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry, pokemonDexEvolutionCards } from './pokemon_dex.js?v=dex-wooper-1';
 import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205';
@@ -756,6 +756,10 @@ function boot() {
       distance:Math.hypot(position.x-target.x, position.z-target.z) })).filter(target => target.distance <= captureRadius(target));
   }
   function awaitingCampCompanion() { return MAP.id === 'camp' && !animalCaptured(); }
+  function isFinishedWaterfallBridge(target) {
+    return !!REGION.waterfallBridge && target?.kind === 'landmark' && target.id === 'steppingStones' &&
+      discoverySave.visitedIds.includes('steppingStones');
+  }
   function canReviewObservation(target) {
     return target?.kind === 'landmark' && discoverySave.visitedIds.includes(target.id) &&
       !!(missionById.get(target.id)?.observation || missionById.get(target.id)?.trackClue);
@@ -1517,6 +1521,7 @@ function boot() {
   function syncHud() {
     const canExplore = isExploring();
     const nearby = nearestEncounter();
+    const finishedBridge = isFinishedWaterfallBridge(nearby);
     syncMapControl();
     setDisabled(guideButton, !canExplore);
     resumeBattleButton.hidden = !canExplore || !battlePending(pokemonSave.active);
@@ -1555,7 +1560,7 @@ function boot() {
     interact.classList.toggle('map-passage-action', ['passage','locked-passage'].includes(nearby?.kind));
     interact.classList.toggle('pokemon-meet-action', meetPokemon);
     setText(interact, nearby?.kind === 'locked-passage' ? '잠긴 이유 보기' : nearby?.kind === 'passage' ? `${nearby.name} 이동`
-      : nearby?.kind === 'bridge' ? '강가 다리 수리' : canReviewObservation(nearby) ? '기록 보기' : meetPokemon ? `${nearby.name} 만나기` : nearby ? '발견 관찰' : '관찰하기');
+      : finishedBridge ? '다리 건너기' : nearby?.kind === 'bridge' ? '강가 다리 수리' : canReviewObservation(nearby) ? '기록 보기' : meetPokemon ? `${nearby.name} 만나기` : nearby ? '발견 관찰' : '관찰하기');
     syncProgressCount();
     syncLearningCount();
     syncAdventureProgress();
@@ -2226,6 +2231,7 @@ function boot() {
         feedbackAt('discovery', target); pause(); renderPanel(); syncHud(); return;
       }
       if (nearby.kind === 'landmark') {
+        if (isFinishedWaterfallBridge(nearby)) { startMissionWalk(); return; }
         discoveryPanel = {kind:canReviewObservation(nearby) ? 'record' : 'question', id:nearby.id};
         if (discoveryPanel.kind === 'question') feedbackAt('discovery', nearby);
         pause(); renderPanel(); syncHud(); return;

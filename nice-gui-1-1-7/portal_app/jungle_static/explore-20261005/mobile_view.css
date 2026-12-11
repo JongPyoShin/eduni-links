@@ -132,6 +132,11 @@
   #panel[data-layout^="dex"] .card, #panel[data-layout="dex-grid"] .card, #panel[data-layout="dex-detail"] .card {
     width: 100%; height: 100dvh; max-height: none; margin: 0; padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-radius: 0;
   }
+  body.eduni-jungle:has(#panel[data-layout^="dex"]:not([hidden])) #eduni-companion-launch {
+    left: max(8px, env(safe-area-inset-left)); right: auto;
+  }
+  #panel[data-layout^="dex"] #panel-title { padding-inline-start: 44px; }
+  #panel[data-layout^="dex"] #panel-kicker { margin-inline-start: 44px; }
   #panel[data-layout="dex-grid"] #panel-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 

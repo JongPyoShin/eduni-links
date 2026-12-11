@@ -3,27 +3,10 @@ name: Build EDUNI portal candidate
 on:
   push:
     branches:
-      - codex/baduk-endgame-dec02
-      - codex/baduk-mobile-dec03
-      - fix/baduk-coach-no-overlap
-      - release/reading-tag-chips-20261202
-      - release/jungle-field-story-20261202
-      - release/jungle-bridge-20261202
-      - release/jungle-clues-20261202
-      - release/jungle-mobile-view-20261202
-      - release/jungle-pokemon-preview-20261202
-      - release/jungle-pokemon-entry-20261202
-      - release/jungle-animation-20261202
-      - release/jungle-hd-20261202
-      - release/jungle-roaming-20261203
-      - release/jungle-species-motion-20261203
-      - release/jungle-facing-20261203
-      - release/jungle-field-ball-20261204
+      - release/reading-all-status-stats-20261211
     paths:
       - 'nice-gui-1-1-7/Dockerfile'
       - 'nice-gui-1-1-7/requirements.lock.txt'
-      - 'nice-gui-1-1-7/portal_app/jungle_static/explore-20261005/**'
-      - 'nice-gui-1-1-7/portal_app/routes.py'
       - '.github/workflows/eduni-hashtags-candidate.yml'
 
 permissions:
@@ -62,4 +45,5 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
+
 

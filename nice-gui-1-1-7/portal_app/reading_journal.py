@@ -567,8 +567,8 @@ def reading_record_summary(
         row = conn.execute(
             """
             SELECT COUNT(*),
-                   SUM(CASE WHEN status = 'completed' AND SUBSTR(read_date, 1, 7) = ? THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN status = 'completed' AND rating >= 5 THEN 1 ELSE 0 END)
+                   SUM(CASE WHEN SUBSTR(read_date, 1, 7) = ? THEN 1 ELSE 0 END),
+                   SUM(CASE WHEN rating >= 5 THEN 1 ELSE 0 END)
               FROM reading_record
              WHERE child_profile_id = ?
             """,
@@ -601,16 +601,16 @@ def reading_monthly_summary(
             """SELECT COUNT(*), COUNT(DISTINCT LOWER(TRIM(title))),
                       SUM(CASE WHEN rating >= 5 THEN 1 ELSE 0 END)
                  FROM reading_record
-                WHERE child_profile_id = ? AND status = 'completed' AND read_date >= ? AND read_date < ?""",
+                WHERE child_profile_id = ? AND read_date >= ? AND read_date < ?""",
             (profile_id, start.isoformat(), next_start.isoformat()),
         ).fetchone()
         previous = conn.execute(
-            "SELECT COUNT(*) FROM reading_record WHERE child_profile_id = ? AND status = 'completed' AND read_date >= ? AND read_date < ?",
+            "SELECT COUNT(*) FROM reading_record WHERE child_profile_id = ? AND read_date >= ? AND read_date < ?",
             (profile_id, previous_start.isoformat(), start.isoformat()),
         ).fetchone()
         modes = conn.execute(
             """SELECT reading_mode, COUNT(*) FROM reading_record
-                WHERE child_profile_id = ? AND status = 'completed' AND read_date >= ? AND read_date < ? GROUP BY reading_mode""",
+                WHERE child_profile_id = ? AND read_date >= ? AND read_date < ? GROUP BY reading_mode""",
             (profile_id, start.isoformat(), next_start.isoformat()),
         ).fetchall()
     total = int(row[0] or 0)
@@ -653,14 +653,14 @@ def reading_parent_insights(
                    SUM(CASE WHEN read_date >= ? THEN 1 ELSE 0 END),
                    SUM(CASE WHEN read_date BETWEEN ? AND ? THEN 1 ELSE 0 END)
               FROM reading_record
-              WHERE child_profile_id = ? AND status = 'completed' AND read_date <= ?
+              WHERE child_profile_id = ? AND read_date <= ?
             """,
             (recent_start.isoformat(), previous_start.isoformat(), previous_end.isoformat(), profile_id, as_of.isoformat()),
         ).fetchone()
         mode_rows = conn.execute(
             """
             SELECT reading_mode, COUNT(*) FROM reading_record
-             WHERE child_profile_id = ? AND status = 'completed' AND read_date <= ?
+             WHERE child_profile_id = ? AND read_date <= ?
              GROUP BY reading_mode
             """,
             (profile_id, as_of.isoformat()),

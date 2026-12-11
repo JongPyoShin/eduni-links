@@ -1074,15 +1074,17 @@ function boot() {
       const cameraLocked = next.kind === 'photo' && !progression.cameraOwned;
       const destinationMap = cameraLocked ? 'camp' : next.mapId;
       const local = next.mapId === MAP.id;
+      const canWalk = !!missionWalkGoal();
       const canFrameBird = local && next.kind === 'photo' && !cameraLocked
         && visiblePokemonTargets().some(target => target.sourceId === next.target)
         && targetDirection(next.target).distance <= MAX_PHOTO_DISTANCE;
       return { icon: next.icon, title: next.goal, kicker,
         body: cameraLocked ? '먼저 캠프의 동료를 만나면 카메라가 열려요.'
           : MAP.id === 'river-meadow' && next.target === 'riverTracks' ? '화살표를 따라 젖은 발자국을 살펴봐요.'
-          : MAP.id === 'camp' && local ? '화살표가 가리키는 쪽에서 캠프의 동료를 찾아요.' : next.how,
-        actions: [missionWalkAction, ...(destinationMap !== MAP.id
-          ? [{ label: `${MAPS[destinationMap].title} 가기`, action: { type: 'SELECT_MAP', mapId: destinationMap } }]
+          : MAP.id === 'camp' && local ? '화살표가 가리키는 쪽에서 캠프의 동료를 찾아요.'
+          : !canWalk && !local ? `${MAPS[destinationMap].title}에서 이어서 탐험해요. ${next.how}` : next.how,
+        actions: [...(canWalk ? [missionWalkAction] : []), ...(destinationMap !== MAP.id
+          ? [{ label: `${MAPS[destinationMap].title} 가기`, action: { type: 'SELECT_MAP', mapId: destinationMap }, primary: !canWalk }]
           : [{ label: canFrameBird ? '카메라 맞추기' : '탐험 계속하기', action: { type: canFrameBird ? 'STORY_CAMERA' : 'CLOSE' } }])] };
     }
     if (mapPanel) {

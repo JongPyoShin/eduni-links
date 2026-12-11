@@ -29,7 +29,7 @@ import { addMapStamp, addPhotoId, deriveProgression, hasPersistedMapCompletion, 
 import { Vector3 } from 'three';
 import { deriveFieldStory } from './field_story.js?v=ridge-finale-1';
 
-import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
+import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole, encounterSlot,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
   startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=camp-battle-first-1';
 import { captureRadius, livePokemonTarget } from './pokemon_roaming.js?v=jungle-expedition-20261205';
@@ -369,6 +369,17 @@ function boot() {
     const id = result.target.speciesId;
     return result.caught === true && pokemonSave.caught[id]?.count === 1 && !pokemonSave.careBySpecies?.[id]?.meals;
   }
+  function specialRematchText(mission) {
+    const target = specialTarget(mission, MAPS[mission.mapId]);
+    const deadline = target && pokemonSave.cooldowns[encounterSlot(target)];
+    const place = `${MAPS[mission.mapId].title} · ${MAPS[mission.mapId].region.specialRoute.title}`;
+    if (!(deadline > Date.now())) return `${place}에서 다시 만날 수 있어요.`;
+    const when = new Intl.DateTimeFormat('ko-KR', {
+      month:'long', day:'numeric', hour:'numeric', minute:'numeric',
+    }).format(Math.ceil(deadline / 60000) * 60000);
+    return `${when}부터 ${place}에서 다시 만날 수 있어요.`;
+  }
+
   function renderWorldCatch() {
     worldCatch.hidden = !catchMode;
     worldCatch.classList.toggle('ball-wheel', catchMode?.kind === 'choose');
@@ -409,10 +420,16 @@ function boot() {
       ];
       if (catchMode.result.caught === false) {
         const retry = !catchMode.result.battleId && awaitingCampCompanion() && target.role === 'animal';
-        body = [catchMode.result.explanation, retry
+        const mission = target.special && SPECIAL_ENCOUNTERS.find(item => item.speciesId === target.speciesId);
+        body = [catchMode.result.explanation, mission
+          ? `${ball} 1개를 썼어요.\n${specialRematchText(mission)}`
+          : retry
           ? `남은 볼로 다시 도전할 수 있어요. ‘${target.name} 만나기’를 눌러요.`
           : ball + '에서 빠져나왔어요. 다음 만남에서 다시 도전해 봐요.', megaReward].filter(Boolean).join('\n');
-        actions = [{label:'탐험 계속하기', type:'CATCH_DONE'}];
+        actions = [
+          ...(mission ? [{label:'다시 만날 곳 보기', type:'CATCH_DONE', rematch:true}] : []),
+          {label:'탐험 계속하기', type:'CATCH_DONE'},
+        ];
       }
     }
     document.querySelector('#world-catch-title').textContent = title;
@@ -442,7 +459,7 @@ function boot() {
         button.style.setProperty('--dy', (expanded ? -131 + Math.floor(index / 3) * 62 : Math.sin(angle) * 112) + 'px');
       }
       button.classList.toggle('primary', !!item.primary);
-      button.addEventListener('click', () => dispatch({ type:item.type, ball:item.ball })); worldCatchActions.append(button);
+      button.addEventListener('click', () => dispatch({ type:item.type, ball:item.ball, rematch:item.rematch })); worldCatchActions.append(button);
     }
     if (catchMode.kind === 'choose' || catchMode.kind === 'result')
       worldCatchActions.querySelector('button')?.focus({ preventScroll:true });
@@ -787,7 +804,7 @@ function boot() {
   function specialMissionView(speciesId) {
     const mission = SPECIAL_ENCOUNTERS.find(item => item.speciesId === speciesId);
     const statusText = { caught:'도감에 등록했어요', locked:'지역 도장 필요', team:'배틀 동료 필요',
-      cooldown:'하루 뒤 다시 도전', ready:'만날 수 있어요' };
+      cooldown:'다시 만날 시간 보기', ready:'만날 수 있어요' };
     if (!mission) return {
       title:'특별 미션', layout:'mission-list', body:'발견을 기록해 특별한 포켓몬을 만나러 가요.',
       cards:SPECIAL_ENCOUNTERS.map(item => {
@@ -813,7 +830,7 @@ function boot() {
       locked:isMew ? `${seedLabel}아직 숲길이 닫혀 있어요. 다음 별씨는 ${MAPS[mission.mapId].region.landmarks[unvisited]?.name || '고목'}에서 찾아요.`
         : '발견 장소 3곳을 기록하고 대표 포켓몬 1마리를 잡아 지역 도장을 받아요.',
       team:'야생 포켓몬 한 마리를 잡아 배틀 동료를 준비해요.',
-      cooldown:'마지막 도전에서 24시간이 지나면 다시 만날 수 있어요.',
+      cooldown:specialRematchText(mission),
       caught:`${mission.name} 포획을 마쳤어요. 도감에서 볼 수 있어요.`,
       ready: MAP.id === mission.mapId ? `${seedLabel}${REGION.specialRoute.trailName}을 따라 ${REGION.specialRoute.title}로 가요.`
         : `${mapTitle}에서 ${mission.name}을 만날 수 있어요.`,
@@ -1700,6 +1717,10 @@ function boot() {
       catchMode = null; camera.clearFocus(); pause('catch-later'); renderPanel(); syncHud(); return;
     }
     if (action.type === 'CATCH_DONE' && catchMode?.kind === 'result') {
+      const result = catchMode.result;
+      if (action.rematch && result.caught === false && result.target.special) {
+        pokemonPanel = {kind:'special-mission', id:result.target.speciesId};
+      }
       catchMode = null; camera.clearFocus(); pause('catch-done'); renderPanel(); syncHud(); return;
     }
     if (action.type === 'EVOLUTION_PREPARE' && ['dex', 'detail', 'evolution'].includes(pokemonPanel?.kind)) {

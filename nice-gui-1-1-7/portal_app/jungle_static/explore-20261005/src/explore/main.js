@@ -3,7 +3,7 @@ import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, specialTarget } from './special_encounters.js?v=prism-clues-1';
 import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
 import { mountCareScene } from './care_scene.js?v=care-continuity-1';
-import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=first-expedition-2';
+import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=evolution-stone-1';
 import { discoveryRetry, questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=first-expedition-2';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
@@ -39,7 +39,7 @@ import { appendOfficialForms } from './official_forms.js?v=jungle-30-game-202612
 import { ownedBattlePartners, startPokemonBattle, playPokemonBattleTurn, retreatPokemonBattle, finishPokemonBattle, pokemonBattleView, BATTLE_TURN_LIMIT } from './pokemon_battle.js?v=battle-first-1';
 import { createBattleArena } from './battle_arena.js?v=battle-first-1';
 import { answerEvolutionExam, canResumeEvolutionExam, claimEvolutionExam, evolutionExamActions, evolutionExamOptions, evolutionReadiness,
-  evolutionExamView, retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=quiz-readability-1';
+  evolutionExamView, retryEvolutionQuestion, startEvolutionExam } from './pokemon_evolution_exam.js?v=evolution-stone-1';
 import { megaForms, mountMegaPreview } from './pokemon_mega.js?v=mega-evolution-1';
 import { MEGA_COST, MEGA_DURATION_MS, activateMega, activeMega, megaEnergy, megaForm } from './mega_progress.js';
 
@@ -1623,17 +1623,26 @@ function boot() {
         renderPanel(); return;
       }
     }
-    if ((action.type === 'BUY_ITEM' && pokemonPanel?.kind === 'shop') ||
+    const buyingEvolutionStone = action.type === 'BUY_ITEM' && action.itemId === 'evolutionStone' && pokemonPanel?.kind === 'evolution';
+    if ((action.type === 'BUY_ITEM' && pokemonPanel?.kind === 'shop') || buyingEvolutionStone ||
         (action.type === 'SUPPLY_ANSWER' && pokemonPanel?.kind === 'supply' && !pokemonPanel.feedback &&
           action.id === pokemonPanel.id && pokemonPanel.choices.includes(action.choice))) {
       const latest = loadPokemonEncounters(storage);
       const supply = action.type === 'SUPPLY_ANSWER';
+      if (buyingEvolutionStone && (latest.items?.evolutionStone > 0 ||
+          !(pokemonPanel.evolutionTargetId || latest.evolutionExam?.claimReady))) {
+        pokemonSave = latest; renderPanel(); return;
+      }
       if (supply && getBirdQuestion(action.id).answerId !== action.choice) {
         pokemonPanel = {...pokemonPanel, feedback:true}; renderPanel(); return;
       }
       const result = supply ? {ok:true,save:supplyPoints(latest)} : buyPokemonItem(latest, action.itemId, 1);
       const saved = result.ok && savePokemonEncounters(storage, result.save, JSON.stringify(latest.active));
       pokemonSave = saved ? result.save : latest;
+      if (buyingEvolutionStone) {
+        if (!saved) notify(result.reason || '저장하지 못했어요. 다시 시도해 주세요.');
+        renderPanel(); return;
+      }
       pokemonPanel = {kind:'shop', message:saved ? (supply ? '정답! 4포인트를 받았어요.' : '가방에 담았어요.') : (result.reason || '저장하지 못했어요. 다시 시도해 주세요.')};
       renderPanel(); return;
     }

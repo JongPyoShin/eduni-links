@@ -1,7 +1,7 @@
 import { buildMixedQuestionSet, getBirdQuestion } from './bird_learning.js?v=first-expedition-2';
 import { questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=first-expedition-2';
 
-import { evolutionReadiness } from './pokemon_evolution_exam.js?v=quiz-readability-1';
+import { evolutionReadiness } from './pokemon_evolution_exam.js?v=evolution-stone-1';
 
 export const MEAL_INTERVAL_MS = 6 * 60 * 60 * 1000;
 

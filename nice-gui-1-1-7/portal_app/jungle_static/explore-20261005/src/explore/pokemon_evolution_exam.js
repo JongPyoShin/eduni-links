@@ -1,4 +1,5 @@
 import { POKEMON_DEX_FAMILIES, pokemonDexEntry } from './pokemon_dex.js?v=dex-wooper-1';
+import { SHOP_PRICES } from './pokemon_economy.js?v=mega-evolution-1';
 
 const nextForms = new Map();
 for (const family of POKEMON_DEX_FAMILIES) {
@@ -22,7 +23,8 @@ export function evolutionReadiness(save, id) {
   if (!nextForms.has(id) || partner?.id !== id || !save.caught?.[id] || save.caught[id].trained) return '';
   const remaining = Math.max(0, partner.needed - partner.points);
   const progress = '친밀도 ' + Math.min(partner.points, partner.needed) + ' / ' + partner.needed + ' · ';
-  if (remaining) return progress + '진화까지 ' + remaining + ' 더 필요해요.';
+  if (remaining) return progress + '진화까지 ' + remaining + ' 더 필요해요. ' +
+    (save.careBySpecies?.[id]?.meals ? '포획에 성공하면 친밀도가 올라요.' : '첫 식사나 포획으로 친밀도를 올려요.');
   return progress + (save.items?.evolutionStone > 0 ? '진화 시험을 볼 수 있어요.' : '상점에서 진화의 돌 1개를 준비해요.');
 }
 
@@ -129,14 +131,19 @@ export function evolutionExamActions(save, fromId) {
 
 export function evolutionExamView(save, targetId) {
   const exit = { label: '도감으로', action: { type: 'EVOLUTION_BACK' } };
+  const price = SHOP_PRICES.evolutionStone;
+  const buyStone = { label: `진화의 돌 사기 · ${price}점`, primary: true, disabled: !(save.points >= price),
+    action: { type: 'BUY_ITEM', itemId: 'evolutionStone' } };
+  const stoneHelp = save.points >= price ? '진화의 돌 1개를 준비해요.'
+    : `진화의 돌은 ${price}점이에요. 탐험이나 상점 문제로 포인트를 모아 봐요.`;
   if (targetId) {
     const entry = evolutionExamOptions(save).find(item => item.id === targetId);
     if (!entry) return { title: '진화 시험', body: '지금은 진화 시험을 시작할 수 없어요.', actions: [exit] };
     const stock = save.items?.evolutionStone || 0;
     return { title: entry.name + ' 진화 시험', icon: '✨', kicker: '정답 3개로 합격',
-      body: stock ? '세 문제를 모두 맞히면 진화의 돌 1개를 사용해 진화해요. 도감에서 시험을 이어갈 수 있어요.'
-        : '캠프 상점에서 진화의 돌을 준비해 주세요.',
-      actions: [...(stock ? [{ label: '시험 시작', primary: true, action: { type: 'EVOLUTION_START', id: targetId } }] : []), exit] };
+      body: stock ? '정답 세 개를 모아요. 틀리면 힌트를 보고 새 문제에 한 번 더 도전할 수 있어요. 합격한 뒤 진화의 돌을 사용해요.'
+        : stoneHelp,
+      actions: [stock ? { label: '시험 시작', primary: true, action: { type: 'EVOLUTION_START', id: targetId } } : buyStone, exit] };
   }
   const exam = save.evolutionExam;
   if (exam?.status === 'active' && exam.retryStep === 'offered') return { title:'함께 생각해요', quizFeedback:true,
@@ -160,9 +167,9 @@ export function evolutionExamView(save, targetId) {
     evolutionReveal: exam.status === 'claimed' ? [pokemonDexEntry(exam.fromId), entry] : null,
     kicker: '정답 ' + exam.correct + ' / 3',
     body: exam.claimReady ? (save.items?.evolutionStone > 0 ? '세 문제를 모두 맞혔어요. 진화의 돌 한 개를 사용해 진화할 수 있어요.'
-      : '진화의 돌이 부족해요. 돌을 준비한 뒤 진화하기를 눌러 주세요.')
+      : stoneHelp)
       : passed ? '진화한 포켓몬을 도감에 기록했어요.' : exam.explanation || '다시 살펴보고 도전해 보세요.',
-    actions: [...(exam.claimReady ? [{ label: '합격 · 진화하기', primary: true,
-      action: { type: 'EVOLUTION_CLAIM', examId: exam.id } }] : passed ? [{ label: entry.name + ' 도감 보기', primary: true,
+    actions: [...(exam.claimReady ? [save.items?.evolutionStone > 0 ? { label: '합격 · 진화하기', primary: true,
+      action: { type: 'EVOLUTION_CLAIM', examId: exam.id } } : buyStone] : passed ? [{ label: entry.name + ' 도감 보기', primary: true,
       action: { type: 'EVOLUTION_DETAIL', id: entry.id } }] : evolutionExamActions(save)), exit] };
 }

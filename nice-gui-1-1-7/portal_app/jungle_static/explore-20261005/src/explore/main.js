@@ -1260,6 +1260,7 @@ function boot() {
       const choice = question.choices.find(item => item.id === discoveryPanel.choiceId);
       const correct = choice?.id === question.answerId;
       const alreadyVisited = discoverySave.visitedIds.includes(mission.id);
+      const offerCampWalk = MAP.id === 'river-meadow' && mission.id === 'riverTracks' && !alreadyVisited;
       return {
         quizFeedback: true,
         title: correct ? '잘 살펴봤어요!' : '함께 다시 살펴봐요',
@@ -1270,10 +1271,12 @@ function boot() {
         kicker: '관찰 결과',
         companionContext: { activity: 'jungle', question: contextPrompt, choices: choices.map(item => item.text), selected: choice?.text || '' },
         actions: correct
-          ? [{ label: alreadyVisited ? '기록 확인하고 돌아가기' : REGION.waterfallBridge && mission.id === 'steppingStones'
+          ? [...(offerCampWalk ? [{ label:'기록하고 캠프로 가기',
+            action:{type:'DISCOVERY_RECORD', id:mission.id, walkToCamp:true}, primary:true }] : []),
+            { label: alreadyVisited ? '기록 확인하고 돌아가기' : REGION.waterfallBridge && mission.id === 'steppingStones'
             ? '판자 놓기' : ({'cave:glowTrail':'고목 길 열기','giant-tree:barkPattern':'능선 길 열기',
               'sky-ridge:windChime':'바람 종 울리기'})[`${MAP.id}:${mission.id}`] || '발견 기록하기',
-            action: { type: 'DISCOVERY_RECORD', id: mission.id }, primary: true }]
+            action: { type: 'DISCOVERY_RECORD', id: mission.id }, primary: !offerCampWalk }]
           : !discoveryPanel.retry
             ? [{ label:'새 문제', action:{type:'DISCOVERY_RETRY',id:mission.id}, primary:true }]
             : [{ label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true }],
@@ -2147,6 +2150,8 @@ function boot() {
       } else if (action.type === 'DISCOVERY_RECORD' && action.id === discoveryPanel.id && discoveryPanel.kind === 'feedback') {
         if (discoveryPanel.choiceId !== question.answerId) return;
         const firstRecord = !discoverySave.visitedIds.includes(action.id);
+        const walkToCamp = action.walkToCamp && firstRecord && MAP.id === 'river-meadow' && action.id === 'riverTracks';
+        let recorded = false;
         const opensPassage = firstRecord && MAP.id === 'echo-canyon' && !canEnterMap('prism-depths', storage);
         if (!discoverySave.visitedIds.includes(action.id)) {
           discoverySave = recordDiscovery(discoverySave, action.id, MAP.id);
@@ -2154,6 +2159,7 @@ function boot() {
           else {
             const latest = loadDiscoveries(storage, MAP.id);
             if (latest.valid) discoverySave = mergeDiscoveries(discoverySave, latest.save, MAP.id);
+            recorded = latest.valid && latest.save.visitedIds.includes(action.id);
             if (REGION.waterfallBridge && action.id === 'steppingStones')
               dispatch({type:'TRAIL_LOOT', treasureId:'bridge-planks', text:'폭포 다리가 열렸어요!'});
             if (MAP.id === 'cave' && action.id === 'glowTrail')
@@ -2176,7 +2182,15 @@ function boot() {
           const next = localStoryObjective();
           notify(next?.kind === 'local-discovery' ? '발견했어요! 다음은 ' + REGION.landmarks[next.target].name : '이 지역의 발견 3곳을 기록했어요.');
         }
-        if (openedWalk) notify(MAPS[openedWalk.to].title + ' 입구가 열렸어요.');
+        if (walkToCamp && recorded) {
+          const camp = passageViews.find(passage => passage.to === 'camp' && !passage.locked);
+          if (camp) {
+            guideOpen = false;
+            startMissionWalk({x:camp.x, z:camp.z, reach:.65, exit:camp.to, name:'캠프 입구'});
+            return;
+          }
+        }
+        if (openedWalk && !(walkToCamp && !recorded)) notify(MAPS[openedWalk.to].title + ' 입구가 열렸어요.');
         if (firstRecord && localMew && MEW_SEED_IDS.includes(action.id)) {
           const seeds = mewSeeds(progression);
           const route = openedWalk ? MAPS[openedWalk.to].title + ' 입구도 열렸어요.' : '';

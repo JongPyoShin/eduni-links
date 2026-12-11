@@ -69,7 +69,17 @@
     <nav aria-label="탐험 메뉴"><a href="/portal/games">게임 목록으로</a></nav>
   </main>
   <script>
-    document.getElementById('explorer-choice').addEventListener('click', event => {
+    const choice = document.getElementById('explorer-choice');
+    try {
+      const checkpoint = localStorage.getItem('eduni.explore.last-map.v1');
+      if (checkpoint && /^[a-z0-9-]+$/.test(checkpoint)) {
+        const url = new URL(choice.href);
+        url.searchParams.set('map', checkpoint);
+        choice.href = url.href;
+        choice.querySelector('b').textContent = '탐험 이어하기';
+      }
+    } catch { /* Storage may be unavailable in a private browser. */ }
+    choice.addEventListener('click', event => {
       if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
       location.replace(event.currentTarget.href);

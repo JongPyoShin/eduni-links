@@ -1,5 +1,14 @@
 import { loadDiscoveries, discoveryConfig } from './discoveries.js?v=prism-clues-1';
 
+// Entering the small gate center is distinct from spawning nearby or walking away.
+export function crossedPassage(passages, before, position, target = null) {
+  return passages.find(passage => {
+    if (target && passage.to !== target) return false;
+    const distance = point => Math.hypot(point.x - passage.x, point.z - passage.z);
+    return distance(before) > 1.1 && distance(position) <= 1.1;
+  });
+}
+
 export const PASSAGES = {
   'river-meadow': [{ to: 'camp', x: -22, z: -4, arrival: { x: -20, z: -4 }, requiresDiscovery: 'riverTracks' }],
   camp: [{ to: 'river-meadow', x: -12, z: 8, arrival: { x: -10, z: 7 } }],

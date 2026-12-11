@@ -1,7 +1,7 @@
 import { buyPokemonItem, claimTrailLoot, supplyPoints } from './pokemon_economy.js?v=mega-evolution-1';
 import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, specialTarget } from './special_encounters.js?v=prism-clues-1';
-import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
+import { canEnterMap, crossedPassage, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=gate-resume-1';
 import { mountCareScene } from './care_scene.js?v=care-continuity-1';
 import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=direction-clues-1';
 import { discoveryRetry, questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=river-track-clues-1';
@@ -215,9 +215,11 @@ function boot() {
   let passageViews = [];
   function refreshPassageSigns() {
     passageViews = (REGION.passages ?? []).map(passage => {
-      const locked = passage.requiresPrism ? prismStep !== 'open'
-        : !!passage.requiresDiscovery && !discoverySave.visitedIds.includes(passage.requiresDiscovery);
-      const clue = passage.requiresPrism ? (prismStep === 'cave' ? '동굴 벽의 빛 단서가 필요해요' : '협곡 단서를 더 찾아요')
+      const companionLock = MAP.id === 'camp' && passage.to === 'river-meadow' && awaitingCampCompanion();
+      const locked = companionLock || (passage.requiresPrism ? prismStep !== 'open'
+        : !!passage.requiresDiscovery && !discoverySave.visitedIds.includes(passage.requiresDiscovery));
+      const clue = companionLock ? '캠프에서 첫 동료를 만나면 돌아갈 수 있어요'
+        : passage.requiresPrism ? (prismStep === 'cave' ? '동굴 벽의 빛 단서가 필요해요' : '협곡 단서를 더 찾아요')
         : (REGION.landmarks[passage.requiresDiscovery]?.name ?? '먼저 미션 단서를 기록해요');
       return { ...passage, title:MAPS[passage.to].title, locked, clue };
     });
@@ -252,7 +254,7 @@ function boot() {
     const rect = canvas.getBoundingClientRect();
     passageSign.dataset.state = nearest.locked ? 'locked' : 'open';
     setText(passageSign.firstElementChild, (nearest.locked ? '🔒 ' : '↓ ') + nearest.title + ' 입구');
-    setText(passageSign.lastElementChild, nearest.locked ? '잠김 · ' + nearest.clue : '');
+    setText(passageSign.lastElementChild, nearest.locked ? '잠김 · ' + nearest.clue : '가운데로 걸어가거나 이동을 눌러요');
     const half = passageSign.offsetWidth / 2;
     const height = passageSign.offsetHeight;
     const projectedLeft = rect.left + (projectedX + 1) * rect.width / 2;
@@ -298,8 +300,10 @@ function boot() {
   let discoveryPanel = null;
   let learningPanel = null;
   const restored = pokemonSave.active?.fieldBallFlow && pokemonSave.active.target.mapId === MAP.id ? pokemonSave.active : null;
-  let pokemonPanel = restored?.status === 'battle-ready' ? { kind:'battle-partner' }
-    : ['question', 'quiz-feedback', 'battle', 'won', 'lost', 'retreated'].includes(restored?.status) ? { kind:'encounter' }
+  const battlePending = active => active?.fieldBallFlow && active.target.mapId === MAP.id &&
+    ['battle-ready', 'battle', 'won', 'lost', 'retreated'].includes(active.status);
+  const resumeBattleButton = document.querySelector('#resume-battle');
+  let pokemonPanel = ['question', 'quiz-feedback'].includes(restored?.status) ? { kind:'encounter' }
     : !restored && pokemonSave.evolutionExam?.status === 'active' ? { kind: 'evolution', tab: 'caught' } : null;
   const pendingCatch = pokemonSave.lastBattleCapture;
   let catchMode = !pokemonPanel && !restored && pendingCatch?.target?.mapId === MAP.id ? {kind:'result', result:pendingCatch} : null;
@@ -760,8 +764,7 @@ function boot() {
     const firstCompanion = awaitingCampCompanion();
     return [
       ...(bridge && !bridge.q.complete ? [BRIDGE_SITE] : []),
-      ...(REGION.passages ?? []).filter(passage => !passage.requiresDiscovery && !passage.requiresPrism &&
-        !(firstCompanion && passage.to === 'river-meadow')),
+      ...passageViews.map(passage => passage.locked ? {...passage, kind:'locked-passage'} : passage),
       ...livePokemonTargets().map((target, index) => ({ ...target, kind: 'pokemon', order: index })),
       ...DISCOVERY_MISSIONS.map((mission, index) => {
         const landmark = REGION.landmarks[mission.id];
@@ -1008,8 +1011,9 @@ function boot() {
         kicker: MAP.title + ' · ' + Math.min(active.battle.turn, BATTLE_TURN_LIMIT) + ' / ' + BATTLE_TURN_LIMIT + '턴',
         actions: active.status === 'won' ? [{ label: active.ball + '로 포획 · ' + Math.round(100 * battleCatchChance(active)) + '%', action: { type: 'POKEMON_BATTLE_FINISH' }, primary: true }]
           : active.status === 'lost' || active.status === 'retreated' ? [{ label: '탐험 계속하기', action: { type: 'POKEMON_BATTLE_FINISH' }, primary: true }]
-            : view.actions.map(item => ({ label:item.label, detail:item.detail, disabled:!!item.disabled,
-              action:item.action === 'retreat' ? {type:'POKEMON_BATTLE_RETREAT'} : {type:'POKEMON_BATTLE_TURN', move:item.action, turn:active.battle.turn, targetId:active.target.id} })) };
+            : [...view.actions.map(item => ({ label:item.label, detail:item.detail, disabled:!!item.disabled,
+              action:item.action === 'retreat' ? {type:'POKEMON_BATTLE_RETREAT'} : {type:'POKEMON_BATTLE_TURN', move:item.action, turn:active.battle.turn, targetId:active.target.id} })),
+              {label:'나중에 이어하기',action:{type:'CLOSE'}}] };
     }
     const question = getBirdQuestion(active.questionIds[0]);
     if (!question) return { title: '문제를 열 수 없어요', actions: [{ label:'닫기', action:{type:'CLOSE'} }] };
@@ -1515,6 +1519,7 @@ function boot() {
     const nearby = nearestEncounter();
     syncMapControl();
     setDisabled(guideButton, !canExplore);
+    resumeBattleButton.hidden = !canExplore || !battlePending(pokemonSave.active);
     setDisabled(codex, !canExplore);
     setDisabled(worldmapButton, !canExplore);
     setDisabled(storyButton, !canExplore);
@@ -1547,9 +1552,9 @@ function boot() {
         (!followingSecretRoute || wild.special))
       notify(wild.name + ' 가까이에 있어요! 포켓몬을 눌러 봐요.');
     if (canExplore) notifiedPokemon = wild?.id || null;
-    interact.classList.toggle('map-passage-action', nearby?.kind === 'passage');
+    interact.classList.toggle('map-passage-action', ['passage','locked-passage'].includes(nearby?.kind));
     interact.classList.toggle('pokemon-meet-action', meetPokemon);
-    setText(interact, nearby?.kind === 'passage' ? `${nearby.name} 이동`
+    setText(interact, nearby?.kind === 'locked-passage' ? '잠긴 이유 보기' : nearby?.kind === 'passage' ? `${nearby.name} 이동`
       : nearby?.kind === 'bridge' ? '강가 다리 수리' : canReviewObservation(nearby) ? '기록 보기' : meetPokemon ? `${nearby.name} 만나기` : nearby ? '발견 관찰' : '관찰하기');
     syncProgressCount();
     syncLearningCount();
@@ -1605,6 +1610,14 @@ function boot() {
       if (!wasComplete && bridge.q.complete) crossingFocus=camera.setFocus({x:0,y:.4,z:-10},1);
       refreshStory();
       pause(); syncHud(); renderPanel(); return;
+    }
+    if (action.type === 'RESUME_POKEMON_BATTLE' && isExploring()) {
+      pokemonSave = loadPokemonEncounters(storage);
+      if (battlePending(pokemonSave.active)) {
+        pokemonPanel = {kind:pokemonSave.active.status === 'battle-ready' ? 'battle-partner' : 'encounter'};
+        pause(); renderPanel();
+      }
+      syncHud(); return;
     }
     if (action.type === 'OPEN_STORY' && isExploring()) {
       if (missionWalk) { stopMissionWalk('자동 이동을 멈췄어요.'); canvas.focus({preventScroll:true}); return; }
@@ -1900,7 +1913,7 @@ function boot() {
     if (pokemonPanel || catchMode) {
       const active = pokemonSave.active;
       if (action.type === 'CLOSE') {
-        if (['battle', 'won', 'lost', 'retreated'].includes(active?.status)) { notify('배틀 결과를 먼저 마무리해 주세요.'); return; }
+        if (pokemonPanel?.kind === 'encounter' && battlePending(active)) notify('메뉴에서 배틀을 이어할 수 있어요.');
         pokemonPanel = null; pause(); syncHud(); renderPanel(); return;
       }
       if (action.type === 'POKEMON_BATTLE_START' && pokemonPanel?.kind === 'encounter' && active?.status === 'question' &&
@@ -2189,6 +2202,7 @@ function boot() {
       if (!isExploring()) return;
       const nearby = encountered;
       if (!nearby) return;
+      if (nearby.kind === 'locked-passage') { notify(nearby.clue); return; }
       if (nearby.kind === 'passage') { travelTo(nearby.to, { via:true }); return; }
       if (nearby.kind === 'pokemon') {
         const latest = loadPokemonEncounters(storage);
@@ -2247,6 +2261,7 @@ function boot() {
   const onGuide = () => dispatch({type:'GUIDE_OPEN'});
   const onWorldmap = () => dispatch({ type: 'OPEN_MAP' });
   const onStory = () => dispatch({ type: 'OPEN_STORY' });
+  const onResumeBattle = () => dispatch({ type:'RESUME_POKEMON_BATTLE' });
   const onSpecialMissions = () => dispatch({ type:'OPEN_SPECIAL_MISSIONS' });
   const shopButton = document.querySelector('#shop-button');
   const onShop = () => dispatch({type:'OPEN_SHOP'});
@@ -2269,6 +2284,7 @@ function boot() {
   codex.addEventListener('click', onCodex);
   worldmapButton.addEventListener('click', onWorldmap);
   storyButton.addEventListener('click', onStory);
+  resumeBattleButton.addEventListener('click', onResumeBattle);
   specialMissionButton.addEventListener('click', onSpecialMissions);
   shopButton.addEventListener('click', onShop);
   equipmentButton.addEventListener('click', onEquipment);
@@ -2439,6 +2455,8 @@ function boot() {
   window.addEventListener('storage',onStorage);
   refreshProgression(); onResize(); renderPanel(); syncHud(); syncLegacyCount();
   loading.hidden=true;
+  try { storage?.setItem('eduni.explore.last-map.v1', MAP.id); } catch { /* Optional checkpoint only. */ }
+  if (battlePending(pokemonSave.active)) notify('멈춘 배틀이 있어요. 메뉴에서 이어할 수 있어요.');
   if (loaded.warning) notify(loaded.warning);
   if (loadedDiscoveries.warning) notify(loadedDiscoveries.warning);
   if (loadedLearning.warning) notify(loadedLearning.warning);
@@ -2484,11 +2502,10 @@ function boot() {
           if (!missionWalk && moved.movedDistance > 0) autoWalkNeedsManualStep = false;
           velocity={x:(position.x-before.x)*60,z:(position.z-before.z)*60};
           const plannedExit = missionWalk?.goal.exit;
-          const exit = moved.movedDistance > 0 && (missionWalk
-            ? REGION.passages?.find(passage => passage.to === plannedExit &&
-                (passage === openWalkingExit() || (!passage.requiresDiscovery && !passage.requiresPrism)))
-            : openWalkingExit());
-          if (exit && Math.hypot(position.x-exit.x, position.z-exit.z) <= 1.1) {
+          const exit = moved.movedDistance > 0 && (!missionWalk || plannedExit)
+            && crossedPassage(passageViews, before, position, plannedExit);
+          if (exit?.locked) notify(exit.clue);
+          else if (exit) {
             travelTo(exit.to, { via:true, mission:followPrismClue ? prismMission.speciesId : null }); return;
           }
           if(destination && moved.movedDistance<.0001 && stepIntent !== intent) {
@@ -2601,6 +2618,7 @@ function boot() {
     disposeMegaPreview?.();
     if(disposed)return; disposed=true; cancelAnimationFrame(rafId); input.dispose(); ui.dispose();
     storyButton.removeEventListener('click', onStory);
+    resumeBattleButton.removeEventListener('click', onResumeBattle);
     specialMissionButton.removeEventListener('click', onSpecialMissions);
     radio.removeEventListener('click',onRadio);
     window.removeEventListener('resize',onResize); window.removeEventListener('blur',onBlur); window.removeEventListener('focus',onFocus);

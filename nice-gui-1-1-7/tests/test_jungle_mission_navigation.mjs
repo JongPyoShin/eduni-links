@@ -1,3 +1,4 @@
+import { crossedPassage } from '../portal_app/jungle_static/explore-20261005/src/explore/map_passages.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../portal_app/jungle_static/explore-20261005/src/explore/world.js';
@@ -30,4 +31,15 @@ test('mission navigation cannot plan across a closed waterfall bridge', () => {
   assert.equal(planMissionWalk(world, region.spawn, goal), null);
   world.setWaterfallBridge(true);
   assertRoute(world, region.spawn, goal, planMissionWalk(world, region.spawn, goal));
+});
+
+test('walking triggers a gate once only when crossing its center from outside', () => {
+  const river = {to:'river-meadow',x:-12,z:8}, camp = {to:'camp',x:-22,z:-4};
+  const fromCampArrival = {x:-10,z:7};
+  const justOutside = {x:-10.85,z:8}, inside = {x:-11.1,z:8};
+  assert.equal(crossedPassage([river,camp],fromCampArrival,fromCampArrival),undefined);
+  assert.equal(crossedPassage([river,camp],justOutside,inside,'camp'),undefined);
+  assert.equal(crossedPassage([river,camp],justOutside,inside),river);
+  assert.equal(crossedPassage([river,camp],inside,{x:-11.5,z:8}),undefined);
+  assert.equal(crossedPassage([river,camp],inside,justOutside),undefined);
 });

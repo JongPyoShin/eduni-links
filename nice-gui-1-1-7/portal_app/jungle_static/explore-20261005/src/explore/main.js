@@ -31,7 +31,7 @@ import { deriveFieldStory } from './field_story.js?v=ridge-finale-1';
 
 import { ballEligibility, POKEMON_ENCOUNTER_KEY, BALL_TYPES, availableTarget, ballStock, caughtRole,
   encounterTargets, loadPokemonEncounters, savePokemonEncounters, resetPokemonDex,
-  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=first-expedition-2';
+  startFieldEncounter, castFieldBall, resolveFieldAnswer, retryFieldQuestion, battleCatchChance, settleBattleCapture, partnerProgress, useEvolutionItem } from './pokemon_encounters.js?v=camp-battle-first-1';
 import { captureRadius, livePokemonTarget } from './pokemon_roaming.js?v=jungle-expedition-20261205';
 import { POKEMON_DEX_ENTRIES, pokemonDexEntry, pokemonDexEvolutionCards } from './pokemon_dex.js?v=dex-wooper-1';
 import { dexFieldNotes } from './dex_field_notes.js?v=jungle-discovery-20261205';
@@ -2069,8 +2069,7 @@ function boot() {
         pokemonSave = latest;
         const target = visiblePokemonTargets().find(item => item.id === nearby.id);
         if (!target) { syncWildPokemon(); syncHud(); return; }
-        const firstCampCompanion = target.role === 'animal' && awaitingCampCompanion();
-        const battleFirst = !target.special && !firstCampCompanion && ownedBattlePartners(pokemonSave).length > 0;
+        const battleFirst = !target.special && ownedBattlePartners(pokemonSave).length > 0;
         const set = target.special || battleFirst ? null : buildMixedQuestionSet(learningSave.difficulty, {
           previousIds: pokemonSave.recentQuestionIds || [], previousSubjects: pokemonSave.recentSubjects || [],
         });

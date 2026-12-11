@@ -39,6 +39,29 @@ test('ordinary wild battles reserve no ball before victory and settle exactly on
   }
 });
 
+test('an unpaid camp picker upgrades to battle; a paid camp quiz keeps its prepaid ball', () => {
+  const { active: { target }, ...save } = saveFor(4, { 7: { count: 1 } });
+  save.roles = { 'river-meadow': ['animal'] };
+  save.balls.몬스터볼 = 2;
+  const set = { questionIds: ['q', 'q2', 'q3'], choiceOrder: [['yes', 'no'], ['yes', 'no'], ['yes', 'no']], subjects: ['생각'] };
+  const chooser = startFieldEncounter(save, target, set, 1000);
+  assert.equal(chooser.active.status, 'choose');
+  const upgraded = startFieldEncounter(chooser, target, null, 1001, true);
+  assert.equal(upgraded.active.status, 'battle-ready');
+  assert.deepEqual(upgraded.active.questionIds, []);
+  assert.deepEqual(upgraded.balls, chooser.balls);
+
+  const paid = castFieldBall(chooser, '몬스터볼');
+  assert.equal(paid.balls.몬스터볼, 1);
+  assert.equal(startFieldEncounter(paid, target, null, 1002, true), paid);
+  const battle = startPokemonBattle(paid, '7', 1003);
+  const victory = playPokemonBattleTurn(playPokemonBattleTurn(battle, 'charged'), 'charged');
+  const result = settleBattleCapture(victory, 1004, () => 0);
+  assert.equal(result.save.caught['4'].count, 1);
+  assert.equal(result.save.balls.몬스터볼, 1);
+  assert.equal(settleBattleCapture(result.save, 1005, assert.fail), null);
+});
+
 test('loss, retreat, partner selection cancellation and winning without balls register nothing', () => {
   const ready = startWild(0);
   const battle = startPokemonBattle(ready,'7',1000);

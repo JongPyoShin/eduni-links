@@ -277,9 +277,12 @@ export function startFieldEncounter(save, target, set, now, battleFirst = false)
   const specialBattleFirst = target.special && ['151', '1024'].includes(target.speciesId);
   const chooseBallAfterBattle = battleFirst || specialBattleFirst;
   const next = startPokemonAttempt(save, target, set, now, chooseBallAfterBattle, !chooseBallAfterBattle);
-  if (!next || (next.active.fieldBallFlow && !(specialBattleFirst && next.active.status === 'choose'))) return next;
+  if (!next) return null;
   const previous = next.active;
-  if (chooseBallAfterBattle) return { ...next, active: { ...previous, fieldBallFlow: true, battleFirst: true, status: 'battle-ready' } };
+  // An old ball picker can switch to battle while the player still owns the ball.
+  if (previous.fieldBallFlow && !(chooseBallAfterBattle && previous.status === 'choose' && !previous.ball)) return next;
+  if (chooseBallAfterBattle) return { ...next, active: { ...previous, fieldBallFlow: true, battleFirst: true, status: 'battle-ready',
+    questionIds: [], choiceOrder: [], subjects: [] } };
   const index = Math.min(previous.index || 0, previous.questionIds.length - 1);
   return { ...next, active: { target, fieldBallFlow: true, status: 'choose', index: 0,
     questionIds: target.special ? [] : [previous.questionIds[index]], choiceOrder: target.special ? [] : [previous.choiceOrder[index]],

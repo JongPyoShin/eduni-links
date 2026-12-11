@@ -346,6 +346,41 @@ function createMapLandmarks(scene, world) {
       if(index===0){add(new THREE.CylinderGeometry(.9,1.5,5,9),wood,x-2,y+2.5,z);for(let i=0;i<4;i++){const a=i*Math.PI/2;add(box,wood,x-2+Math.cos(a)*1.4,y+.3,z+Math.sin(a)*1.4,1.8,.38,.42);}}
       else if(index===1){add(sphere,gold,x,y+.18,z,.25,.18,.24);for(let i=0;i<3;i++)add(sphere,pale,x-.5+i*.5,y+.08,z+.25,.16,.08,.1);}
       else {const ring=new THREE.Mesh(new THREE.TorusGeometry(.72,.12,6,16),pale);ring.position.set(x,y+1,z);ring.rotation.x=Math.PI/2;group.add(ring);add(box,wood,x,y+.36,z,1.2,.14,.25);animations.push(time=>{ring.rotation.z=.07*Math.sin(time*1.1+index);});}
+    } else if(props==='shell-coast'){
+      // Put the observation itself beside the interaction point, leaving the approach clear.
+      const px=x+.95,pz=z-.95;
+      if(item.id==='coastTide'){
+        add(sphere,rock,px,y+.67,pz,1.07,.84,.80);
+        add(box,pale,px,y+.81,pz+.72,1.20,.09,.11);
+        add(box,water,px,y+.10,pz+.87,1.60,.07,.63);
+      } else if(item.id==='coastSalt'){
+        add(box,wood,px,y+.40,pz,.98,.78,.19);
+        add(box,pale,px,y+.81,pz,1.62,.16,.89);
+        for(const side of [-1,1]) add(new THREE.CylinderGeometry(.29,.23,.08,12),water,px+side*.40,y+.94,pz);
+      } else if(item.id==='coastSand'){
+        add(box,pale,px,y+.18,pz,1.65,.34,.82).rotation.z=.15;
+        add(box,water,px,y+.35,pz,1.30,.05,.17).rotation.z=.15;
+        add(sphere,pale,px-.75,y+.21,pz,.38,.15,.31);
+      }
+    } else if(props==='mist-snowfield'){
+      const px=x+.95,pz=z-.95;
+      if(item.id==='snowLayers'){
+        add(box,rock,px,y+.25,pz,1.54,.50,.66);
+        for(const [i,mat] of [pale,water,pale].entries()) add(box,mat,px,y+.55+i*.20,pz,1.53-i*.12,.17,.65-i*.06);
+        add(box,wood,px,y+.67,pz+.35,.80,.04,.07);
+      } else if(item.id==='snowTracks'){
+        const print=(dx,dz,sx,sz,mat)=>{
+          const surface=world.sampleSurface(x+dx,z+dz)?.height ?? y;
+          add(box,mat,x+dx,surface+.032,z+dz,sx,.035,sz);
+        };
+        for(const side of [-1,1]) for(let j=-2;j<=2;j++) print(j*.37,side*.22,.39,.070,rock);
+        for(const [i,dz] of [-1.05,-.72,.58,.91].entries()) print((i%2 ? .12 : -.12),dz,.12,.24,wood);
+      } else if(item.id==='snowIce'){
+        add(box,rock,px,y+.43,pz,1.32,.85,.66);
+        add(box,pale,px,y+.86,pz,1.52,.12,.87);
+        add(box,water,px-.30,y+1.08,pz,.32,.32,.32).rotation.y=.45;
+        add(new THREE.CylinderGeometry(.27,.25,.33,12),water,px+.38,y+1.09,pz);
+      }
     } else if(props==='sky-ridge'){
       if(item.id==='windRibbon'){for(const [i,offset] of [-1.5,-.7,.9].entries())add(cone,rock,x+offset,y+1.2,z,.75,2.4-(i%2)*.4,.65);add(box,pale,x,y+2.4,z,.12,1.7,.12);const ribbon=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.68),gold);ribbon.position.set(x+.55,y+2.05,z);ribbon.rotation.y=.25;group.add(ribbon);animations.push(time=>{ribbon.rotation.z=.16*Math.sin(time*2.2);ribbon.position.x=x+.55+.18*Math.sin(time*2.2);});}
       else if(item.id==='cloudShadow'){for(let i=0;i<3;i++)add(sphere,pale,x-1+i*.9,y+2.3,z,.65,.35,.55);const shadow=new THREE.Mesh(new THREE.CircleGeometry(1.3,16),material(0x78899a,{transparent:true,opacity:.45,side:THREE.DoubleSide}));shadow.rotation.x=-Math.PI/2;shadow.position.set(x,y+.035,z);shadow.receiveShadow=true;group.add(shadow);}

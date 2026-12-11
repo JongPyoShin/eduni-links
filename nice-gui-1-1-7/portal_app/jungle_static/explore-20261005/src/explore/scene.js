@@ -550,10 +550,15 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     : world.region.id === 'giant-tree' ? createGiantTreeSecretRoute(scene, world) : createConnectedMapScenery(scene, world);
   const biomeScenery = createBiomeScenery(scene, world);
   for (const object of [...routeScenery.occluders, ...biomeScenery.occluders]) battleTrees.registerObject(object);
-  const gatePost = new THREE.BoxGeometry(.35, 1.8, .38);
-  const gateLight = new THREE.BoxGeometry(.58, .28, .56);
-  const gateLintel = new THREE.BoxGeometry(3.12, .28, .4);
-  const stoneMaterial = new THREE.MeshStandardMaterial({ color:0x504f65, roughness:.9 });
+  const gatePost = new THREE.BoxGeometry(.42, 1.96, .57);
+  const gateLight = new THREE.BoxGeometry(.67, .23, .67);
+  const gateLintel = new THREE.BoxGeometry(3.45, .56, .64);
+  const gateCrest = new THREE.BoxGeometry(.65, .65, .57);
+  const stoneMaterial = mat(0x544b49);
+  const gatePaint = {
+    camp:mat(0x3f7660), 'shell-coast':mat(0x287c81), 'mist-snowfield':mat(0x537caa),
+  };
+  const defaultPaint = mat(0x74604b);
   const lightMaterial = new THREE.MeshBasicMaterial({ color:0xffcd7c });
   const lockedLight = new THREE.MeshBasicMaterial({ color:0xe67e64 });
   const passageLights = new Map();
@@ -566,14 +571,17 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     const lights = [];
     for (const side of [-1,1]) {
       const post = new THREE.Mesh(gatePost,stoneMaterial), glow = new THREE.Mesh(gateLight,lightMaterial);
-      post.position.set(side*1.28,.9,0); glow.position.set(side*1.28,1.89,0);
+      post.position.set(side*1.28,.98,0); glow.position.set(side*1.28,1.91,0);
       portal.add(post,glow);
       lights.push(glow);
     }
-    const lintel = new THREE.Mesh(gateLintel,stoneMaterial);
-    lintel.position.y = 2.13;
-    portal.add(lintel);
-    passageLights.set(to, lights);
+    const lintel = new THREE.Mesh(gateLintel, gatePaint[to] || gatePaint[world.region.id] || defaultPaint);
+    lintel.position.y = 2.22;
+    const crest = new THREE.Mesh(gateCrest, lightMaterial);
+    crest.position.y = 2.64;
+    crest.rotation.z = Math.PI/4;
+    portal.add(lintel, crest);
+    passageLights.set(to, [...lights, crest]);
     if (gate) {
       discoveryGate = new THREE.Mesh(new THREE.BoxGeometry(2.4,.52,.22), mat(0xb17d51));
       discoveryGate.position.y = .85;
@@ -598,23 +606,26 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
     scene.add(waterfallDeck);
   }
   const storySign = createSpawnStoryVignette(scene, world);
-  if (world.region.id === 'camp') {
+  const entryTrailPaint = { camp:0xdac691, 'shell-coast':0xa78152, 'mist-snowfield':0x6d98ad };
+  const entryPaint = entryTrailPaint[world.region.id];
+  if (entryPaint) {
     const from = world.region.passages[0].arrival, to = world.region.spawn;
     const dx = to.x-from.x, dz = to.z-from.z, length = Math.hypot(dx,dz);
     const fx = dx/length, fz = dz/length;
     const curb = [[-.18,-.50], [.18,-.45], [.16,.48], [-.18,-.50], [.16,.48], [-.14,.39]];
     const paint = [];
     for (const offset of [1.4,3.5,5.8,8.0,10.3]) for (const side of [-1,1]) {
+      if (offset + .5 > length) continue;
       for (const [edge,along] of curb) {
         const across=side*(1.23+edge);
         const x=from.x+fx*(offset+along)-fz*across, z=from.z+fz*(offset+along)+fx*across;
-        paint.push(x,world.sampleSurface(x,z).height+.018,z);
+        paint.push(x,(world.sampleSurface(x,z)?.height ?? 0)+.018,z);
       }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(paint,3));
-    const trailEdges = new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:0xdac691, side:THREE.DoubleSide}));
-    trailEdges.name = 'camp-trail-edges';
+    const trailEdges = new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:entryPaint, side:THREE.DoubleSide}));
+    trailEdges.name = world.region.id === 'camp' ? 'camp-trail-edges' : world.region.id + '-trail-edges';
     scene.add(trailEdges);
   }
   addFieldEquipment(scene, world);

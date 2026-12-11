@@ -14,8 +14,8 @@ import { movePlayer } from './movement.js';
 import { planMissionWalk } from './mission_navigation.js';
 import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
-import { createCamera } from './camera.js?v=expedition-wayfinding-1';
-import { createScene } from './scene.js?v=expedition-wayfinding-1';
+import { createCamera } from './camera.js?v=arrival-gates-1';
+import { createScene } from './scene.js?v=arrival-gates-1';
 import { createUI } from './ui.js?v=quiz-readability-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=learning-coach-1';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=learning-coach-1';
@@ -189,14 +189,25 @@ function boot() {
     const gl=presentation.renderer.getContext(), debug=gl.getExtension('WEBGL_debug_renderer_info');
     gpu={renderer:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)};
   }
-  const campArrival = MAP.id === 'camp' && ROUTE_PARAMS.get('via') === 'river-meadow' ? REGION.passages[0]?.arrival : null;
-  const camera = createCamera(campArrival);
+  const localExpedition = ['shell-coast', 'mist-snowfield'].includes(MAP.id);
+  const arrival = !redirectedFromPrism && REGION.passages?.find(passage => passage.to === ROUTE_PARAMS.get('via'))?.arrival;
+  const arrivalPosition = arrival && world.canStand(arrival.x, arrival.z, .25) ? arrival : null;
+  const entryDirection = (localExpedition || MAP.id === 'camp') && arrivalPosition
+    ? directionFromArrival(arrivalPosition) : null;
+  const camera = createCamera(localExpedition && entryDirection
+    ? { ...arrivalPosition, lookX:entryDirection.x * 2.15, lookZ:entryDirection.z * 2.15 }
+    : MAP.id === 'camp' && arrivalPosition ? { ...arrivalPosition, lookX:-1.65, lookZ:-.55 } : null);
+  function directionFromArrival(from) {
+    const dx = REGION.spawn.x - from.x, dz = REGION.spawn.z - from.z;
+    const length = Math.hypot(dx, dz);
+    return length > .05 ? {x:dx/length, z:dz/length} : null;
+  }
+  if (entryDirection) presentation.actor.faceDirection(entryDirection.x, entryDirection.z);
   let crossingFocus = false;
   function endCrossingFocus() {
     if (crossingFocus) { crossingFocus=false; camera.clearFocus(); }
   }
-  const arrival = !redirectedFromPrism && REGION.passages?.find(passage => passage.to === ROUTE_PARAMS.get('via'))?.arrival;
-  let position = { ...(arrival && world.canStand(arrival.x, arrival.z, .25) ? arrival : REGION.spawn) }, velocity = { x: 0, z: 0 };
+  let position = { ...(arrivalPosition || REGION.spawn) }, velocity = { x: 0, z: 0 };
   const minimap = createMinimap(document.querySelector('#minimap'), REGION);
   const passageSign = document.querySelector('#passage-sign');
   const passageLegend = document.querySelector('#minimap-passages');
@@ -227,8 +238,10 @@ function boot() {
     if (isExploring()) for (const passage of passageViews) {
       const distance = Math.hypot(position.x - passage.x, position.z - passage.z);
       if (distance > closest) continue;
-      passageAnchor.set(passage.x, (world.sampleSurface(passage.x,passage.z)?.height ?? 0) + 3.05, passage.z).project(camera.camera);
-      if (Math.abs(passageAnchor.x) > 1 || Math.abs(passageAnchor.y) > 1 || Math.abs(passageAnchor.z) > 1) continue;
+      const ground = world.sampleSurface(passage.x, passage.z)?.height ?? 0;
+      passageAnchor.set(passage.x, ground + 1.15, passage.z).project(camera.camera);
+      if (Math.abs(passageAnchor.x) > 1.08 || Math.abs(passageAnchor.y) > 1.05 || Math.abs(passageAnchor.z) > 1) continue;
+      passageAnchor.set(passage.x, ground + 3.55, passage.z).project(camera.camera);
       closest = distance;
       nearest = passage;
       projectedX = passageAnchor.x;
@@ -620,7 +633,8 @@ function boot() {
   function syncStoryButton(next = localStoryObjective(), exit = guideExit(next)) {
     storyButton.toggleAttribute('data-walking', !!missionWalk);
     setText(storyHeading, missionWalk ? '자동 이동 · ' + missionWalk.goal.name
-      : followingMewMission ? '뮤 특별 미션' : followPrismClue ? '테라파고스 특별 미션' : '다음 미션');
+      : followingMewMission ? '뮤 특별 미션' : followPrismClue ? '테라파고스 특별 미션'
+      : next?.kind === 'local-discovery' ? '이 지역에서 할 일' : '다음 미션');
     setText(storyGoal, missionWalk ? '이동 중지'
       : followingMewMission ? nextMewSeedLandmark()?.name || (summonedSpecial ? '뮤 만나기' : '별씨 오솔길 찾아가기')
       : followPrismClue ? prismGuideTarget()?.name || '프리즘 심층의 비밀'
@@ -685,6 +699,12 @@ function boot() {
     stopMissionWalk(goal.targetId ? `${goal.name} 만나기를 눌러요.` : goal.name + '에 도착했어요. 직접 살펴봐요.');
   }
   function localStoryObjective() {
+    if (localExpedition) {
+      const mission = DISCOVERY_MISSIONS.find(item => !discoverySave.visitedIds.includes(item.id));
+      if (mission) return { mapId:MAP.id, target:mission.id, kind:'local-discovery', icon:'🧭',
+        goal:REGION.landmarks[mission.id].name + ' 살펴보기',
+        how:'화살표를 따라 발견 장소로 가요. 가까이에서 발견 관찰을 눌러요.' };
+    }
     const local = story.cards.find(card => card.mapId === MAP.id);
     if (ridgeFinished()) return null;
     if ((REGION.waterfallBridge && !openWalkingExit()) ||
@@ -1107,7 +1127,9 @@ function boot() {
     if (bridge?.q.mode) return bridge.view();
     if (storyOpen) {
       const next = localStoryObjective();
-      const kicker = `메인 미션 · ${MAP.title} · ${story.count}/${story.cards.length}`;
+      const kicker = next?.kind === 'local-discovery'
+        ? `발견 기록 · ${MAP.title} · ${discoverySave.visitedIds.length}/${DISCOVERY_MISSIONS.length}`
+        : `메인 미션 · ${MAP.title} · ${story.count}/${story.cards.length}`;
       if (ridgeFinished()) return { icon:'🔔', title:'바람 종을 울렸어요!', kicker:'하늘 능선 도착',
         body:'딸랑! 동료와 함께 하늘 능선에 도착했어요. 지도에서 자유롭게 탐험하거나 메뉴에서 특별 미션을 찾아봐요.',
         actions:[{label:'자유 탐험 계속하기', action:{type:'CLOSE'},primary:true}] };

@@ -13,7 +13,7 @@ function fieldView({ origin, forward, length }, eye, aim) {
   aim.y += 1.03 * scale;
 }
 
-export function createCamera(campArrival = null) {
+export function createCamera(entryView = null) {
   const camera = new THREE.OrthographicCamera(-8, 8, 8, -8, .1, 100);
   const shoulder = new THREE.PerspectiveCamera(48, 1, .1, 100);
   const explorationOffset = new THREE.Vector3(9, 14, 9);
@@ -41,13 +41,13 @@ export function createCamera(campArrival = null) {
     },
     clearFocus() { focusTarget = null; camera.zoom = 1; camera.updateProjectionMatrix(); initialized = false; },
     update(position, groundY, dt, battleFrame = null) {
-      const entry = campArrival && !battleFrame
-        ? Math.max(0, 1-Math.hypot(position.x-campArrival.x,position.z-campArrival.z)/7) : 0;
+      const entry = entryView && !battleFrame
+        ? Math.max(0, 1-Math.hypot(position.x-entryView.x,position.z-entryView.z)/7) : 0;
       const focus = focusTarget && [focusTarget.x, focusTarget.y, focusTarget.z].every(Number.isFinite) ? focusTarget : null;
       const desired = focus
         ? new THREE.Vector3(focus.x, focus.y, focus.z)
-        : new THREE.Vector3(position.x + forward.x * .9 - 1.65*entry, groundY + .1,
-          position.z + forward.z * .9 - .55*entry);
+        : new THREE.Vector3(position.x + forward.x * .9 + (entryView?.lookX ?? 0)*entry, groundY + .1,
+          position.z + forward.z * .9 + (entryView?.lookZ ?? 0)*entry);
       if (!initialized) { target.copy(desired); initialized = true; }
       else target.lerp(desired, 1 - Math.exp(-7 * dt));
       camera.position.copy(target).add(explorationOffset);

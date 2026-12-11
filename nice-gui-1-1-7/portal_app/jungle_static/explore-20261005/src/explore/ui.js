@@ -108,6 +108,18 @@ export function createUI(onAction) {
         reveal.append(stages, controls);
         play();
       }
+      if (view.observation) {
+        const notes = document.createElement('span');
+        notes.className = 'observation-notes';
+        for (const [label, clue] of view.observation) {
+          const row = document.createElement('span');
+          const heading = document.createElement('strong');
+          heading.textContent = label;
+          row.append(heading, clue);
+          notes.append(row);
+        }
+        prompt.prepend(notes);
+      }
       if (view.pattern) {
         const example = document.createElement('span');
         example.className = 'firefly-pattern';

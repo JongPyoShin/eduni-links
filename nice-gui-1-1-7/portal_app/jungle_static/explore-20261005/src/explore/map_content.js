@@ -1,4 +1,4 @@
-import { CONNECTED_MAP_CONTENT } from './connected_map_content.js?v=biomes-1';
+import { CONNECTED_MAP_CONTENT } from './connected_map_content.js?v=field-observations-1';
 
 export const MAP_IDS = Object.freeze(['river-meadow', 'camp', 'waterfall', 'cave', 'giant-tree', 'sky-ridge', ...Object.keys(CONNECTED_MAP_CONTENT)]);
 

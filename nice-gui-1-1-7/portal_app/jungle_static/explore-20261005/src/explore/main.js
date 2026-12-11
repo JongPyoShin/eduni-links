@@ -16,10 +16,10 @@ import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=arrival-gates-1';
 import { createScene } from './scene.js?v=arrival-gates-1';
-import { createUI } from './ui.js?v=quiz-readability-1';
+import { createUI } from './ui.js?v=field-observations-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=learning-coach-1';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=learning-coach-1';
-import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=prism-clues-1';
+import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=field-observations-1';
 import { createFrameClock } from './frame_clock.js';
 import { createFrameDiagnostics } from './frame_diagnostics.js';
 import { classifyCanvasSize, isPrimaryCanvasTap, ownsCanvasTap } from './mobile_events.js';
@@ -752,6 +752,10 @@ function boot() {
       distance:Math.hypot(position.x-target.x, position.z-target.z) })).filter(target => target.distance <= captureRadius(target));
   }
   function awaitingCampCompanion() { return MAP.id === 'camp' && !animalCaptured(); }
+  function canReviewObservation(target) {
+    return target?.kind === 'landmark' && discoverySave.visitedIds.includes(target.id) &&
+      !!missionById.get(target.id)?.observation;
+  }
   function nearestEncounter() {
     const firstCompanion = awaitingCampCompanion();
     return [
@@ -1214,13 +1218,22 @@ function boot() {
       const choices = discoveryPanel.retry
         ? discoveryPanel.choiceOrder.map(id => question.choices.find(choice => choice.id === id)) : mission.choices;
       const landmark = REGION.landmarks[mission.id];
+      const clueContext = question.observation?.map(([label, clue]) => label + ' ' + clue) || [];
+      const contextPrompt = [...clueContext, question.prompt].join(' ');
+      if (discoveryPanel.kind === 'record') return {
+        title:landmark.name, kicker:'기록한 발견', icon:'📝', body:mission.explanation,
+        observation:mission.observation,
+        actions:[{label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true}],
+      };
       if (discoveryPanel.kind === 'question') return {
         question: true,
         title: landmark.name,
         body: question.prompt,
         pattern: question.pattern,
-        kicker: discoveryPanel.retry ? '새 문제 · 마지막 기회' : '주변을 살펴보고 골라요',
-        companionContext: { activity: 'jungle', question: question.prompt, choices: choices.map(choice => choice.text), selected: '' },
+        observation: question.observation,
+        kicker: discoveryPanel.retry ? '새 문제 · 마지막 기회'
+          : question.observation ? '관찰 기록을 읽고 골라요' : '주변을 살펴보고 골라요',
+        companionContext: { activity: 'jungle', question: contextPrompt, choices: choices.map(choice => choice.text), selected: '' },
         actions: choices.map(choice => ({ label: choice.text, action: { type: 'DISCOVERY_ANSWER', id: mission.id, choiceId: choice.id } })),
       };
       const choice = question.choices.find(item => item.id === discoveryPanel.choiceId);
@@ -1232,8 +1245,9 @@ function boot() {
         body: (!correct && !discoveryPanel.retry && discoveryRetry(MAP.id, mission)
           ? questionHint(question) : questionExplanation(question)) + (alreadyVisited ? '\n이 장소는 이미 기록했어요.' : ''),
         icon: correct ? '✨' : '🌱',
+        observation: !correct && !discoveryPanel.retry ? question.observation : null,
         kicker: '관찰 결과',
-        companionContext: { activity: 'jungle', question: question.prompt, choices: choices.map(item => item.text), selected: choice?.text || '' },
+        companionContext: { activity: 'jungle', question: contextPrompt, choices: choices.map(item => item.text), selected: choice?.text || '' },
         actions: correct
           ? [{ label: alreadyVisited ? '기록 확인하고 돌아가기' : REGION.waterfallBridge && mission.id === 'steppingStones'
             ? '판자 놓기' : ({'cave:glowTrail':'고목 길 열기','giant-tree:barkPattern':'능선 길 열기',
@@ -1519,7 +1533,7 @@ function boot() {
     interact.classList.toggle('map-passage-action', nearby?.kind === 'passage');
     interact.classList.toggle('pokemon-meet-action', meetPokemon);
     setText(interact, nearby?.kind === 'passage' ? `${nearby.name} 이동`
-      : nearby?.kind === 'bridge' ? '강가 다리 수리' : meetPokemon ? `${nearby.name} 만나기` : nearby ? '발견 관찰' : '관찰하기');
+      : nearby?.kind === 'bridge' ? '강가 다리 수리' : canReviewObservation(nearby) ? '기록 보기' : meetPokemon ? `${nearby.name} 만나기` : nearby ? '발견 관찰' : '관찰하기');
     syncProgressCount();
     syncLearningCount();
     syncAdventureProgress();
@@ -2115,6 +2129,10 @@ function boot() {
         if (rangBell) storyOpen = true;
         else if (mapComplete()) guideOpen = true;
         awardMapStamp(); refreshProgression(); pause(); syncHud(); renderPanel();
+        if (firstRecord && localExpedition) {
+          const next = localStoryObjective();
+          notify(next?.kind === 'local-discovery' ? '발견했어요! 다음은 ' + REGION.landmarks[next.target].name : '이 지역의 발견 3곳을 기록했어요.');
+        }
         if (openedWalk) notify(MAPS[openedWalk.to].title + ' 입구가 열렸어요.');
         if (firstRecord && localMew && MEW_SEED_IDS.includes(action.id)) {
           const seeds = mewSeeds(progression);
@@ -2168,7 +2186,11 @@ function boot() {
         } else pokemonPanel = { kind:next.active.status === 'battle-ready' ? 'battle-partner' : 'encounter' };
         feedbackAt('discovery', target); pause(); renderPanel(); syncHud(); return;
       }
-      if (nearby.kind === 'landmark') { discoveryPanel = { kind: 'question', id: nearby.id }; feedbackAt('discovery', nearby); pause(); renderPanel(); syncHud(); return; }
+      if (nearby.kind === 'landmark') {
+        discoveryPanel = {kind:canReviewObservation(nearby) ? 'record' : 'question', id:nearby.id};
+        if (discoveryPanel.kind === 'question') feedbackAt('discovery', nearby);
+        pause(); renderPanel(); syncHud(); return;
+      }
       if (nearby.kind === 'learning-bird') {
         learningPanel = learningSave.activeSession ? { kind: 'session-blocked' } : { kind: 'intro', birdId: nearby.id, review: false };
         feedbackAt('discovery', nearby); pause(); renderPanel(); syncHud(); return;

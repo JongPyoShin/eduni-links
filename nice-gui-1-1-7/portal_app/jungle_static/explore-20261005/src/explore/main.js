@@ -1191,23 +1191,36 @@ function boot() {
         cards, actions: [{ label: '닫기', action: { type: 'CLOSE' } }] };
     }
     if (equipmentPanel) {
+      if (equipmentPanel === 'camera' && progression.cameraOwned) {
+        const cards = nearbyPhotoTargets().map(({ target, bearing }) => ({
+          image: pokemonDexEntry(target.speciesId).portrait, title: target.name,
+          detail: [bearing.direction, bearing.distance.toFixed(1) + 'm',
+            progression.photoIds.includes(target.sourceId) ? '이미 기록함' : '눌러서 카메라 맞추기'].join(' · '),
+          tint: '#e3edf3', action: { type: 'EQUIPMENT_FRAME', id: target.id },
+        }));
+        return { title: '관찰 카메라', icon: '📸', kicker: MAP.title,
+          body: cards.length ? '기록할 대상을 골라요. 실제 사진은 찍지 않고, 게임에 이름만 남겨요.'
+            : '지금은 가까이에 기록할 대상이 없어요. 조금 더 걸어가서 다시 열어 봐요.',
+          cards, actions: [{ label: '탐험 도구로', action: { type: 'EQUIPMENT_TAB' } }] };
+      }
       if (equipmentPanel === 'binoculars' && progression.binocularsOwned) {
         const cards = nearbyBinocularTargets().map(({target,bearing}) => ({
           image: pokemonDexEntry(target.speciesId).portrait, title: target.name,
           detail: bearing.direction + ' · ' + bearing.distance.toFixed(1) + 'm',
           tint: '#e2efd3', action: {type:'BINOCULAR_TARGET', id:target.id},
         }));
-        return {title:'주변 포켓몬', icon:'🔭', kicker:MAP.title,
-          body:cards.length ? '살펴볼 포켓몬을 골라요.' : '가까이에 포켓몬이 없어요. 조금 걸어가서 다시 열어 봐요.',
+        return {title:'쌍안경으로 주변 보기', icon:'🔭', kicker:MAP.title,
+          body:cards.length ? '포켓몬을 누르면 위치를 확대해서 보여 줘요. 잡거나 기록하는 도구는 아니에요.' : '가까이에 포켓몬이 없어요. 조금 걸어가서 다시 열어 봐요.',
           cards, actions:[{label:'탐험 도구로', action:{type:'EQUIPMENT_TAB'}}]};
       }
       return { title: '탐험 도구', icon: '🎒',
-        body: equipmentPanel === 'stamps' ? '길에서 반짝이는 보물에 가까이 가 봐. 세 갈래 길에서 하나씩 모으면 이곳의 배지가 완성돼!' : '',
+        body: equipmentPanel === 'stamps' ? '길에서 반짝이는 보물에 가까이 가 봐. 세 갈래 길에서 하나씩 모으면 이곳의 배지가 완성돼!'
+          : '탐험 중 필요할 때만 써요. 포켓몬을 잡으려면 장비 대신 맵에서 포켓몬에게 다가가요.',
         tabs: [{ label: '도구', selected: equipmentPanel !== 'stamps', action: { type: 'EQUIPMENT_TAB' } }, { label: '지역 도장', selected: equipmentPanel === 'stamps', action: { type: 'EQUIPMENT_STAMPS' } }],
         cards: equipmentPanel === 'stamps' ? progression.maps.map(item => ({ icon: MAP_ART[item.id][0], title: MAPS[item.id].title,
           detail: (item.stamped ? '완료 도장' : '도장 수집 중') + ' · ' + (item.id === MAP.id ? trailHunt.album() : trailAlbum(storage, item.id)), tint: MAP_ART[item.id][1], action: { type: 'SELECT_MAP', mapId: item.id } })) : [
-          { icon: '🔭', title: '쌍안경', detail: progression.binocularsOwned ? '주변 포켓몬을 골라 자세히 살펴봐요.' : '주변 포켓몬을 살펴봐요. 첫 발견을 기록하면 열려요.', tint: '#e2efd3', action: progression.binocularsOwned ? { type: 'EQUIPMENT_BINOCULARS' } : null },
-          { icon: '📸', title: '게임 카메라', detail: progression.cameraOwned ? `이름 기록 ${progression.photoIds.length}종 · ${MAX_PHOTO_DISTANCE}m 안쪽` : '포켓몬 이름을 사진 기록에 남겨요. 대표 포켓몬을 잡으면 열려요.', tint: '#e3edf3', action: progression.cameraOwned ? { type: 'EQUIPMENT_CAMERA' } : null },
+          { icon: '🔭', title: '쌍안경', detail: progression.binocularsOwned ? '어느 쪽에 있는지 보고, 가까이 당겨서 살펴봐요.' : '주변 포켓몬을 살펴봐요. 첫 발견을 기록하면 열려요.', tint: '#e2efd3', action: progression.binocularsOwned ? { type: 'EQUIPMENT_BINOCULARS' } : null },
+          { icon: '📸', title: '관찰 카메라', detail: progression.cameraOwned ? `관찰 대상 이름을 남겨요. 지금까지 ${progression.photoIds.length}종 기록` : '관찰 대상 이름을 남겨요. 대표 포켓몬을 잡으면 열려요.', tint: '#e3edf3', action: progression.cameraOwned ? { type: 'EQUIPMENT_CAMERA' } : null },
         ], actions: [{ label: '닫기', action: { type: 'CLOSE' } }] };
     }
     if (pokemonPanel) return pokemonPanelView();
@@ -1311,9 +1324,9 @@ function boot() {
   }
   function samplePhotoCandidate() {
     const samples = presentation.wildPokemon.filter(({ target }) => target.role !== 'animal').map(({ target, position: worldPosition }) => {
+      const distance = Math.hypot(position.x - worldPosition.x, position.z - worldPosition.z);
       const projected = worldPosition.project(camera.camera);
-      return { id: target.sourceId, x: projected.x, y: projected.y, z: projected.z,
-        distance: Math.hypot(position.x - target.x, position.z - target.z) };
+      return { id: target.sourceId, x: projected.x, y: projected.y, z: projected.z, distance };
     });
     return selectPhotoCandidate(samples, MAP.id, MAX_PHOTO_DISTANCE);
   }
@@ -1350,6 +1363,10 @@ function boot() {
     return livePokemonTargets().map(target => ({target, bearing:directionTo(target)}))
       .filter(({bearing}) => isWithinBinocularRange(bearing.distance))
       .sort((a,b) => a.bearing.distance - b.bearing.distance);
+  }
+  function nearbyPhotoTargets() {
+    return nearbyBinocularTargets().filter(({ target, bearing }) => target.role !== 'animal'
+      && LEARNING_BIRD_BY_ID.get(target.sourceId)?.mapId === MAP.id && bearing.distance <= MAX_PHOTO_DISTANCE);
   }
   function openBinoculars(targetId) {
     refreshProgression();
@@ -2008,7 +2025,15 @@ function boot() {
     }
     if (action.type === 'EQUIPMENT_TAB') { equipmentPanel = 'tools'; refreshProgression(); renderPanel(); return; }
     if (action.type === 'EQUIPMENT_STAMPS') { equipmentPanel = 'stamps'; refreshProgression(); renderPanel(); return; }
-    if (action.type === 'EQUIPMENT_CAMERA') { openCamera(); return; }
+    if (action.type === 'EQUIPMENT_CAMERA' && equipmentPanel === 'tools' && progression.cameraOwned) {
+      equipmentPanel = 'camera'; renderPanel(); return;
+    }
+    if (action.type === 'EQUIPMENT_FRAME' && equipmentPanel === 'camera') {
+      const target = nearbyPhotoTargets().find(({ target }) => target.id === action.id)?.target;
+      const actor = target && presentation.wildPokemon.find(item => item.target.id === target.id);
+      if (!actor) { renderPanel(); return; }
+      openCamera(); camera.setFocus(actor.position, 1.4); return;
+    }
     if (action.type === 'EQUIPMENT_BINOCULARS' && equipmentPanel === 'tools') {
       refreshProgression();
       if (progression.binocularsOwned) { equipmentPanel = 'binoculars'; renderPanel(); }

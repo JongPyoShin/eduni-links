@@ -1,4 +1,4 @@
-import { MAP_CONTENT } from './map_content.js?v=field-observations-1';
+import { MAP_CONTENT } from './map_content.js?v=field-observations-2';
 
 export const DISCOVERY_SAVE_KEY = 'eduni.explore.discoveries.v1';
 export const DISCOVERY_IDS = Object.freeze(['fernGrove', 'riverTracks', 'lookout']);

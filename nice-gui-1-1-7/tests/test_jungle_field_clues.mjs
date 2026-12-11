@@ -179,3 +179,19 @@ test('legacy repeated-question resume switches to a stable retry; mastering all 
   assert.equal(save.collected.mallard.observedCount,1);
   assert.deepEqual(save.collected.mallard.lastFirstTryCorrect,[false,true,true]);
 });
+
+test('every coast and snow discovery has observations for the first question and retry', () => {
+  for (const id of ['shell-coast', 'mist-snowfield']) {
+    const { missions } = discoveryConfig(id);
+    assert.equal(missions.length, 3, id);
+    for (const mission of missions) {
+      for (const question of [mission, mission.retry]) {
+        const rows = question.observation;
+        assert.ok(rows.length >= 2, mission.id);
+        assert.equal(new Set(rows.map(([label]) => label)).size, rows.length, mission.id);
+        assert.ok(rows.every(([label, note]) => label.trim() && note.trim()), mission.id);
+      }
+      assert.notDeepEqual(mission.observation, mission.retry.observation, mission.id);
+    }
+  }
+});

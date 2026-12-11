@@ -18,6 +18,20 @@ export const DIRECTION_CLUES = Object.freeze({
   },
 });
 
+
+export const TRACK_CLUES = Object.freeze({
+  riverTracks: {
+    label:'큰 발자국의 테두리가 작은 발자국 아래에서 끊겨요.',
+    legend:'왼쪽: 큰 발자국 · 오른쪽: 작은 발자국',
+    art:'<g fill="#ad7954" stroke="#633e26" stroke-width="2.4"><ellipse cx="94" cy="50" rx="48" ry="20" transform="rotate(-8 94 50)"/><ellipse cx="56" cy="28" rx="9" ry="6"/><ellipse cx="75" cy="23" rx="8" ry="6"/><ellipse cx="93" cy="22" rx="7" ry="6"/></g><g fill="#634536" stroke="#f8e5be" stroke-width="2.8"><ellipse cx="136" cy="53" rx="25" ry="12" transform="rotate(18 136 53)"/><circle cx="121" cy="36" r="4"/><circle cx="133" cy="34" r="4"/><circle cx="145" cy="37" r="4"/></g>',
+  },
+  'riverTracks-retry': {
+    label:'수레바퀴의 두 줄과 빗금이 장화 자국 안에서 끊기고 반대편에 다시 보여요.',
+    legend:'가로 줄무늬: 수레바퀴 · 비스듬한 모양: 장화',
+    art:'<g fill="none" stroke="#835537" stroke-width="3" stroke-linecap="round"><path d="M22 32h169M22 61h169M37 34l9 24m10-24 9 24m10-24 9 24m10-24 9 24m10-24 9 24m10-24 9 24m10-24 9 24m10-24 9 24"/></g><g transform="rotate(18 111 44)" stroke="#f8e5be" stroke-width="2.8" fill="#60493d"><rect x="96" y="12" rx="10" width="31" height="48"/><rect x="99" y="61" rx="5" width="24" height="18"/></g>',
+  },
+});
+
 export function createUI(onAction) {
   const portrait = name => /^\d+\.webp$/.test(name || '') ? `../assets/pokemon-dex/${name}`
     : /^(?:\d+|[a-z]+(?:-[a-z]+)*-front-hd)\.png$/.test(name || '') ? `../assets/pokemon/${name}` : null;
@@ -139,6 +153,20 @@ export function createUI(onAction) {
           notes.append(row);
         }
         prompt.prepend(notes);
+      }
+      const tracks = TRACK_CLUES[view.trackClue];
+      if (tracks) {
+        const clue = document.createElement('span');
+        clue.className = 'track-clue';
+        const sketch = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        sketch.setAttribute('viewBox','0 0 212 88');
+        sketch.setAttribute('role','img');
+        sketch.setAttribute('aria-label',tracks.label);
+        sketch.innerHTML = tracks.art;
+        const legend = document.createElement('small');
+        legend.textContent = tracks.legend;
+        clue.append(sketch,legend);
+        prompt.prepend(clue);
       }
       const directionClue = DIRECTION_CLUES[view.questionId];
       if (directionClue) {

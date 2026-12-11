@@ -4,7 +4,7 @@ export const DISCOVERY_SAVE_KEY = 'eduni.explore.discoveries.v1';
 export const DISCOVERY_IDS = Object.freeze(['fernGrove', 'riverTracks', 'lookout']);
 export const DISCOVERY_MISSIONS = Object.freeze([
   { id: 'fernGrove', prompt: '두 화분에 물을 줬어. 바닥에 구멍이 있는 화분 밑에서만 물이 똑똑 떨어졌어. 물은 어디로 빠졌을까?', answerId: 'solve', hint: '두 화분에서 달랐던 곳을 찾아봐.', explanation: '밑구멍이 있는 화분에서만 아래로 물이 빠졌어.', choices: [{"id":"solve","text":"화분 밑구멍"},{"id":"other","text":"잎 끝"},{"id":"another","text":"화분 위 테두리"}] },
-  { id: 'riverTracks', prompt: '큰 발자국 위에 작은 발자국이 찍혀 있어. 누가 나중에 지나갔을까?', answerId: 'solve', hint: '겹친 곳에서 어느 자국의 가장자리가 눌렸지?', explanation: '큰 발자국이 먼저 있어야 작은 발이 그 위를 누를 수 있어.', choices: [{"id":"other","text":"큰 발의 동물"},{"id":"another","text":"둘이 꼭 동시에"},{"id":"solve","text":"작은 발의 동물"}] },
+  { id: 'riverTracks', prompt: '두 발자국이 겹친 곳을 봐. 누가 나중에 지나갔을까?', trackClue:'riverTracks', answerId: 'solve', hint: '겹친 곳에서 어느 자국의 가장자리가 눌렸지?', explanation: '큰 발자국이 먼저 있어야 작은 발이 그 위를 누를 수 있어.', choices: [{"id":"other","text":"큰 발의 동물"},{"id":"another","text":"둘이 꼭 동시에"},{"id":"solve","text":"작은 발의 동물"}] },
   { id: 'lookout', prompt: '빨간 지붕 집이 세 채 있어. 친구가 “우리 집은 다리 옆이야. 나무 뒤에 있어”라고 했어. 어느 집을 찾아갈까?', answerId: 'solve', hint: '다리와 나무 단서를 따로 맞춰 봐.', explanation: '친구가 준 두 단서를 모두 만족하는 곳은 다리 옆 나무 뒤야.', choices: [{"id":"another","text":"다리에서 먼 나무 뒤"},{"id":"solve","text":"다리 옆 나무 뒤"},{"id":"other","text":"다리 옆 나무 앞"}] },
 ]);
 

@@ -106,6 +106,14 @@ h1 { font-size: 22px; letter-spacing: -.05em; margin: 5px 0 6px; }
   #panel-body:has(.direction-clue) { display:flow-root; }
   .direction-clue { float:left; width:min(37%,11rem); margin:0 .65rem .35rem 0; }
 }
+.track-clue { display:block; width:min(100%, 17rem); margin:0 0 .55rem; text-align:center;
+  color:#5a4030; background:#f8e5be; border-radius:8px; font-weight:700; line-height:1.2; }
+.track-clue svg { display:block; width:100%; height:auto; max-height:94px; }
+.track-clue small { display:block; padding:0 .35rem .35rem; font-size:.8125rem; }
+@media (orientation:landscape) and (max-height:480px) {
+  #panel-body:has(.track-clue) { display:flow-root; }
+  .track-clue { float:left; width:min(46%,12rem); margin:0 .6rem .25rem 0; }
+}
 .observation-notes { display:grid; gap:2px; margin-bottom:.55rem; font-size:.875rem; line-height:1.4; font-weight:500; }
 .observation-notes > span { display:grid; grid-template-columns:4.25em minmax(0,1fr); gap:.35em;
   padding:.34em .5em; border-radius:.4em; background:#f8faf4; color:#264538; }

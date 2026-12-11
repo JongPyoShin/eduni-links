@@ -1,7 +1,7 @@
 import { MIXED_QUESTIONS_WITH_LEGACY } from './bird_learning_content.js?v=learning-coach-1';
 import { EXPEDITION_RETRY_ROWS } from './expedition_retry_rows.js?v=first-expedition-2';
 import { LEGACY_RETRY_ROWS } from './legacy_retry_rows.js';
-import { DISCOVERY_RETRY_ROWS } from './discovery_retry_rows.js';
+import { DISCOVERY_RETRY_ROWS } from './discovery_retry_rows.js?v=river-track-clues-1';
 
 const originals = new Map(MIXED_QUESTIONS_WITH_LEGACY.map(question => [question.id, question]));
 const suffix = '-retry';
@@ -27,7 +27,9 @@ export function questionRetryForId(id) {
 
 export function discoveryRetry(mapId, mission) {
   if (mission.retry) return { ...mission, ...mission.retry, id: mission.id + suffix };
-  return fromRow(mission, DISCOVERY_RETRY_ROWS[mapId + ':' + mission.id], mission.id + suffix);
+  const retry = fromRow(mission, DISCOVERY_RETRY_ROWS[mapId + ':' + mission.id], mission.id + suffix);
+  if (retry && mission.trackClue) return { ...retry, trackClue:retry.id };
+  return retry;
 }
 
 export function retryChoiceOrder(question, random = Math.random) {

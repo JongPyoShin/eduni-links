@@ -1,4 +1,5 @@
-import { DIRECTION_CLUES } from '../portal_app/jungle_static/explore-20261005/src/explore/ui.js';
+import { discoveryRetry } from '../portal_app/jungle_static/explore-20261005/src/explore/question_retry.js';
+import { DIRECTION_CLUES, TRACK_CLUES } from '../portal_app/jungle_static/explore-20261005/src/explore/ui.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reduceBirdLearning, birdRound, birdSessionVersion, saveBirdLearning, buildBirdSession, getBirdQuestion, loadBirdLearning, normalizeBirdLearningSave } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
@@ -219,4 +220,18 @@ test('direction question diagrams match each original and its distinct retry', (
   assert.equal(answer(prefix+'challenge'), '서쪽');
   assert.equal(directions(prefix+'challenge-retry',['지금','지나옴','출발']), '위쪽, 위쪽');
   assert.equal(answer(prefix+'challenge-retry'), '북쪽으로 두 칸');
+});
+
+test('river footprints use a distinct overlapping clue on retry and preserve the save id', () => {
+  const mapId = 'river-meadow';
+  const mission = discoveryConfig(mapId).missions.find(item => item.id === 'riverTracks');
+  const retry = discoveryRetry(mapId, mission);
+  assert.deepEqual([mission.trackClue, retry.trackClue], ['riverTracks','riverTracks-retry']);
+  assert.notEqual(TRACK_CLUES[mission.trackClue].art, TRACK_CLUES[retry.trackClue].art);
+  assert.match(TRACK_CLUES[mission.trackClue].label, /작은 발자국 아래/);
+  assert.match(TRACK_CLUES[retry.trackClue].label, /장화 자국 안/);
+  assert.equal(mission.choices.find(choice => choice.id === mission.answerId).text, '작은 발의 동물');
+  assert.equal(retry.choices.find(choice => choice.id === retry.answerId).text, '장화를 신은 사람');
+  assert.ok(discoveryConfig(mapId).ids.includes('riverTracks'));
+  assert.ok(!discoveryConfig(mapId).ids.includes(retry.id));
 });

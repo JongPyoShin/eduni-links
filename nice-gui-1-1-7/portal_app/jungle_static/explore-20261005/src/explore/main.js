@@ -4,7 +4,7 @@ import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, 
 import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
 import { mountCareScene } from './care_scene.js?v=care-continuity-1';
 import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=direction-clues-1';
-import { discoveryRetry, questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=first-expedition-2';
+import { discoveryRetry, questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=river-track-clues-1';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
 import { MAPS, getMap } from './region.js?v=prism-clues-1';
@@ -16,10 +16,10 @@ import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=arrival-gates-1';
 import { createScene } from './scene.js?v=observation-landmarks-1';
-import { createUI } from './ui.js?v=direction-clues-1';
+import { createUI, TRACK_CLUES } from './ui.js?v=river-track-clues-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=learning-coach-1';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=learning-coach-1';
-import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=field-observations-2';
+import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=river-track-clues-1';
 import { createFrameClock } from './frame_clock.js';
 import { createFrameDiagnostics } from './frame_diagnostics.js';
 import { classifyCanvasSize, isPrimaryCanvasTap, ownsCanvasTap } from './mobile_events.js';
@@ -754,7 +754,7 @@ function boot() {
   function awaitingCampCompanion() { return MAP.id === 'camp' && !animalCaptured(); }
   function canReviewObservation(target) {
     return target?.kind === 'landmark' && discoverySave.visitedIds.includes(target.id) &&
-      !!missionById.get(target.id)?.observation;
+      !!(missionById.get(target.id)?.observation || missionById.get(target.id)?.trackClue);
   }
   function nearestEncounter() {
     const firstCompanion = awaitingCampCompanion();
@@ -1232,20 +1232,20 @@ function boot() {
         ? discoveryPanel.choiceOrder.map(id => question.choices.find(choice => choice.id === id)) : mission.choices;
       const landmark = REGION.landmarks[mission.id];
       const clueContext = question.observation?.map(([label, clue]) => label + ' ' + clue) || [];
-      const contextPrompt = [...clueContext, question.prompt].join(' ');
+      const contextPrompt = [...clueContext, TRACK_CLUES[question.trackClue]?.label, question.prompt].filter(Boolean).join(' ');
       if (discoveryPanel.kind === 'record') return {
         title:landmark.name, kicker:'기록한 발견', icon:'📝', body:mission.explanation,
-        observation:mission.observation,
+        trackClue:mission.trackClue, observation:mission.observation,
         actions:[{label:'탐험 계속하기', action:{type:'CLOSE'}, primary:true}],
       };
       if (discoveryPanel.kind === 'question') return {
         question: true,
         title: landmark.name,
         body: question.prompt,
-        pattern: question.pattern,
+        trackClue:question.trackClue, pattern: question.pattern,
         observation: question.observation,
         kicker: discoveryPanel.retry ? '새 문제 · 마지막 기회'
-          : question.observation ? '관찰 기록을 읽고 골라요' : '주변을 살펴보고 골라요',
+          : question.trackClue ? '그림에서 겹친 자리를 살펴봐요' : question.observation ? '관찰 기록을 읽고 골라요' : '주변을 살펴보고 골라요',
         companionContext: { activity: 'jungle', question: contextPrompt, choices: choices.map(choice => choice.text), selected: '' },
         actions: choices.map(choice => ({ label: choice.text, action: { type: 'DISCOVERY_ANSWER', id: mission.id, choiceId: choice.id } })),
       };
@@ -1258,7 +1258,7 @@ function boot() {
         body: (!correct && !discoveryPanel.retry && discoveryRetry(MAP.id, mission)
           ? questionHint(question) : questionExplanation(question)) + (alreadyVisited ? '\n이 장소는 이미 기록했어요.' : ''),
         icon: correct ? '✨' : '🌱',
-        observation: !correct && !discoveryPanel.retry ? question.observation : null,
+        trackClue:question.trackClue, observation: !correct && !discoveryPanel.retry ? question.observation : null,
         kicker: '관찰 결과',
         companionContext: { activity: 'jungle', question: contextPrompt, choices: choices.map(item => item.text), selected: choice?.text || '' },
         actions: correct

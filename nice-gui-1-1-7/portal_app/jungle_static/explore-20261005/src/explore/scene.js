@@ -313,7 +313,7 @@ function createLandmarkDetails(scene, world) {
   }
 }
 
-function createMapLandmarks(scene, world) {
+function createMapLandmarks(scene, world, registerBattleOccluder) {
   const props = world.region.props, group = new THREE.Group();
   const animations = [];
   let animationTime = 0, bellRingUntil = 0;
@@ -343,7 +343,15 @@ function createMapLandmarks(scene, world) {
       } else if(item.id==='echoCrystal'){for(let i=0;i<5;i++)add(cone,glow,x-1+i*.5,y+.45+(i%2)*.12,z+(i%2)*.25,.18,.9+(i%2)*.35,.18);add(sphere,purple,x,y+.2,z+.5,.55,.24,.45);}
       else {for(let i=0;i<5;i++){const px=x-1.6+i*.8,pz=z-1.35;add(box,rock,px,y+.13,pz,.72,.24,.72);add(cone,glow,px,y+.57,pz,.16,.72+(i%2)*.18,.16);}}
     } else if(props==='giant-tree'){
-      if(index===0){add(new THREE.CylinderGeometry(.9,1.5,5,9),wood,x-2,y+2.5,z);for(let i=0;i<4;i++){const a=i*Math.PI/2;add(box,wood,x-2+Math.cos(a)*1.4,y+.3,z+Math.sin(a)*1.4,1.8,.38,.42);}}
+      if(index===0){
+        // Keep the trunk as an exploration landmark, but remove only the
+        // obstructing pieces from the battle camera's sight lines.
+        registerBattleOccluder(add(new THREE.CylinderGeometry(.9,1.5,5,9),wood,x-2,y+2.5,z));
+        for(let i=0;i<4;i++){
+          const a=i*Math.PI/2;
+          registerBattleOccluder(add(box,wood,x-2+Math.cos(a)*1.4,y+.3,z+Math.sin(a)*1.4,1.8,.38,.42));
+        }
+      }
       else if(index===1){add(sphere,gold,x,y+.18,z,.25,.18,.24);for(let i=0;i<3;i++)add(sphere,pale,x-.5+i*.5,y+.08,z+.25,.16,.08,.1);}
       else {const ring=new THREE.Mesh(new THREE.TorusGeometry(.72,.12,6,16),pale);ring.position.set(x,y+1,z);ring.rotation.x=Math.PI/2;group.add(ring);add(box,wood,x,y+.36,z,1.2,.14,.25);animations.push(time=>{ring.rotation.z=.07*Math.sin(time*1.1+index);});}
     } else if(props==='shell-coast'){
@@ -580,7 +588,7 @@ export function createScene(canvas, world, { quality = 'standard' } = {}) {
   const rockFallback = [instances(rocks, sphere, mat(0xd1bc84, { flatShading: true }), (t,d,i) => { const s=d.scale||1; t.position.y += .3*s; t.scale.set(.65*s,.50*s,.58*s); t.rotation.y=i*.7; }, true)];
   if(rockFallback[0]) rockFallback[0].name='fallback-rocks';
   createMeadowPlants(scene, world, grass);
-  const landmarkAnimation = world.region.id === 'river-meadow' ? (createLandmarkDetails(scene, world), null) : createMapLandmarks(scene, world);
+  const landmarkAnimation = world.region.id === 'river-meadow' ? (createLandmarkDetails(scene, world), null) : createMapLandmarks(scene, world, battleTrees.registerObject);
   const routeScenery = world.region.id === 'cave' ? createCaveSecretRoute(scene, world)
     : world.region.id === 'giant-tree' ? createGiantTreeSecretRoute(scene, world) : createConnectedMapScenery(scene, world);
   const biomeScenery = createBiomeScenery(scene, world);

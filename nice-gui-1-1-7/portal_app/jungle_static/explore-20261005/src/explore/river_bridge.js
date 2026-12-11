@@ -122,7 +122,7 @@ export function createBridgeQuest(storage, world, model, announce, atSite) {
         if (q.plan !== null) { q.mode='approved'; return; }
         const saved=saveBridge(storage,next);
         finish(saved || next,true);
-        announce(saved ? '다람쥐가 건넌다! 너도 다리를 건너 봐.' : '다리가 열렸어! 저장할 수 없어 이번 탐험에서만 남아.');
+        announce(saved ? '다리를 고쳤어요! 다음 미션 안내를 따라가요.' : '다리가 열렸어! 저장할 수 없어 이번 탐험에서만 남아.');
       }
     }
   }

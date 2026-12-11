@@ -1,3 +1,23 @@
+// Landmarks and footprints show what already happened, never the answer route.
+export const DIRECTION_CLUES = Object.freeze({
+  'clue-exp-coach-space-easy': {
+    description:'지도 위가 북쪽. 가운데 줄 왼쪽에 캠프, 그 오른쪽에 우물, 우물 바로 위에 텐트.',
+    cells:['','⛺ 텐트','','🚩 캠프','💧 우물','','','',''],
+  },
+  'clue-exp-coach-space-easy-retry': {
+    description:'지도 위가 북쪽. 가운데 줄에 왼쪽부터 표지판과 나무. 표지판 아래에 바위.',
+    cells:['','','','🪧 표지판','🌳 나무','','🪨 바위','',''],
+  },
+  'clue-exp-coach-space-challenge': {
+    description:'지도 위가 북쪽. 가운데 줄에 출발점. 그 바로 오른쪽에 발자국이 있는 지금 위치.',
+    cells:['','','','🚩 출발','👣 지금','','','',''],
+  },
+  'clue-exp-coach-space-challenge-retry': {
+    description:'지도 위가 북쪽. 가운데 세로줄의 위에서부터 출발점, 지나온 칸, 지금 위치.',
+    cells:['','🚩 출발','','','👣 지나옴','','','👣 지금',''],
+  },
+});
+
 export function createUI(onAction) {
   const portrait = name => /^\d+\.webp$/.test(name || '') ? `../assets/pokemon-dex/${name}`
     : /^(?:\d+|[a-z]+(?:-[a-z]+)*-front-hd)\.png$/.test(name || '') ? `../assets/pokemon/${name}` : null;
@@ -119,6 +139,25 @@ export function createUI(onAction) {
           notes.append(row);
         }
         prompt.prepend(notes);
+      }
+      const directionClue = DIRECTION_CLUES[view.questionId];
+      if (directionClue) {
+        const map = document.createElement('span');
+        map.className = 'direction-clue';
+        map.setAttribute('role','img');
+        map.setAttribute('aria-label',directionClue.description);
+        const north = document.createElement('strong');
+        north.textContent = '↑ 북쪽';
+        const grid = document.createElement('span');
+        grid.className = 'direction-grid';
+        for (const label of directionClue.cells) {
+          const cell = document.createElement('span');
+          if (label) cell.className = 'is-place';
+          cell.textContent = label;
+          grid.append(cell);
+        }
+        map.append(north,grid);
+        prompt.prepend(map);
       }
       if (view.pattern) {
         const example = document.createElement('span');

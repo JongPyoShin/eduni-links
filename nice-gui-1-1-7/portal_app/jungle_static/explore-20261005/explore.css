@@ -92,6 +92,20 @@ h1 { font-size: 22px; letter-spacing: -.05em; margin: 5px 0 6px; }
 #panel-body { white-space: pre-line; line-height: 1.7; font-size: 14px; color: #5e7058; }
 .firefly-pattern { display:grid; padding:.35em .65em; margin-bottom:.45em; border-radius:.6em; background:#213a32; color:#fff0a3; font-size:.95em; }
 .firefly-pattern > span { white-space:pre-wrap; }
+
+.direction-clue { display:block; width:min(100%, 15rem); margin:0 0 .6rem; text-align:center;
+  color:#285242; font-size:.8125rem; line-height:1.18; }
+.direction-clue > strong { display:block; margin:0 0 .15rem; }
+.direction-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px;
+  background:#adc1a7; padding:2px; border-radius:7px; }
+.direction-grid > span { display:grid; min-height:1.32rem; place-items:center; padding:1px 2px;
+  border-radius:3px; background:#f0f2df; font-weight:500; white-space:nowrap; }
+.direction-grid > .is-place { background:#fffbed; font-weight:750; }
+
+@media (orientation:landscape) and (max-height:480px) {
+  #panel-body:has(.direction-clue) { display:flow-root; }
+  .direction-clue { float:left; width:min(37%,11rem); margin:0 .65rem .35rem 0; }
+}
 .observation-notes { display:grid; gap:2px; margin-bottom:.55rem; font-size:.875rem; line-height:1.4; font-weight:500; }
 .observation-notes > span { display:grid; grid-template-columns:4.25em minmax(0,1fr); gap:.35em;
   padding:.34em .5em; border-radius:.4em; background:#f8faf4; color:#264538; }

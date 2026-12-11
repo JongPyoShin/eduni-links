@@ -1,3 +1,4 @@
+import { DIRECTION_CLUES } from '../portal_app/jungle_static/explore-20261005/src/explore/ui.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reduceBirdLearning, birdRound, birdSessionVersion, saveBirdLearning, buildBirdSession, getBirdQuestion, loadBirdLearning, normalizeBirdLearningSave } from '../portal_app/jungle_static/explore-20261005/src/explore/bird_learning.js';
@@ -194,4 +195,28 @@ test('every coast and snow discovery has observations for the first question and
       assert.notDeepEqual(mission.observation, mission.retry.observation, mission.id);
     }
   }
+});
+
+test('direction question diagrams match each original and its distinct retry', () => {
+  const east = '오른쪽', west = '왼쪽', north = '위쪽', south = '아래쪽';
+  const answer = id => {
+    const question = getBirdQuestion(id);
+    return question.choices.find(choice => choice.id === question.answerId).text;
+  };
+  const directions = (id, items) => {
+    const { cells, description } = DIRECTION_CLUES[id];
+    assert.equal(cells.length, 9);
+    assert.match(description, /지도 위가 북쪽/);
+    const places = items.map(place => cells.findIndex(cell => cell.endsWith(place)));
+    assert.ok(places.every(index => index >= 0), id);
+    return places.slice(1).map((position, i) =>
+      ({1:east,'-1':west,'-3':north,3:south})[position - places[i]]).join(', ');
+  };
+  const prefix = 'clue-exp-coach-space-';
+  assert.equal(directions(prefix+'easy',['캠프','우물','텐트']), answer(prefix+'easy'));
+  assert.equal(directions(prefix+'easy-retry',['나무','표지판','바위']), answer(prefix+'easy-retry'));
+  assert.equal(directions(prefix+'challenge',['지금','출발']), west);
+  assert.equal(answer(prefix+'challenge'), '서쪽');
+  assert.equal(directions(prefix+'challenge-retry',['지금','지나옴','출발']), '위쪽, 위쪽');
+  assert.equal(answer(prefix+'challenge-retry'), '북쪽으로 두 칸');
 });

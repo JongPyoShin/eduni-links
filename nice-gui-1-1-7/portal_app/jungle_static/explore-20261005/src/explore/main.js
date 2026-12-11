@@ -3,7 +3,7 @@ import { POKEMON_BALLS } from './pokemon_balls.js?v=linked-maps-1';
 import { SPECIAL_ENCOUNTERS, MEW_SEED_IDS, mewSeeds, prismClues, specialStatus, specialTarget } from './special_encounters.js?v=prism-clues-1';
 import { canEnterMap, loadPrismClues, prismClueStep, prismRouteHint, PRISM_CANYON_IDS } from './map_passages.js?v=prism-clues-1';
 import { mountCareScene } from './care_scene.js?v=care-continuity-1';
-import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=evolution-stone-1';
+import { careView, mealStatus, ownsCarePet, petPlayControls, updatePetCare } from './pokemon_care.js?v=direction-clues-1';
 import { discoveryRetry, questionExplanation, questionHint, questionRetry, retryChoiceOrder } from './question_retry.js?v=first-expedition-2';
 import { pokemonShopPanel } from './pokemon_shop.js?v=mega-evolution-1';
 import { createTrailHunt, trailAlbum } from './trail_hunt.js?v=biomes-1';
@@ -16,7 +16,7 @@ import { createInput } from './input.js?v=field-story-20261202';
 import { createMinimap } from './minimap.js?v=passage-signs-1';
 import { createCamera } from './camera.js?v=arrival-gates-1';
 import { createScene } from './scene.js?v=observation-landmarks-1';
-import { createUI } from './ui.js?v=field-observations-1';
+import { createUI } from './ui.js?v=direction-clues-1';
 import { createExploreState, EXPLORE_SAVE_KEY, reduceExplore, getView, loadExploreSave, saveExploreSave } from './encounters.js?v=learning-coach-1';
 import { createMapEncounterState, reduceMapEncounter, mapEncounterView, loadMapSave, saveMapSave, mapEncounterKey } from './map_encounters.js?v=learning-coach-1';
 import { discoveryConfig, loadDiscoveries, mergeDiscoveries, recordDiscovery, saveDiscoveries } from './discoveries.js?v=field-observations-2';
@@ -916,11 +916,11 @@ function boot() {
     if (pokemonPanel.kind === 'supply') {
       const question = getBirdQuestion(pokemonPanel.id);
       if (pokemonPanel.feedback) return { quizFeedback:true, title:'상점 포인트 문제',
-        body:questionRetry(question) ? questionHint(question) : questionExplanation(question),
+        questionId:question.id, body:questionRetry(question) ? questionHint(question) : questionExplanation(question),
         actions:[questionRetry(question) ? {label:'새 문제', primary:true, action:{type:'SUPPLY_RETRY',id:question.id}}
           : {label:'상점으로', primary:true, action:{type:'SUPPLY_BACK'}}] };
       return {question:true, title:'상점 포인트 문제',
-        kicker:pokemonPanel.isRetry ? '새 문제 · 마지막 기회' : '맞히면 4포인트를 받아요', body:question.prompt,
+        kicker:pokemonPanel.isRetry ? '새 문제 · 마지막 기회' : '맞히면 4포인트를 받아요', questionId:question.id, body:question.prompt,
         actions:pokemonPanel.choices.map(id => ({label:question.choices.find(c => c.id === id).text,
           action:{type:'SUPPLY_ANSWER', id:question.id, choice:id}}))};
     }
@@ -1015,12 +1015,12 @@ function boot() {
     if (!question) return { title: '문제를 열 수 없어요', actions: [{ label:'닫기', action:{type:'CLOSE'} }] };
     if (active.status === 'quiz-feedback' || active.lastCorrect === false) {
       return { quizFeedback:true, layout:'pokemon-question', title:entry.name + ' 포획 도전', kicker:'함께 생각해요',
-        body:questionRetry(question) ? questionHint(question) : questionExplanation(question), actions:[{ label:questionRetry(question) ? '새 문제' : '탐험 계속하기',
+        questionId:question.id, body:questionRetry(question) ? questionHint(question) : questionExplanation(question), actions:[{ label:questionRetry(question) ? '새 문제' : '탐험 계속하기',
           action:{type:'POKEMON_QUESTION_RETRY',questionId:question.id}, primary:true }] };
     }
     return { question:true, layout:'pokemon-question', title:entry.name + ' 포획 도전',
       kicker:active.originalQuestionId ? '새 문제 · 마지막 기회' : active.ball + ' · 맞히면 포획!',
-      body:question.prompt,
+      questionId:question.id, body:question.prompt,
       actions: [...active.choiceOrder[active.index].map(id => ({ label: question.choices.find(choice => choice.id === id)?.text || id,
         action: { type: 'POKEMON_ANSWER', questionId:question.id, choiceId: id } })),
         ...(!active.originalQuestionId && ownedBattlePartners(pokemonSave).length ? [{ label: '내 포켓몬과 함께 배틀', action: { type: 'POKEMON_BATTLE_START' } }] : [])],
@@ -1109,14 +1109,14 @@ function boot() {
         const selected = question.choices.find(choice => choice.id === session.lastChoiceId);
         const correct = question.answerId === session.lastChoiceId;
         const canRetry = !correct && !session.retryRound && questionRetry(question);
-        return { quizFeedback:true, title: correct ? '잘 풀었어요!' : '함께 생각해요', body: canRetry ? questionHint(question) : questionExplanation(question),
+        return { quizFeedback:true, title: correct ? '잘 풀었어요!' : '함께 생각해요', questionId:question.id, body: canRetry ? questionHint(question) : questionExplanation(question),
           icon: correct ? '✨' : '🌱', kicker: `${bird.name} · ${session.index + 1} / 3`, companionContext: { activity: 'jungle', question: question.prompt,
             choices: choiceOrder.map(id => question.choices.find(choice => choice.id === id).text), selected: selected?.text || '' }, actions: [
             { label: canRetry ? '새 문제' : session.index === 2 ? '마치기' : '다음 문제',
               action: { type: canRetry ? 'LEARN_RETRY' : 'LEARN_CONTINUE', sessionId: session.id, questionId, index: session.index }, primary: true },
           ] };
       }
-      return { question: true, title: isObservation ? `${bird.name} 관찰` : `${question.subject === '수학' ? '산수' : question.subject} 도전`, body: `${question.prompt}${session.hintShown ? `\n\n힌트: ${question.hint}` : ''}`,
+      return { question: true, questionId:question.id, title: isObservation ? `${bird.name} 관찰` : `${question.subject === '수학' ? '산수' : question.subject} 도전`, body: `${question.prompt}${session.hintShown ? `\n\n힌트: ${question.hint}` : ''}`,
         icon: bird.icon, kicker: session.retryRound ? '새 문제 · 마지막 기회'
           : `${session.difficulty === 'easy' ? '7세 준비' : '초1 도전'} · ${isObservation ? '새 관찰' : question.subject} · ${session.index + 1} / 3 · ${MAPS[session.mapId].title}`,
         companionContext: { activity: 'jungle', question: question.prompt, choices: choiceOrder.map(id => question.choices.find(choice => choice.id === id).text), selected: '' }, actions: [

@@ -80,11 +80,11 @@ export function careView(save, entry, now = Date.now()) {
   if (phase === 'question') {
     const q = getBirdQuestion(quiz.questionId);
     return {...base, question:true, title:'돌봄 시험', kicker:quiz.originalQuestionId ? '새 문제 · 마지막 기회' : entry.name + '의 한 끼 · 한 문제',
-      body:q.prompt, actions:quiz.choices.map(choice => ({label:q.choices.find(c=>c.id===choice).text,
+      questionId:q.id, body:q.prompt, actions:quiz.choices.map(choice => ({label:q.choices.find(c=>c.id===choice).text,
         action:{type:'CARE_ANSWER',id,quizId:quiz.id,choice}}))};
   }
   if (phase === 'retry') return {...base, question:true, quizFeedback:true, title:'함께 생각해요',
-    body:questionHint(getBirdQuestion(quiz.questionId)),
+    questionId:quiz.questionId, body:questionHint(getBirdQuestion(quiz.questionId)),
     actions:[{label:'새 문제', primary:true, action:{type:'CARE_RETRY',id,quizId:quiz.id}},back]};
   if (phase === 'failed') return {...base, quizFeedback:true, title:'이번 돌봄 시험을 마쳤어요',
     body:questionExplanation(getBirdQuestion(quiz.questionId)),
